@@ -1,0 +1,140 @@
+name: Playza Supabase-to-Supabase Database Transfer
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/playza-supabase-transfer.yml
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "audit = connectivity only; migrate = restore into EMPTY target"
+        required: true
+        default: audit
+        type: choice
+        options:
+          - audit
+          - migrate
+
+permissions:
+  contents: read
+concurrency:
+  group: playza-supabase-database-transfer
+  cancel-in-progress: false
+
+jobs:
+  transfer:
+    name: Validate and restore Playza database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SOURCE_URL: ${{ secrets.PLAYZA_SOURCE_DATABASE_URL }}
+      TARGET_URL: ${{ secrets.PLAYZA_TARGET_DATABASE_URL }}
+      PGCONNECT_TIMEOUT: "20"
+      PGSSLMODE: require
+      # Push of this workflow performs a first connectivity audit ONLY.
+      DO_RESTORE: ${{ github.event_name == 'workflow_dispatch' && inputs.action == 'migrate' }}
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+
+      - name: Install Postgres 17 client
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl ca-certificates gnupg
+          sudo install -d -m 0755 /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/psql --version
+
+      - name: Validate both secrets, target safety, and project identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${SOURCE_URL}" && test -n "${TARGET_URL}" || { echo "::error::Database URL secrets are missing"; exit 1; }
+          # Restrict both destinations to the expected Supabase projects.
+          python3 - <<'PY'
+          import os,urllib.parse,sys
+          for prefix,project in [('SOURCE','uhmcrsplprswkfbguguz'),('TARGET','hunnsvaodzptrvvdnrva')]:
+              raw=os.environ[prefix+'_URL']
+              u=urllib.parse.urlparse(raw)
+              if u.scheme not in ('postgres','postgresql') or not u.username or project not in u.username or not u.password or not u.hostname or not (u.hostname.endswith('.supabase.com') or u.hostname.endswith('.pooler.supabase.com')):
+                  sys.exit('::error::'+prefix+' database URL points to the wrong project or has no credentials')
+          if os.environ['SOURCE_URL']==os.environ['TARGET_URL']:
+              sys.exit('::error::Source and target URLs are identical')
+          PY
+          PSQL=/usr/lib/postgresql/17/bin/psql
+          "$PSQL" "$SOURCE_URL" -qAtX -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null
+          "$PSQL" "$TARGET_URL" -qAtX -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null
+          echo "Source and target database connections are valid."
+          echo "Source row counts:"
+          "$PSQL" "$SOURCE_URL" -qAtX -v ON_ERROR_STOP=1 -F ' | ' -c "SELECT 'auth.users',count(*) FROM auth.users UNION ALL SELECT 'public.profiles',count(*) FROM public.profiles UNION ALL SELECT 'public.friendly_games',count(*) FROM public.friendly_games UNION ALL SELECT 'public.friendly_game_participants',count(*) FROM public.friendly_game_participants UNION ALL SELECT 'public.kashier_orders',count(*) FROM public.kashier_orders UNION ALL SELECT 'storage.objects',count(*) FROM storage.objects ORDER BY 1;"
+          target_status="$("$PSQL" "$TARGET_URL" -qAtX -v ON_ERROR_STOP=1 -c "SELECT (SELECT count(*) FROM auth.users) + (SELECT count(*) FROM storage.objects) + (SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE')")"
+          echo "Target existing auth, storage and public-table count: $target_status"
+          if [[ "$DO_RESTORE" == "true" && "$target_status" != "0" ]]; then
+            echo "::error::Refusing restore: destination is not empty."
+            exit 1
+          fi
+
+      - name: Install official Supabase CLI
+        if: env.DO_RESTORE == 'true'
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Dump roles, schema and all data to ephemeral runner
+        if: env.DO_RESTORE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/playza-transfer"
+          cd "$RUNNER_TEMP/playza-transfer"
+          # The official CLI applies Supabase-specific exclusions to avoid
+          # damaging managed Auth / Storage infrastructure on the target.
+          supabase db dump --db-url "$SOURCE_URL" -f roles.sql --role-only >/dev/null
+          supabase db dump --db-url "$SOURCE_URL" -f schema.sql >/dev/null
+          supabase db dump --db-url "$SOURCE_URL" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes >/dev/null
+          test -s roles.sql && test -s schema.sql && test -s data.sql
+          echo "Source SQL dumps created on temporary runner (never uploaded as artifacts)."
+
+      - name: Restore only into empty new Playza project
+        if: env.DO_RESTORE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/playza-transfer"
+          # Target should remain empty throughout. No DROP DATABASE or overwrite.
+          /usr/lib/postgresql/17/bin/psql "$TARGET_URL" -X -q --single-transaction --set ON_ERROR_STOP=1 \
+            --file roles.sql \
+            --file schema.sql \
+            --command 'SET session_replication_role = replica' \
+            --file data.sql >/dev/null
+          echo "Schema and data import transaction committed."
+
+      - name: Verify essential counts and identity cardinality
+        if: env.DO_RESTORE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PSQL=/usr/lib/postgresql/17/bin/psql
+          for table in auth.users public.profiles public.friendly_games public.friendly_game_participants public.kashier_orders storage.objects; do
+            source_count="$("$PSQL" "$SOURCE_URL" -qAtX -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) FROM $table")"
+            target_count="$("$PSQL" "$TARGET_URL" -qAtX -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) FROM $table")"
+            echo "$table: source=$source_count destination=$target_count"
+            if [[ "$source_count" != "$target_count" ]]; then
+              echo "::error::Count mismatch for $table; do not cut over."
+              exit 1
+            fi
+          done
+          echo "DATABASE COPY CHECKS PASSED. Storage binaries and provider settings are NOT migrated by this workflow."
+
+      - name: Destroy local SQL dumps
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$RUNNER_TEMP/playza-transfer"
