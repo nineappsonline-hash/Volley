@@ -1525,9 +1525,11 @@ export function useAllAcademies() {
 }
 
 export function useSuperAdminStats() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["super-admin-stats"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{stats:SuperAdminStats}>('/api/cloudflare/account/admin-stats')).stats;
       const { data, error } = await supabase().rpc("super_admin_stats");
       if (error) throw error;
       return data as SuperAdminStats;
