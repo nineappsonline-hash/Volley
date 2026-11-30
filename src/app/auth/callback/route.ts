@@ -44,6 +44,12 @@ export async function GET(request: Request) {
 
       if (user) return redirect(`${origin}${next}`);
     } else {
+      // Do not log the OAuth authorization code or provider tokens. Only the
+      // structured Supabase error category is needed to diagnose failures.
+      console.error("Playza OAuth session exchange failed", {
+        status: error.status ?? null,
+        code: error.code ?? "unknown",
+      });
       failure = oauthFailureReason(error.code);
     }
   }
