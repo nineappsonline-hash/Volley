@@ -1,7 +1,19 @@
 // Non-secret diagnostics for the Supabase migration: print only format classes.
 // Never log environment variable values or hashes.
 const serviceKeyFormat = (value) => !value ? "missing" : value.startsWith("sb_secret_") ? "modern_secret" : value.split(".").length === 3 ? "jwt" : "invalid_shape";
-console.info("[playza-build] service-role key format:", serviceKeyFormat(process.env.SUPABASE_SERVICE_ROLE_KEY));
+const _roleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+const _keyParts = _roleKey.split(".");
+let _claimStatus = "unreadable";
+try {
+  const claims = JSON.parse(Buffer.from(_keyParts[1], "base64url").toString("utf8"));
+  _claimStatus = claims.ref === "hunnsvaodzptrvvdnrva" && claims.role === "service_role" ? "target_service_role" : "unexpected_claims";
+} catch {}
+console.info("[playza-build] service-role shape", {
+  kind: serviceKeyFormat(_roleKey),
+  parts: _keyParts.map((part) => part.length),
+  claimStatus: _claimStatus,
+  includesWhitespace: /\\s/.test(_roleKey),
+});
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
