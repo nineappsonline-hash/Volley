@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { CalendarDays, Clock3, MapPin, Share2, Copy, Check, Users, ArrowUpRight } from "lucide-react";
+import { CalendarDays, Clock3, MapPin, Copy, Check, Users, ArrowUpRight } from "lucide-react";
 import { AnalyticsView } from "@/components/analytics/business-analytics";
 import { GameShareActions } from "./game-share-actions";
 import { DirectionsLinks } from "@/components/shared/directions-links";
