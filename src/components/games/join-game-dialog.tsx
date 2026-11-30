@@ -207,7 +207,17 @@ export function JoinGameDialog({
       onOpenChange(false);
       onSuccess?.();
     } catch (err) {
-      toast.error(errorMessage(err, t("common_error")));
+      const raw = errorMessage(err, t("common_error"));
+      // Kashier can still confirm a card transaction while the user switches
+      // to InstaPay/wallet. Never override the database double-payment guard.
+      if (raw.includes("Card checkout is in progress or already paid")) {
+        toast.error(lang === "ar"
+          ? "في عملية دفع بالبطاقة لنفس الحجز. لو ما دفعتش بالبطاقة، استنى انتهاء مهلة العملية (15 دقيقة من بدايتها) وبعدها اضغط إرسال الدفع تاني. لو المبلغ اتخصم، ما تدفعش مرة تانية وتواصل مع الدعم."
+          : "A card checkout exists for this booking. If you did not pay by card, wait for its 15-minute checkout window to expire, then submit this receipt again. If your card was charged, do not pay twice; contact support.",
+          { duration: 11000 });
+      } else {
+        toast.error(raw);
+      }
     }
   };
 
