@@ -43,7 +43,7 @@ test('lost Google link recovery is limited to one approved verified Gmail owner'
 test('academy roster and per-session costs require a live account and never cross academy boundaries',async()=>{
  const db=new TestD1();try{
   const a=await seedAccount(db),b=await seedAccount(db),c=await seedAccount(db),academy=crypto.randomUUID(),other=crypto.randomUUID();
-  await db.prepare('UPDATE profiles SET academy_id=?,is_active=1 WHERE id=?').bind(academy,a.id).run();
+  await db.prepare("UPDATE profiles SET academy_id=?,is_active=1,role='member' WHERE id=?").bind(academy,a.id).run();
   await db.prepare('UPDATE profiles SET academy_id=?,is_active=1 WHERE id=?').bind(other,b.id).run();
   await db.prepare('UPDATE profiles SET academy_id=?,is_active=0 WHERE id=?').bind(academy,c.id).run();
   for(const [id,amount] of [[academy,123],[other,987]])await db.prepare('INSERT INTO monthly_costs(id,academy_id,month,year,cost_per_session) VALUES (?,?,1,2026,?)').bind(crypto.randomUUID(),id,amount).run();
