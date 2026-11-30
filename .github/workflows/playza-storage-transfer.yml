@@ -1,0 +1,70 @@
+name: Playza private Supabase Storage transfer
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "audit only, or transfer and verify all files"
+        required: true
+        default: audit
+        type: choice
+        options:
+          - audit
+          - migrate
+permissions:
+  contents: read
+concurrency:
+  group: playza-storage-transfer
+  cancel-in-progress: false
+jobs:
+  storage:
+    name: Verify private objects and copy with hashes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_URL: ${{ secrets.PLAYZA_SOURCE_DATABASE_URL }}
+      TARGET_URL: ${{ secrets.PLAYZA_TARGET_DATABASE_URL }}
+      PLAYZA_SOURCE_SERVICE_ROLE_KEY: ${{ secrets.PLAYZA_SOURCE_SERVICE_ROLE_KEY }}
+      PLAYZA_TARGET_SERVICE_ROLE_KEY: ${{ secrets.PLAYZA_TARGET_SERVICE_ROLE_KEY }}
+      PLAYZA_STORAGE_MANIFEST: ${{ runner.temp }}/playza-storage-manifest.json
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: "20"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Ensure credentials and verify database manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SOURCE_URL" && test -n "$TARGET_URL" || { echo "::error::Missing source or target DB URL"; exit 1; }
+          test -n "$PLAYZA_SOURCE_SERVICE_ROLE_KEY" && test -n "$PLAYZA_TARGET_SERVICE_ROLE_KEY" || { echo "::error::Add both Storage service-role keys to repository secrets"; exit 1; }
+          # The target already has copied storage metadata: export only the
+          # exact expected 115 objects, never put their names into logs.
+          psql "$TARGET_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT coalesce(json_agg(json_build_object('bucket_id',bucket_id,'name',name,'metadata',metadata) ORDER BY bucket_id,name),'[]'::json) FROM storage.objects WHERE bucket_id IN ('game-fee-receipts','avatars')" > "$PLAYZA_STORAGE_MANIFEST"
+          node --input-type=module -e "import{readFileSync}from'node:fs';const a=JSON.parse(readFileSync(process.env.PLAYZA_STORAGE_MANIFEST));if(a.length!==115)process.exit(1);console.log('Manifest validated: 115 objects');"
+      - name: Audit Storage API access without copying
+        if: inputs.action == 'audit'
+        shell: bash
+        run: |
+          node --input-type=module <<'EOF'
+          import {createClient} from '@supabase/supabase-js';
+          import {readFileSync} from 'node:fs';
+          const a=JSON.parse(readFileSync(process.env.PLAYZA_STORAGE_MANIFEST));
+          const src=createClient('https://uhmcrsplprswkfbguguz.supabase.co',process.env.PLAYZA_SOURCE_SERVICE_ROLE_KEY,{auth:{persistSession:false}});
+          const dst=createClient('https://hunnsvaodzptrvvdnrva.supabase.co',process.env.PLAYZA_TARGET_SERVICE_ROLE_KEY,{auth:{persistSession:false}});
+          const {data,error}=await src.storage.from(a[0].bucket_id).download(a[0].name);
+          if(error||!data)throw Error('SOURCE_STORAGE_API_BLOCKED: '+String(error?.status||error?.message).slice(0,150));
+          const buckets=await dst.storage.listBuckets();
+          if(buckets.error)throw Error('TARGET_STORAGE_API_BLOCKED');
+          for(const name of ['game-fee-receipts','avatars'])if(!buckets.data?.some(b=>b.name===name))throw Error('TARGET_BUCKET_MISSING');
+          console.log('STORAGE_AUDIT_PASS: source download and destination bucket access verified');
+          EOF
+      - name: Transfer and SHA-256 verify each private object
+        if: inputs.action == 'migrate'
+        run: node scripts/playza-transfer-storage.mjs
+      - name: Secure cleanup
+        if: always()
+        run: rm -f "$PLAYZA_STORAGE_MANIFEST"
