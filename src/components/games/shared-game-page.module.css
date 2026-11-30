@@ -42,7 +42,7 @@
 .participants :global(li span){color:inherit}
 .actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:17px}
 .join{min-width:182px;max-width:100%;flex:none}
-.join button{min-height:43px;width:100%;padding:9px 20px;border:none;border-bottom:3px solid #9bcc00;border-radius:13px;background:#c7ff00;color:#230943;font-size:13px;font-weight:900;box-shadow:0 1px 0 #9bcc00}
+.join button{min-height:46px;width:100%;padding:9px 20px;border:none;border-bottom:3px solid #9bcc00;border-radius:13px;background:#c7ff00;color:#230943;font-size:17px;font-weight:900;line-height:1.3;letter-spacing:.015em;box-shadow:0 1px 0 #9bcc00}
 .join button:hover{background:#d8ff53;color:#230943}
 .share{min-width:0}
 .share :global(button){height:43px!important;border:1px solid #ddcfef!important;border-radius:13px!important;background:#fff!important;color:#55238d!important;padding:0 15px!important;font-size:12px!important;font-weight:800!important}
