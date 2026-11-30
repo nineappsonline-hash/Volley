@@ -22,7 +22,7 @@ import { LanguageToggle } from "@/components/layout/language-toggle";
 import { authDestination } from "@/lib/auth-redirect";
 
 export function CompleteProfileForm() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [phone, setPhone] = useState("");
@@ -123,7 +123,7 @@ export function CompleteProfileForm() {
                 <Label>{t("complete_profile_birth_date")}</Label>
                 <div className="grid grid-cols-[1fr_1fr_1.4fr] gap-2" dir="ltr" role="group" aria-label={t("complete_profile_birth_date")}>
                   <div className="space-y-1">
-                    <Label htmlFor="birth-day" className="text-xs text-muted-foreground">{t("complete_profile_birth_day") === "complete_profile_birth_day" ? "Day / يوم" : t("complete_profile_birth_day")}</Label>
+                    <Label htmlFor="birth-day" className="text-xs text-muted-foreground">{lang === "ar" ? "اليوم" : "Day"}</Label>
                     <Input
                       id="birth-day"
                       type="text"
@@ -138,7 +138,7 @@ export function CompleteProfileForm() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="birth-month" className="text-xs text-muted-foreground">{t("complete_profile_birth_month") === "complete_profile_birth_month" ? "Month / شهر" : t("complete_profile_birth_month")}</Label>
+                    <Label htmlFor="birth-month" className="text-xs text-muted-foreground">{lang === "ar" ? "الشهر" : "Month"}</Label>
                     <Input
                       id="birth-month"
                       type="text"
@@ -153,7 +153,7 @@ export function CompleteProfileForm() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="birth-year" className="text-xs text-muted-foreground">{t("complete_profile_birth_year") === "complete_profile_birth_year" ? "Year / سنة" : t("complete_profile_birth_year")}</Label>
+                    <Label htmlFor="birth-year" className="text-xs text-muted-foreground">{lang === "ar" ? "السنة" : "Year"}</Label>
                     <Input
                       id="birth-year"
                       type="text"
@@ -170,9 +170,7 @@ export function CompleteProfileForm() {
                 </div>
                 {(birthDay || birthMonth || birthYear) && !validBirthDate && (
                   <p className="text-xs text-muted-foreground" role="status">
-                    {t("complete_profile_birth_hint") === "complete_profile_birth_hint"
-                      ? "Enter a valid date: day, month, then year / اكتب تاريخ صحيح: يوم، شهر، سنة"
-                      : t("complete_profile_birth_hint")}
+                    {lang === "ar" ? "اكتب تاريخ صحيح: يوم، شهر، سنة" : "Enter a valid date: day, month, then year"}
                   </p>
                 )}
               </div>
