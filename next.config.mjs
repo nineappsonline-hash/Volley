@@ -15,6 +15,29 @@ console.info("[playza-build] service-role shape", {
   includesWhitespace: /\\s/.test(_roleKey),
 });
 
+if (process.env.VERCEL_ENV === "production" && _roleKey) {
+  // Read-only connectivity check against our own Supabase. No credentials,
+  // response contents, rows or token fingerprints are printed.
+  try {
+    const res = await fetch(
+      "https://hunnsvaodzptrvvdnrva.supabase.co/rest/v1/profiles?select=id&limit=1",
+      {
+        headers: { apikey: _roleKey, authorization: `Bearer ${_roleKey}` },
+        signal: AbortSignal.timeout(10000),
+        cache: "no-store",
+      }
+    );
+    console.info("[playza-build] service-role read-only probe", {
+      status: res.status,
+      errorCode: res.headers.get("sb-error-code") ?? null,
+    });
+  } catch (error) {
+    console.warn("[playza-build] service-role probe unreachable", {
+      category: error instanceof Error ? error.name : "unknown",
+    });
+  }
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
