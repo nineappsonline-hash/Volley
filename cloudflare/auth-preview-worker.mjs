@@ -2,6 +2,7 @@ import { ApiError, json, readJson, requireSession, secretMatches } from './runti
 import { passwordAccount, issueSession, sessionDetails, revokeSession } from './runtime/auth.mjs';
 
 import { updateAccountProfile,usernameAvailability,accountNotifications,readAccountNotifications,accountAcademy } from './runtime/account-settings.mjs';
+import { academyViewQuery } from './academy-view-query.mjs';
 import { accountGames } from './runtime/account-games.mjs';
 import { completeAccountProfile,accountContext } from './runtime/account.mjs';
 import { migratedGoogleSession } from './runtime/google-recovery.mjs';
@@ -16,12 +17,18 @@ export default {
       if (path==='/internal/auth/password-account' && request.method==='POST') return json(await passwordAccount(db,await readJson(request)));
       if (path==='/internal/auth/session' && request.method==='POST') return json(await issueSession(db,await readJson(request)));
       if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID));
-      if (!['GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      if (!['GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
       if (path==='/account/profile') return json(await updateAccountProfile(db,session,await readJson(request)));
       if (path==='/account/username') return json(await usernameAvailability(db,session,await readJson(request)));
       if (path==='/account/notifications') return json(await accountNotifications(db,session,await readJson(request)));
       if (path==='/account/notifications-read') return json(await readAccountNotifications(db,session,await readJson(request)));
+      if (path==='/account/member-roster'||path==='/account/member-session-costs') {
+        const view=path.endsWith('member-roster')?'member_roster':'member_session_costs';
+        const {sql,params}=academyViewQuery(view,session.account.id);
+        const result=await db.prepare(sql+(view==='member_roster'?' ORDER BY name,id':' ORDER BY year DESC,month DESC')).bind(...params).all();
+        return json({rows:result.results});
+      }
       if (path==='/account/academy') return json(await accountAcademy(db,session));
       if (path==='/account/games') return json(await accountGames(db,session));
       if (path==='/account/complete') return json(await completeAccountProfile(db,session,await readJson(request)));

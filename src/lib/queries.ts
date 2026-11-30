@@ -319,9 +319,11 @@ export function useMonthlyCosts() {
 }
 
 export function useMemberSessionCosts() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.costs, "member"],
     queryFn: async () => {
+      if(cloudflare){const {rows}=await applicationRequest<{rows:{month:number;year:number;cost_per_session:number|string}[]}>('/api/cloudflare/account/member-session-costs');return rows.map(c=>({...c,cost_per_session:Number(c.cost_per_session)}));}
       // Members may only read per-session costs via the member_session_costs
       // view — coach salary / court rental are admin-only.
       const { data, error } = await supabase()
@@ -339,9 +341,11 @@ export function useMemberSessionCosts() {
 }
 
 export function useMemberRoster() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.profiles, "roster"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:{id:string;name:string}[]}>('/api/cloudflare/account/member-roster')).rows;
       // Names-only view (no email/phone) so members can see the attendance
       // roster of every session without exposing other users' contact data.
       const { data, error } = await supabase()

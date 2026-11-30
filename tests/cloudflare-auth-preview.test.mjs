@@ -39,3 +39,19 @@ test('lost Google link recovery is limited to one approved verified Gmail owner'
  assert.equal((await db.prepare('SELECT count(*) n FROM _playza_auth_identities').first()).n,0);
  }finally{db.close();}
 });
+
+test('academy roster and per-session costs require a live account and never cross academy boundaries',async()=>{
+ const db=new TestD1();try{
+  const a=await seedAccount(db),b=await seedAccount(db),c=await seedAccount(db),academy=crypto.randomUUID(),other=crypto.randomUUID();
+  await db.prepare('UPDATE profiles SET academy_id=?,is_active=1 WHERE id=?').bind(academy,a.id).run();
+  await db.prepare('UPDATE profiles SET academy_id=?,is_active=1 WHERE id=?').bind(other,b.id).run();
+  await db.prepare('UPDATE profiles SET academy_id=?,is_active=0 WHERE id=?').bind(academy,c.id).run();
+  for(const [id,amount] of [[academy,123],[other,987]])await db.prepare('INSERT INTO monthly_costs(id,academy_id,month,year,cost_per_session) VALUES (?,?,1,2026,?)').bind(crypto.randomUUID(),id,amount).run();
+  const login=async(account)=>{const res=await call(db,'/internal/auth/session','POST',{userId:account.id,verifiedHash:account.encrypted_password});assert.equal(res.status,200);return (await res.json()).token;};
+  const token=await login(a),inactive=await login(c);
+  for(const path of ['/account/member-roster','/account/member-session-costs'])assert.equal((await call(db,path,'GET',null)).status,401);
+  const roster=await call(db,'/account/member-roster','GET',null,token);assert.equal(roster.status,200);assert.deepEqual((await roster.json()).rows.map(x=>x.id),[a.id]);
+  const costs=await call(db,'/account/member-session-costs','GET',null,token);assert.equal(costs.status,200);assert.deepEqual((await costs.json()).rows,[{month:1,year:2026,cost_per_session:123}]);
+  for(const path of ['/account/member-roster','/account/member-session-costs'])assert.deepEqual((await (await call(db,path,'GET',null,inactive)).json()).rows,[]);
+ }finally{db.close();}
+});
