@@ -16,6 +16,7 @@ import { gameIsJoinable, publicGamePath } from "@/lib/game-discovery";
 import { publicGameShortPath } from "@/lib/game-short-link";
 import { SITE_URL } from "@/lib/seo";
 import type { SharedGameMeta } from "@/lib/public-games";
+import { GameClientCrashObserver } from "./game-client-crash-observer";
 import styles from "./shared-game-page.module.css";
 
 type PublicPlayer = { id: string; player_name: string; is_waitlisted: boolean };
@@ -55,6 +56,7 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
   }
 
   return <main className={styles.page} dir={dir}>
+    <GameClientCrashObserver />
     {game && <AnalyticsView event="game_view" id={game.id} context={{ sport:game.sport,area:game.area,governorate:game.governorate }} />}
     <header className={styles.header}>
       <Link href="/" aria-label="Playza"><AppLogo className={styles.logo} /></Link>
