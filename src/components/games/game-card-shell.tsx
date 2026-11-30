@@ -86,13 +86,14 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
       : slots === 0 ? (ar ? "تفاصيل الماتش" : "Game details")
       : ar ? "انضم للماتش" : "Join Game";
     const canJoin = slots > 0 && !joined && game.status === "open";
+    const ctaClassName = joined ? `${styles.cinematicJoin} ${styles.cinematicBooked}` : styles.cinematicJoin;
     const openDetails = (label: ReactNode) => canJoin && joinHref
-      ? <Link href={joinHref} className={styles.cinematicJoin}>{label}<ArrowUpRight size={18} aria-hidden="true" /></Link>
+      ? <Link href={joinHref} className={ctaClassName}>{label}<ArrowUpRight size={18} aria-hidden="true" /></Link>
       : canJoin && onJoinClick
-        ? <button type="button" onClick={onJoinClick} className={styles.cinematicJoin}>{label}<ArrowUpRight size={18} aria-hidden="true" /></button>
+        ? <button type="button" onClick={onJoinClick} className={ctaClassName}>{label}<ArrowUpRight size={18} aria-hidden="true" /></button>
         : detailsHref
-          ? <Link href={detailsHref} className={styles.cinematicJoin}>{label}<ArrowUpRight size={18} aria-hidden="true" /></Link>
-          : <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls={detailsId} className={styles.cinematicJoin}>{expanded ? (ar ? "إخفاء التفاصيل" : "Hide details") : label}<ArrowUpRight size={18} aria-hidden="true" /></button>;
+          ? <Link href={detailsHref} className={ctaClassName}>{label}<ArrowUpRight size={18} aria-hidden="true" /></Link>
+          : <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls={detailsId} className={ctaClassName}>{expanded ? (ar ? "إخفاء التفاصيل" : "Hide details") : label}<ArrowUpRight size={18} aria-hidden="true" /></button>;
     return <article data-game-overview="" data-sport={imageSport} dir="ltr" className={styles.cinematicCard}>
       <div className={styles.cinematicScene}>
         <div className={styles.cinematicPhoto} style={{backgroundImage:`url("/images/match-cards/${imageSport}.webp")`}} aria-hidden="true"/>
