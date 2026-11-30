@@ -1,0 +1,41 @@
+name: Playza - migrate missing Supabase tables to D1
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type MIGRATE_STAGING_ONLY to confirm importing the six tables into the staging D1 database"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playza-d1-staging-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirm == 'MIGRATE_STAGING_ONLY' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: c1b4b0654b7ff48e96d3409b95d21d25
+      CLOUDFLARE_D1_DATABASE_ID: ef16c8eb-6f36-40d6-8641-bc5a0787b072
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install database client
+        run: python -m pip install --disable-pip-version-check "psycopg[binary]==3.2.9"
+
+      - name: Import missing tables (staging D1 only)
+        run: python scripts/migrate-playza-missing-tables.py
