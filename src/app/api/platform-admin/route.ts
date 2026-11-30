@@ -40,6 +40,16 @@ export async function GET() {
     if (accessError || migrationError || !permitted) {
       return NextResponse.json({ error: "Apply the platform admin database migration before using this page." }, { status: 503 });
     }
+    // Safe runtime diagnostics: never log key bytes, hashes or tokens.
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+    const keyKind = serviceKey.startsWith("sb_secret_") ? "sb_secret"
+      : serviceKey.split(".").length === 3 ? "jwt_three_parts"
+      : serviceKey.startsWith("{") ? "json"
+      : serviceKey.length ? "unexpected_format" : "missing";
+    console.info("[platform-admin] key shape", {
+      keyKind,
+      urlMatchesExpected: process.env.NEXT_PUBLIC_SUPABASE_URL === "https://hunnsvaodzptrvvdnrva.supabase.co",
+    });
     const admin = createAdminClient();
     // Missing optional tables (e.g. an unapplied migration) load as empty.
     // Core member records must instead report failures explicitly.
