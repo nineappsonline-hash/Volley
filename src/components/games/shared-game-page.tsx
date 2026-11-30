@@ -66,7 +66,7 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
           <div className={styles.art} style={{ backgroundImage: `url("/images/match-cards/${artSport}.webp")` }} aria-hidden="true" />
           <div className={styles.heroShade} aria-hidden="true" />
           <div className={styles.heroContent}>
-            <div className={styles.badge}><span className={styles.statusDot} />{game.status === "open" ? (ar ? "الماتش متاح" : "OPEN GAME") : t(`community_status_${game.status}`)} {spots > 0 && <span> · {ar ? `${spots} مكان متاح` : `${spots} SPOTS LEFT`}</span>}</div>
+            <div className={styles.badge}><span className={styles.statusDot} />{game.status === "open" ? (ar ? "الماتش متاح" : "OPEN GAME") : (game.status === "full" ? (ar ? "العدد مكتمل" : "FULL") : game.status === "completed" ? (ar ? "الماتش انتهى" : "COMPLETED") : game.status === "cancelled" ? (ar ? "الماتش اتلغى" : "CANCELLED") : (ar ? "ماتش ودي" : "FRIENDLY GAME"))} {spots > 0 && <span> · {ar ? `${spots} مكان متاح` : `${spots} SPOTS LEFT`}</span>}</div>
             <div className={styles.sport}>{game.sport} <span aria-hidden="true">/</span> {game.area || game.governorate || game.location || (ar ? "ماتش ودي" : "FRIENDLY GAME")}</div>
             <h1 className={styles.title} dir="auto">{game.title}</h1>
             <p className={styles.tagline}>{ar ? "كوّن فريقك واستمتع بالماتش." : "Good games. Great people. One court to bring everyone together."}</p>
