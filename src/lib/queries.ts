@@ -3606,10 +3606,15 @@ export function useJoinFriendlyGame() {
       payReceiptUrl: string | null;
     }) => {
       if (cloudflare) {
-        if(input.payMethod!==null || input.payReceiptUrl)throw Object.assign(new Error('Paid booking requires the migrated payment flow.'),{code:'PAID_BOOKING_NOT_READY'});
         const guests=(input.guests??[]).map(guest=>({name:guest.name,gender:guest.gender,age:guest.age?Number(guest.age):undefined}));
-        await applicationRequest('/api/cloudflare/account/games/join',{method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({gameId:input.gameId,requestId:crypto.randomUUID(),inviteCode:input.inviteCode??undefined,guests})});
+        const common={gameId:input.gameId,requestId:crypto.randomUUID(),inviteCode:input.inviteCode??undefined,guests};
+        if(input.payMethod==='kashier'){
+          const {url}=await applicationRequest<{url:string}>('/api/cloudflare/migrated-checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(common)});
+          window.location.assign(url);
+          return false;
+        }
+        if(input.payMethod!==null || input.payReceiptUrl)throw Object.assign(new Error('Receipt payment is not migrated yet.'),{code:'RECEIPT_BOOKING_NOT_READY'});
+        await applicationRequest('/api/cloudflare/account/games/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(common)});
         return false;
       }
       const { data, error } = await supabase().rpc("join_game_with_guests", {
