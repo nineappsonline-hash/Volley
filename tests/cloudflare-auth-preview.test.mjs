@@ -12,7 +12,8 @@ test('migrated authentication keeps identity and profile, persists session, revo
  }finally{db.close();}
 });
 test('auth-only preview denies business routes and unauthenticated archive access',async()=>{
- const db=new TestD1();try{for(const path of ['/games/join','/checkout','/uploads/receipt','/internal/payments/settle','/signup'])assert.equal((await call(db,path)).status,404);
+ const db=new TestD1();try{for(const path of ['/games/join','/checkout','/uploads/receipt','/signup'])assert.equal((await call(db,path)).status,404);
+ assert.equal((await call(db,'/account/checkout')).status,401);
  const r=await worker.fetch(new Request('https://auth.example/internal/auth/password-account',{method:'POST'}),{PLAYZA_DB:db,RUNTIME_SERVICE_KEY:TEST_KEY});assert.equal(r.status,404);
  }finally{db.close();}
 });

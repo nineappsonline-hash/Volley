@@ -25,7 +25,7 @@ test('free game leave rejects organizer and paid participants without touching t
   const a=await seedAccount(db),token=await auth(db,a),mine=await seedGame(db,{creator_id:a.id});
   assert.equal((await call(db,'/account/games/leave',{gameId:mine.id},token)).status,501);
   const paid=await seedGame(db,{host_pays:0});
-  await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,role,pay_status,pay_method) VALUES (?,?,?,'player','approved','kashier')").bind(crypto.randomUUID(),paid.id,a.id).run();
+  await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,role,pay_status,pay_method,is_waitlisted) VALUES (?,?,?,'player','approved','kashier',0)").bind(crypto.randomUUID(),paid.id,a.id).run();
   assert.equal((await call(db,'/account/games/leave',{gameId:paid.id},token)).status,501);
   assert.equal((await db.prepare('SELECT count(*) n FROM friendly_game_participants').first()).n,1);
  }finally{db.close();}
