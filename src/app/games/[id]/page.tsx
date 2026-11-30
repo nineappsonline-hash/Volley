@@ -79,9 +79,6 @@ export default async function PublicGamePage({ params }: Props) {
         {localGuide && <Link href={localGamePath("ar", localGuide.slug)} className="rounded-lg border px-4 py-2 font-semibold text-foreground">ماتشات {game.sport} في التجمع</Link>}
       </div>
     </section>}
-    {isLocalNewCairo && !isPast && <nav aria-label="More games in New Cairo" className="mx-auto max-w-3xl px-5 pt-6">
-      <Link href="/ar/play/new-cairo" className="font-semibold text-primary underline underline-offset-4">اكتشف كل ماتشات التجمع والقاهرة الجديدة</Link>
-    </nav>}
     {related.length > 0 && <nav aria-label="Related upcoming games" className="mx-auto max-w-3xl px-5 py-8">
       <h2 className="text-lg font-semibold">More {game.sport} games on Playza</h2>
       <ul className="mt-3 space-y-2">
