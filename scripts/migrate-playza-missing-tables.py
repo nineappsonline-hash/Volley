@@ -138,5 +138,5 @@ if __name__ == "__main__":
         run()
     except Exception as exc:
         # Never print an exception from psycopg/urllib that may include a connection URL or row content.
-        print("Migration did not complete: " + str(exc).splitlines()[0][:200], file=sys.stderr)
+        print("Migration did not complete. Review the private workflow run; secrets and row contents are not logged.", file=sys.stderr)
         sys.exit(1)
