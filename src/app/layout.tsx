@@ -1,3 +1,4 @@
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
 import { automaticThemeScript } from "@/lib/automatic-theme";
 import { BusinessAnalytics } from "@/components/analytics/business-analytics";
 import { LANDING_TITLE, LANDING_DESCRIPTION, LANDING_KEYWORDS } from "@/lib/landing-content";
@@ -150,7 +151,7 @@ export default function RootLayout({
           `}
         </Script>
         <ScrollToTop />
-        <Providers>
+        <Providers cloudflareApplication={applicationPreviewEnabled()}>
           <BusinessAnalytics />
           <AppBackground />
           {children}

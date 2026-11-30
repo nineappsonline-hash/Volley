@@ -1,5 +1,6 @@
 "use client";
 
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { startSignup, cancelSignup, rememberSignupUser, confirmPendingSignup } from "@/lib/analytics/registrations";
@@ -28,8 +29,10 @@ export type SignupVenue =
 
 export function useAuth() {
   const queryClient = useQueryClient();
+  const cloudflareApplication=useCloudflareApplication();
   const signIn = useCallback(
     async (email: string, password: string) => {
+      if(cloudflareApplication){await applicationRequest('/api/cloudflare/migrated-auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password})});queryClient.clear();return;}
       const { error } = await createClient().auth.signInWithPassword({
         email,
         password,
@@ -37,11 +40,12 @@ export function useAuth() {
       if (error) throw error;
       queryClient.clear();
     },
-    [queryClient]
+    [queryClient,cloudflareApplication]
   );
 
   const signInWithGoogle = useCallback(
     async (destination = "/dashboard") => {
+      if(cloudflareApplication){window.location.assign('/api/cloudflare/migrated-google?next='+encodeURIComponent(destination));return;}
       const callback = new URL("/auth/callback", window.location.origin);
       callback.searchParams.set("next", destination);
       startSignup("player", "google");
@@ -57,7 +61,7 @@ export function useAuth() {
       });
       if (error) { cancelSignup(); throw error; }
     },
-    []
+    [cloudflareApplication]
   );
 
   const signUp = useCallback(
@@ -132,10 +136,11 @@ export function useAuth() {
   );
 
   const signOut = useCallback(async () => {
+    if(cloudflareApplication){await applicationRequest('/api/cloudflare/migrated-auth',{method:'DELETE'});queryClient.clear();return;}
     const { error } = await createClient().auth.signOut();
     if (error) throw error;
     queryClient.clear();
-  }, [queryClient]);
+  }, [queryClient,cloudflareApplication]);
 
   return { signIn, signInWithGoogle, signUp, signOut };
 }

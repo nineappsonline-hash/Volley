@@ -1,3 +1,5 @@
+import { applicationPreviewEnabled } from '@/lib/cloudflare/application-mode';
+import { authDestination } from '@/lib/auth-redirect';
 import { NextRequest,NextResponse } from 'next/server';
 import { MIGRATED_AUTH_COOKIE,MIGRATED_GOOGLE_STATE_COOKIE,migratedAuthEnabled,migratedAuthCall } from '@/lib/cloudflare/migrated-auth';
 import { RuntimeError,runtimeFailure } from '@/lib/cloudflare/server';
@@ -10,7 +12,7 @@ export async function GET(request:NextRequest){let response:NextResponse;try{
  if(!state||!code||code.length>4096||request.nextUrl.searchParams.has('error'))throw new RuntimeError(401,'GOOGLE_FLOW_EXPIRED');
  let identity;try{identity=await exchangeGoogleCode(code,state,config);}catch{throw new RuntimeError(401,'GOOGLE_VERIFICATION_FAILED');}
  const result=await migratedAuthCall('/internal/auth/google-session',identity);
- response=NextResponse.redirect(new URL('/auth-preview',request.url));response.headers.set('cache-control','no-store');response.cookies.set(MIGRATED_AUTH_COOKIE,result.token,{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:400*86400});
+ response=NextResponse.redirect(new URL(applicationPreviewEnabled()?'/auth/continue?next='+encodeURIComponent(authDestination(state.next)):'/auth-preview',request.url));response.headers.set('cache-control','no-store');response.cookies.set(MIGRATED_AUTH_COOKIE,result.token,{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:400*86400});
 }catch(error){response=runtimeFailure(error);}
  response.cookies.set(MIGRATED_GOOGLE_STATE_COOKIE,'',{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:0});return response;
 }

@@ -23,7 +23,7 @@ test('password login uses existing hashes and revocable sessions; inactive acade
     const a=await seedAccount(h.db),result=await h.login(a);assert.equal(result.status,200);
     const row=await h.db.prepare('SELECT token_hash FROM playza_runtime_sessions').first();assert.notEqual(row.token_hash,result.session.token);
     const me=await h.call('/session',{method:'GET',token:result.session.token});assert.equal(me.status,200);
-    const data=await me.json();assert.equal(data.user.id,a.id);assert.equal(data.profile.is_active,0);assert.equal(JSON.stringify(data).includes('encrypted_password'),false);
+    const data=await me.json();assert.equal(data.user.id,a.id);assert.equal(data.profile.is_active,false);assert.equal(JSON.stringify(data).includes('encrypted_password'),false);
     assert.equal((await h.call('/logout',{token:result.session.token})).status,200);
     assert.equal((await h.call('/session',{method:'GET',token:result.session.token})).status,401);
     assert.equal(JSON.parse((await h.db.prepare('SELECT record_json FROM _playza_auth_users').first()).record_json).encrypted_password,a.encrypted_password);

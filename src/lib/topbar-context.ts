@@ -1,4 +1,8 @@
 import "server-only";
+import { cookies } from 'next/headers';
+import { applicationPreviewEnabled } from '@/lib/cloudflare/application-mode';
+import { MIGRATED_AUTH_COOKIE,migratedAuthFetch } from '@/lib/cloudflare/migrated-auth';
+import { RuntimeError } from '@/lib/cloudflare/server';
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 
@@ -15,6 +19,13 @@ export interface TopbarContext {
 }
 
 export async function loadTopbarContext(profile: Profile): Promise<TopbarContext> {
+  if(applicationPreviewEnabled()) {
+    const token=cookies().get(MIGRATED_AUTH_COOKIE)?.value;
+    if(!token)throw new RuntimeError(401,'NOT_AUTHENTICATED');
+    const response=await migratedAuthFetch('/account/context',{token});
+    if(!response.ok)throw new RuntimeError(response.status,'ACCOUNT_CONTEXT_UNAVAILABLE');
+    return response.json();
+  }
   if (!profile.academy_id) {
     return { academy: null, isCoach: false, hasAcademyWorkspace: false };
   }

@@ -1,3 +1,4 @@
+import { profileJson } from './account.mjs';
 import { ApiError, accountAllowed, publicUser, sha256, uuid } from './security.mjs';
 
 export async function passwordAccount(db,input) {
@@ -33,7 +34,7 @@ export async function sessionDetails(db,session) {
   const profile=await db.prepare('SELECT * FROM profiles WHERE id=?').bind(session.account.id).first();
   await db.prepare('UPDATE playza_runtime_sessions SET last_seen_at=? WHERE token_hash=? AND revoked_at IS NULL').bind(new Date().toISOString(),session.hash).run();
   const user=publicUser(session.account);user.app_metadata.provider=session.provider;
-  return {user,profile};
+  return {user,profile:profileJson(profile,session.account)};
 }
 export async function revokeSession(db,session) {
   await db.prepare('UPDATE playza_runtime_sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL').bind(new Date().toISOString(),session.hash).run();

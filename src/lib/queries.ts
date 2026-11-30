@@ -5,6 +5,7 @@ import { fetchMyGames } from "./my-games";
 
 import { ACTIVE_SPORTS } from "@/lib/active-sports";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { COMMUNITY_SPORTS } from "@/lib/constants";
 import { isValidUsername } from "@/lib/username";
@@ -171,9 +172,11 @@ export function usePendingProfiles() {
 }
 
 export function useProfile(id: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.profile(id),
     queryFn: async () => {
+      if(cloudflare){const data=await applicationRequest<{user:{id:string};profile:Profile|null}>('/api/cloudflare/migrated-auth');if(data.user.id!==id)throw new Error('PROFILE_ACCESS_DENIED');return data.profile;}
       const { data, error } = await supabase()
         .from("profiles")
         .select("*")
@@ -187,9 +190,11 @@ export function useProfile(id: string) {
 
 /** Profile of the signed-in user (client-side). */
 export function useCurrentProfile() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["profile", "me"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{profile:Profile|null}>('/api/cloudflare/migrated-auth')).profile;
       const {
         data: { user },
       } = await supabase().auth.getUser();
@@ -3326,12 +3331,14 @@ export function useCommunityMembers() {
 }
 
 export function useFriendlyGames(enabled = true) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.friendlyGames,
     enabled,
     refetchInterval: 15_000,
     refetchOnWindowFocus: "always",
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{games:FriendlyGameWithDetails[]}>('/api/cloudflare/account/games')).games;
       // Lazy-materialize weekly series so recurring games always show the
       // next instances without waiting for a scheduler.
       try {
@@ -3409,12 +3416,14 @@ export function useUpcomingGameParticipants(gameId: string | null, memberId: str
 }
 
 export function useMyUpcomingGames(memberId: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.myGameParticipants, "upcoming", memberId],
     enabled: !!memberId,
     refetchInterval: 15_000,
     refetchOnWindowFocus: "always",
     queryFn: async () => {
+      if(cloudflare){const session=await applicationRequest<{user:{id:string}}>('/api/cloudflare/migrated-auth');if(session.user.id!==memberId)throw new Error('ACCOUNT_ACCESS_DENIED');return (await applicationRequest<{upcoming:Array<{id:string;is_waitlisted:boolean;pay_status:string;game:FriendlyGameWithDetails}>}>('/api/cloudflare/account/games')).upcoming;}
       const { data, error } = await supabase().from("friendly_game_participants")
         .select("id, is_waitlisted, pay_status, game:friendly_games!inner(id, playground_id, creator_id, title, sport, gender, game_date, start_time, status, invite_code, area, location, duration_hours, description, max_players, min_players, lat, lng, is_public, share_price, host_pays, playground:venues(name, country, area, governorate, address, lat, lng, location_link, photos, cover_url))")
         .eq("member_id", memberId).eq("pay_status", "approved")

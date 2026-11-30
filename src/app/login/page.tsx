@@ -1,3 +1,4 @@
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
 import { runtimeEnabled } from "@/lib/cloudflare/server";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -12,5 +13,5 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
-  return <Suspense><LoginForm cloudflarePreview={runtimeEnabled()} /></Suspense>;
+  return <Suspense><LoginForm cloudflarePreview={runtimeEnabled()&&!applicationPreviewEnabled()} /></Suspense>;
 }

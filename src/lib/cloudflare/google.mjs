@@ -24,10 +24,10 @@ export function readGoogleState(cookie,state,secret) {
     return value;
   }catch{return null;}
 }
-export async function googleAuthorization(config) {
+export async function googleAuthorization(config,{next}={}) {
   const client=new OAuth2Client(config.clientId,config.clientSecret,config.redirectURI);
   const {codeVerifier,codeChallenge}=await client.generateCodeVerifierAsync();
-  const payload={state:randomBytes(32).toString('base64url'),nonce:randomBytes(32).toString('base64url'),verifier:codeVerifier,expiresAt:Date.now()+600000};
+  const payload={state:randomBytes(32).toString('base64url'),nonce:randomBytes(32).toString('base64url'),verifier:codeVerifier,expiresAt:Date.now()+600000,...(typeof next==='string'?{next}:{})};
   const url=client.generateAuthUrl({scope:['openid','email','profile'],state:payload.state,nonce:payload.nonce,code_challenge:codeChallenge,code_challenge_method:CodeChallengeMethod.S256,prompt:'select_account'});
   return {url,cookie:signGoogleState(payload,config.stateSecret)};
 }
