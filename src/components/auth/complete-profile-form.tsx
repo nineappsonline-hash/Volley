@@ -27,10 +27,32 @@ export function CompleteProfileForm() {
   const searchParams = useSearchParams();
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState("");
-  const [birthDate, setBirthDate] = useState("");
+  const [birthDay, setBirthDay] = useState("");
+  const [birthMonth, setBirthMonth] = useState("");
+  const [birthYear, setBirthYear] = useState("");
+
+  // Accept Arabic/Eastern Arabic numerals as well as Western numerals.
+  const digitsOnly = (value: string, max: number) => value
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06F0))
+    .replace(/[^0-9]/g, "").slice(0, max);
+
+  const day = Number(birthDay);
+  const month = Number(birthMonth);
+  const year = Number(birthYear);
+  const dateCandidate = birthDay.length > 0 && birthMonth.length > 0 && birthYear.length === 4
+    ? `${birthYear}-${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}` : "";
+  const parsedDate = dateCandidate ? new Date(`${dateCandidate}T00:00:00Z`) : null;
+  const today = new Date();
+  const todayLocal = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const validBirthDate = !!parsedDate && !Number.isNaN(parsedDate.getTime()) &&
+    parsedDate.getUTCFullYear() === year && parsedDate.getUTCMonth() + 1 === month &&
+    parsedDate.getUTCDate() === day && year >= 1900 && parsedDate <= todayLocal;
+  const birthDate = validBirthDate ? dateCandidate : "";
+
   const [loading, setLoading] = useState(false);
 
-  const canSubmit = phone.trim().length > 0 && !!gender && birthDate.length > 0;
+  const canSubmit = phone.trim().length > 0 && !!gender && validBirthDate;
 
   const onSubmit = async () => {
     if (!canSubmit) return;
@@ -99,13 +121,60 @@ export function CompleteProfileForm() {
               </div>
               <div className="space-y-2">
                 <Label>{t("complete_profile_birth_date")}</Label>
-                <Input
-                  type="date"
-                  dir="ltr"
-                  max={new Date().toISOString().slice(0, 10)}
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                />
+                <div className="grid grid-cols-[1fr_1fr_1.4fr] gap-2" dir="ltr" role="group" aria-label={t("complete_profile_birth_date")}>
+                  <div className="space-y-1">
+                    <Label htmlFor="birth-day" className="text-xs text-muted-foreground">{t("complete_profile_birth_day") === "complete_profile_birth_day" ? "Day / يوم" : t("complete_profile_birth_day")}</Label>
+                    <Input
+                      id="birth-day"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="bday-day"
+                      placeholder="DD"
+                      maxLength={2}
+                      value={birthDay}
+                      onChange={(e) => setBirthDay(digitsOnly(e.target.value, 2))}
+                      aria-label="Day / اليوم"
+                      className="text-center tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="birth-month" className="text-xs text-muted-foreground">{t("complete_profile_birth_month") === "complete_profile_birth_month" ? "Month / شهر" : t("complete_profile_birth_month")}</Label>
+                    <Input
+                      id="birth-month"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="bday-month"
+                      placeholder="MM"
+                      maxLength={2}
+                      value={birthMonth}
+                      onChange={(e) => setBirthMonth(digitsOnly(e.target.value, 2))}
+                      aria-label="Month / الشهر"
+                      className="text-center tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="birth-year" className="text-xs text-muted-foreground">{t("complete_profile_birth_year") === "complete_profile_birth_year" ? "Year / سنة" : t("complete_profile_birth_year")}</Label>
+                    <Input
+                      id="birth-year"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="bday-year"
+                      placeholder="YYYY"
+                      maxLength={4}
+                      value={birthYear}
+                      onChange={(e) => setBirthYear(digitsOnly(e.target.value, 4))}
+                      aria-label="Year / السنة"
+                      className="text-center tabular-nums"
+                    />
+                  </div>
+                </div>
+                {(birthDay || birthMonth || birthYear) && !validBirthDate && (
+                  <p className="text-xs text-muted-foreground" role="status">
+                    {t("complete_profile_birth_hint") === "complete_profile_birth_hint"
+                      ? "Enter a valid date: day, month, then year / اكتب تاريخ صحيح: يوم، شهر، سنة"
+                      : t("complete_profile_birth_hint")}
+                  </p>
+                )}
               </div>
               <Button className="w-full" disabled={!canSubmit || loading} onClick={onSubmit}>
                 {loading && <Loader2 className="animate-spin" />}
