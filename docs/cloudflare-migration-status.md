@@ -45,3 +45,9 @@ Source database is live: post-snapshot writes require a fresh differential or co
 4. Build integration tests + concurrency tests against the staging Worker; do not publish sensitive APIs without authorization.
 5. Freeze source writes for the final delta import or implement properly audited dual-writes; verify entire dataset before switching traffic.
 
+
+## Additional integrity checks
+- Compared exact primary-ID sets between source PostgreSQL and D1 for `profiles` (191/191), `friendly_games` (54/54), `friendly_game_participants` (411/411), and `kashier_orders` (58/58): **all ID sets match**. This is not a complete row-by-row value checksum.
+- The copied `notifications` table has 2,922 rows and 2,922 distinct IDs on D1, matching source record count. A single unpaged D1 API retrieval is not reliable for comparing all IDs; use deterministic paginated checks for full comparison.
+- The new R2 bucket is PRIVATE and EMPTY; old storage has 8 buckets and 115 objects.
+- Staging Worker bindings were read back from Cloudflare and confirmed. External DNS-based smoke checks remain unverified. See `scripts/verify-cloudflare-staging.mjs` for the smoke-test suite.
