@@ -9,7 +9,7 @@ export async function migratedAuthFetch(path:string,options:{method?:string;body
   if(!raw||!key||!/^[0-9a-f]{64,}$/.test(key))throw new RuntimeError(503,'RUNTIME_NOT_CONFIGURED');
   const base=new URL(raw);
   if(base.protocol!=='https:'||!base.hostname.endsWith('.workers.dev')||base.pathname!=='/'||base.search||base.hash||base.username||base.password)throw new RuntimeError(503,'RUNTIME_NOT_CONFIGURED');
-  if(!['/internal/auth/password-account','/internal/auth/session','/internal/auth/google-session','/session','/logout','/account/complete','/account/context','/account/games','/account/profile','/account/username','/account/notifications','/account/notifications-read','/account/academy'].includes(path))throw new RuntimeError(404,'NOT_FOUND');
+  if(!['/internal/auth/register','/internal/auth/password-account','/internal/auth/session','/internal/auth/google-session','/session','/logout','/account/complete','/account/context','/account/games','/account/profile','/account/username','/account/notifications','/account/notifications-read','/account/academy'].includes(path))throw new RuntimeError(404,'NOT_FOUND');
   try{return await fetch(new URL(path,base),{method:options.method??'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'x-playza-service-key':key,...(options.token?{'x-playza-session':options.token}:{}),...(options.body?{'content-type':'application/json'}:{})},...(options.body?{body:JSON.stringify(options.body)}:{})});}
   catch{throw new RuntimeError(503,'RUNTIME_UNAVAILABLE');}
 }

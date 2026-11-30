@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 export class TestD1 {
   constructor() {
     this.sqlite=new DatabaseSync(':memory:');
-    for(const path of ['snapshot-schema.sql','migrations/0001_private_archive.sql','migrations/0003_runtime.sql','migrations/0004_google_sessions.sql','migrations/0006_google_recovery.sql'])this.sqlite.exec(readFileSync(new URL('../../cloudflare/'+path,import.meta.url),'utf8'));
+    for(const path of ['snapshot-schema.sql','migrations/0001_private_archive.sql','migrations/0003_runtime.sql','migrations/0004_google_sessions.sql','migrations/0006_google_recovery.sql','migrations/0007_registration.sql'])this.sqlite.exec(readFileSync(new URL('../../cloudflare/'+path,import.meta.url),'utf8'));
   }
   withSession(){return this;}
   prepare(sql){return new Statement(this,sql);}

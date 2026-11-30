@@ -3,6 +3,7 @@ import { passwordAccount, issueSession, sessionDetails, revokeSession } from './
 
 import { updateAccountProfile,usernameAvailability,accountNotifications,readAccountNotifications,accountAcademy } from './runtime/account-settings.mjs';
 import { academyViewQuery } from './academy-view-query.mjs';
+import { registerMember } from './runtime/registration.mjs';
 import { accountGames } from './runtime/account-games.mjs';
 import { accountHistory } from './runtime/account-history.mjs';
 import { completeAccountProfile,accountContext } from './runtime/account.mjs';
@@ -15,6 +16,7 @@ export default {
     if (!await secretMatches(request.headers.get('x-playza-service-key'), env.RUNTIME_SERVICE_KEY)) return json({error:'NOT_FOUND'},404);
     const db = env.PLAYZA_DB.withSession('first-primary');
     try {
+      if (path==='/internal/auth/register' && request.method==='POST') return json(await registerMember(db,await readJson(request)));
       if (path==='/internal/auth/password-account' && request.method==='POST') return json(await passwordAccount(db,await readJson(request)));
       if (path==='/internal/auth/session' && request.method==='POST') return json(await issueSession(db,await readJson(request)));
       if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID));
