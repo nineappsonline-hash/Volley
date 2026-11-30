@@ -31,8 +31,12 @@
 .playerCount>span{color:#27875c}
 .participants{margin-top:14px}
 .participants :global(section){border-radius:14px;background:#f2ecf9;border:1px solid #e5d9f2;color:#36185f}
-.participants :global(section>button){color:#421c79;background:#f2ecf9}
-.participants :global(section>button svg){color:#6e32ad}
+/* High-contrast Playza header for the participants accordion. Keep the roster below white. */
+.participants :global(section>button){background:#45118b!important;color:#c7ff00!important}
+.participants :global(section>button span){color:#c7ff00!important}
+.participants :global(section>button svg){color:#c7ff00!important}
+.participants :global(section>button:hover){background:#561da1!important}
+.participants :global(section>button:focus-visible){outline:2px solid #c7ff00;outline-offset:-3px}
 .participants :global(section>div){border-top-color:#e1d1ee;background:#fbf8ff}
 .participants :global(li){color:#37204f;background:#fff;border-color:#ece1f6}
 .participants :global(li span){color:inherit}
