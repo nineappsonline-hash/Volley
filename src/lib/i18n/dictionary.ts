@@ -134,6 +134,8 @@ export const dictionary = {
     login_no_account: "Don't have an account?",
     login_signup_link: "Create an account",
     login_error: "Invalid email or password. Please try again.",
+    login_service_unavailable: "Sign-in is temporarily unavailable. Please try again later.",
+    login_rate_limited: "Too many sign-in attempts. Please try again later.",
     auth_back_home: "Back to home",
     // Password / account security
     login_forgot_password: "Forgot password?",
@@ -3148,6 +3150,8 @@ login_tenant_title: "تسجيل دخول إدارة الأكاديمية",
     login_no_account: "معندكش حساب؟",
     login_signup_link: "إنشاء حساب",
     login_error: "الإيميل أو كلمة السر مش صح",
+    login_service_unavailable: "خدمة تسجيل الدخول مش متاحة مؤقتًا. جرّب تاني بعد شوية.",
+    login_rate_limited: "محاولات تسجيل الدخول كتير. جرّب تاني بعد شوية.",
     auth_back_home: "ارجع للرئيسية",
     // كلمة المرور وأمان الحساب
     login_forgot_password: "نسيت كلمة السر؟",
