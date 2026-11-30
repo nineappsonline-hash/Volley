@@ -6,6 +6,7 @@ import { academyViewQuery } from './academy-view-query.mjs';
 import { publicCatalog } from './runtime/public-catalog.mjs';
 import { requestPasswordReset,confirmPasswordReset } from './runtime/password-recovery.mjs';
 import { registerMember } from './runtime/registration.mjs';
+import { accountFreeLeave } from './runtime/account-free-leave.mjs';
 import { accountFreeBooking } from './runtime/account-free-booking.mjs';
 import { adminOrders } from './runtime/admin-orders.mjs';
 import { adminStats } from './runtime/admin-stats.mjs';
@@ -29,7 +30,7 @@ export default {
       if (path==='/internal/auth/password-account' && request.method==='POST') return json(await passwordAccount(db,await readJson(request)));
       if (path==='/internal/auth/session' && request.method==='POST') return json(await issueSession(db,await readJson(request)));
       if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID));
-      if (!['GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      if (!['GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
       if (path==='/account/profile') return json(await updateAccountProfile(db,session,await readJson(request)));
       if (path==='/account/username') return json(await usernameAvailability(db,session,await readJson(request)));
@@ -42,6 +43,7 @@ export default {
         return json({rows:result.results});
       }
       if (path==='/account/academy') return json(await accountAcademy(db,session));
+      if (path==='/account/games/leave') return json(await accountFreeLeave(db,session,await readJson(request)));
       if (path==='/account/games/join') return json(await accountFreeBooking(db,session,await readJson(request)));
       if (path==='/account/admin-orders') return json(await adminOrders(db,session));
       if (path==='/account/admin-stats') return json(await adminStats(db,session));

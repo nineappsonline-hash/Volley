@@ -3677,9 +3677,15 @@ export function usePayRentRemaining() {
 }
 
 export function useLeaveFriendlyGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (gameId: string) => {
+      if(cloudflare){
+        await applicationRequest('/api/cloudflare/account/games/leave',{method:'POST',headers:{'content-type':'application/json'},
+          body:JSON.stringify({gameId})});
+        return;
+      }
       const { error } = await supabase().rpc("leave_friendly_game", {
         p_game_id: gameId,
       });
