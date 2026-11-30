@@ -6,7 +6,7 @@ import { readJson } from '../../../../../../cloudflare/runtime/security.mjs';
 export const runtime='nodejs';
 async function handle(request:NextRequest,{params}:{params:{path:string}}){try{
  const route=request.method+' '+params.path;
- if(!applicationPreviewEnabled()||!['GET context','GET games','GET academy','GET member-roster','GET member-session-costs','GET history','GET venues','GET admin-stats','GET admin-orders','GET notifications','GET username','PATCH profile','POST notifications-read'].includes(route))throw new RuntimeError(404,'NOT_FOUND');
+ if(!applicationPreviewEnabled()||!['GET context','GET games','GET academy','GET member-roster','GET member-session-costs','GET history','GET venues','GET admin-stats','GET admin-orders','POST games/join','GET notifications','GET username','PATCH profile','POST notifications-read'].includes(route))throw new RuntimeError(404,'NOT_FOUND');
  const token=request.cookies.get(MIGRATED_AUTH_COOKIE)?.value;if(!token)throw new RuntimeError(401,'NOT_AUTHENTICATED');
  if(request.method!=='GET')requireSameOrigin(request);
  const readPost=['notifications','username'].includes(params.path);

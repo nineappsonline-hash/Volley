@@ -3595,6 +3595,7 @@ export function useCreateFriendlyGame() {
 }
 
 export function useJoinFriendlyGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -3604,6 +3605,13 @@ export function useJoinFriendlyGame() {
       payMethod: "instapay" | "e_wallet" | "kashier" | null;
       payReceiptUrl: string | null;
     }) => {
+      if (cloudflare) {
+        if(input.payMethod!==null || input.payReceiptUrl)throw Object.assign(new Error('Paid booking requires the migrated payment flow.'),{code:'PAID_BOOKING_NOT_READY'});
+        const guests=(input.guests??[]).map(guest=>({name:guest.name,gender:guest.gender,age:guest.age?Number(guest.age):undefined}));
+        await applicationRequest('/api/cloudflare/account/games/join',{method:'POST',headers:{'content-type':'application/json'},
+          body:JSON.stringify({gameId:input.gameId,requestId:crypto.randomUUID(),inviteCode:input.inviteCode??undefined,guests})});
+        return false;
+      }
       const { data, error } = await supabase().rpc("join_game_with_guests", {
         p_guests: input.guests ?? [],
         p_game_id: input.gameId,
