@@ -28,6 +28,7 @@ import { authDestination, authLink } from "@/lib/auth-redirect";
 import { oauthFailureReason } from "@/lib/oauth-errors";
 import { loginErrorKey } from "@/lib/login-errors.mjs";
 import { useAuth } from "@/lib/auth";
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 import { useEffect } from "react";
 
 const schema = (t: (k: any) => string) =>
@@ -43,6 +44,7 @@ export function LoginForm({ cloudflarePreview = false }: { cloudflarePreview?: b
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn } = useAuth();
+  const cloudflareApplication = useCloudflareApplication();
   const [loading, setLoading] = useState(false);
   const [oauthFailure, setOauthFailure] = useState<"expired" | "cancelled" | "provider" | null>(null);
 
@@ -151,7 +153,7 @@ export function LoginForm({ cloudflarePreview = false }: { cloudflarePreview?: b
                 />
                 <div className="flex justify-end">
                   <Link
-                    href="/auth/forgot-password"
+                    href={cloudflareApplication ? "/cloudflare/forgot-password" : "/auth/forgot-password"}
                     className="text-xs font-medium text-primary hover:underline"
                   >
                     {t("login_forgot_password")}
