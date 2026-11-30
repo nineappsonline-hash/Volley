@@ -1,5 +1,6 @@
 "use client";
 
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -50,9 +51,21 @@ function showAlert(router: ReturnType<typeof useRouter>, n: AppNotification) {
  */
 export function InAppNotificationToast({ userId }: { userId: string }) {
   const router = useRouter();
+  const cloudflare=useCloudflareApplication();
 
   useEffect(() => {
     if (!userId) return;
+    if(cloudflare){
+      let active=true,loading=false,seen:Set<string>|null=null;
+      const poll=async()=>{if(loading||document.visibilityState==='hidden')return;loading=true;try{
+        const data=await applicationRequest<{notifications:AppNotification[]}>('/api/cloudflare/account/notifications?limit=40');
+        if(!active)return;
+        if(seen)for(const notification of [...data.notifications].reverse())if(!seen.has(notification.id)&&!notification.is_read)showAlert(router,notification);
+        seen=new Set(data.notifications.map(n=>n.id));
+      }catch{/* Query widgets display connectivity failures; polling must not toast secrets. */}finally{loading=false;}};
+      void poll();const timer=window.setInterval(()=>void poll(),15000);
+      return ()=>{active=false;window.clearInterval(timer);};
+    }
     const client = createClient();
 
     const channel = client
@@ -74,7 +87,7 @@ export function InAppNotificationToast({ userId }: { userId: string }) {
     return () => {
       client.removeChannel(channel);
     };
-  }, [userId, router]);
+  }, [userId, router,cloudflare]);
 
   return null;
 }

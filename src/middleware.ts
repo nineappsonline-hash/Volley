@@ -1,8 +1,11 @@
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
+import { updateApplicationSession } from "@/lib/cloudflare/application-middleware";
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
 export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname === "/api/game/beach-stats" || request.nextUrl.pathname === "/webhook" || request.nextUrl.pathname === "/api/cron/reconcile-kashier" || request.nextUrl.pathname.startsWith("/beach-challenge/")) return NextResponse.next();
+  if(applicationPreviewEnabled())return updateApplicationSession(request);
   return await updateSession(request);
 }
 

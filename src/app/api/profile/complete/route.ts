@@ -1,9 +1,23 @@
+import { cookies } from 'next/headers';
+import { applicationPreviewEnabled } from '@/lib/cloudflare/application-mode';
+import { MIGRATED_AUTH_COOKIE,migratedAuthFetch } from '@/lib/cloudflare/migrated-auth';
+import { requireSameOrigin,runtimeFailure,RuntimeError } from '@/lib/cloudflare/server';
+import { readJson } from '../../../../../cloudflare/runtime/security.mjs';
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(request: Request) {
   try {
+    if(applicationPreviewEnabled()) {
+      try {
+        requireSameOrigin(request);
+        const token=cookies().get(MIGRATED_AUTH_COOKIE)?.value;
+        if(!token)throw new RuntimeError(401,'NOT_AUTHENTICATED');
+        const response=await migratedAuthFetch('/account/complete',{method:'POST',body:await readJson(request),token});
+        return NextResponse.json(await response.json(),{status:response.status,headers:{'cache-control':'no-store'}});
+      }catch(error){return runtimeFailure(error);}
+    }
     const supabase = createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });

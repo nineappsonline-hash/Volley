@@ -1,0 +1,66 @@
+import { ApiError, json, readJson, requireSession, secretMatches } from './runtime/security.mjs';
+import { passwordAccount, issueSession, sessionDetails, revokeSession } from './runtime/auth.mjs';
+
+import { updateAccountProfile,usernameAvailability,accountNotifications,readAccountNotifications,accountAcademy } from './runtime/account-settings.mjs';
+import { academyViewQuery } from './academy-view-query.mjs';
+import { publicCatalog } from './runtime/public-catalog.mjs';
+import { requestPasswordReset,confirmPasswordReset } from './runtime/password-recovery.mjs';
+import { registerMember } from './runtime/registration.mjs';
+import { prepareCheckout,settlePayment } from './runtime/payments.mjs';
+import { accountFreeLeave } from './runtime/account-free-leave.mjs';
+import { accountFreeBooking } from './runtime/account-free-booking.mjs';
+import { adminOrders } from './runtime/admin-orders.mjs';
+import { adminStats } from './runtime/admin-stats.mjs';
+import { accountVenues } from './runtime/account-venues.mjs';
+import { accountMyGames } from './runtime/account-my-games.mjs';
+import { accountGames } from './runtime/account-games.mjs';
+import { accountHistory } from './runtime/account-history.mjs';
+import { completeAccountProfile,accountContext } from './runtime/account.mjs';
+import { migratedGoogleSession } from './runtime/google-recovery.mjs';
+
+// Scoped account API. Booking, payment, upload and signup routes are not exposed.
+export default {
+  async fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    if (!await secretMatches(request.headers.get('x-playza-service-key'), env.RUNTIME_SERVICE_KEY)) return json({error:'NOT_FOUND'},404);
+    const db = env.PLAYZA_DB.withSession('first-primary');
+    try {
+      if (path.startsWith('/catalog/') && request.method==='GET') return json(await publicCatalog(db,path.slice('/catalog/'.length)));
+      if (path==='/internal/payments/settle' && request.method==='POST') return json(await settlePayment(db,await readJson(request)));
+      if (path==='/internal/auth/reset-request' && request.method==='POST') return json(await requestPasswordReset(db,await readJson(request)));
+      if (path==='/internal/auth/reset-confirm' && request.method==='POST') return json(await confirmPasswordReset(db,await readJson(request)));
+      if (path==='/internal/auth/register' && request.method==='POST') return json(await registerMember(db,await readJson(request)));
+      if (path==='/internal/auth/password-account' && request.method==='POST') return json(await passwordAccount(db,await readJson(request)));
+      if (path==='/internal/auth/session' && request.method==='POST') return json(await issueSession(db,await readJson(request)));
+      if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID));
+      if (!['GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      const session=await requireSession(db,request.headers.get('x-playza-session'));
+      if (path==='/account/profile') return json(await updateAccountProfile(db,session,await readJson(request)));
+      if (path==='/account/username') return json(await usernameAvailability(db,session,await readJson(request)));
+      if (path==='/account/notifications') return json(await accountNotifications(db,session,await readJson(request)));
+      if (path==='/account/notifications-read') return json(await readAccountNotifications(db,session,await readJson(request)));
+      if (path==='/account/member-roster'||path==='/account/member-session-costs') {
+        const view=path.endsWith('member-roster')?'member_roster':'member_session_costs';
+        const {sql,params}=academyViewQuery(view,session.account.id);
+        const result=await db.prepare(sql+(view==='member_roster'?' ORDER BY name,id':' ORDER BY year DESC,month DESC')).bind(...params).all();
+        return json({rows:result.results});
+      }
+      if (path==='/account/academy') return json(await accountAcademy(db,session));
+      if (path==='/account/checkout') return json(await prepareCheckout(db,session.account,await readJson(request)));
+      if (path==='/account/games/leave') return json(await accountFreeLeave(db,session,await readJson(request)));
+      if (path==='/account/games/join') return json(await accountFreeBooking(db,session,await readJson(request)));
+      if (path==='/account/admin-orders') return json(await adminOrders(db,session));
+      if (path==='/account/admin-stats') return json(await adminStats(db,session));
+      if (path==='/account/venues') return json(await accountVenues(db,session));
+      if (path==='/account/history') return json(await accountHistory(db,session));
+      if (path==='/account/my-games') return json(await accountMyGames(db,session));
+      if (path==='/account/games') return json(await accountGames(db,session));
+      if (path==='/account/complete') return json(await completeAccountProfile(db,session,await readJson(request)));
+      if (path==='/account/context') return json(await accountContext(db,session));
+      if (path==='/session') return json(await sessionDetails(db,session));
+      return json(await revokeSession(db,session));
+    } catch(error) {
+      return error instanceof ApiError ? json({error:error.code},error.status) : json({error:'SERVICE_UNAVAILABLE'},503);
+    }
+  },
+};

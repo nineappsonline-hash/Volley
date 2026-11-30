@@ -1,0 +1,19 @@
+import 'server-only';
+import { RuntimeError, runtimeEnabled } from './server';
+export const MIGRATED_GOOGLE_STATE_COOKIE='__Host-playza-migrated-google-state';
+export const MIGRATED_AUTH_COOKIE='__Host-playza-auth-preview';
+export function migratedAuthEnabled(){return runtimeEnabled() && process.env.PLAYZA_MIGRATED_AUTH_ENABLED==='true';}
+export async function migratedAuthFetch(path:string,options:{method?:string;body?:unknown;token?:string}={}) {
+  if(!migratedAuthEnabled())throw new RuntimeError(404,'NOT_FOUND');
+  const raw=process.env.PLAYZA_MIGRATED_AUTH_URL,key=process.env.PLAYZA_MIGRATED_AUTH_SERVICE_KEY;
+  if(!raw||!key||!/^[0-9a-f]{64,}$/.test(key))throw new RuntimeError(503,'RUNTIME_NOT_CONFIGURED');
+  const base=new URL(raw);
+  if(base.protocol!=='https:'||!base.hostname.endsWith('.workers.dev')||base.pathname!=='/'||base.search||base.hash||base.username||base.password)throw new RuntimeError(503,'RUNTIME_NOT_CONFIGURED');
+  if(!['/internal/payments/settle','/internal/auth/register','/internal/auth/reset-request','/internal/auth/reset-confirm','/internal/auth/password-account','/internal/auth/session','/internal/auth/google-session','/session','/logout','/account/complete','/account/context','/account/games','/account/my-games','/account/profile','/account/username','/account/notifications','/account/notifications-read','/account/academy','/account/venues','/account/admin-stats','/account/admin-orders','/account/games/join','/account/games/leave','/account/checkout','/catalog/academies','/catalog/sports','/catalog/public-sports','/catalog/sport-settings','/catalog/venues'].includes(path))throw new RuntimeError(404,'NOT_FOUND');
+  try{return await fetch(new URL(path,base),{method:options.method??'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'x-playza-service-key':key,...(options.token?{'x-playza-session':options.token}:{}),...(options.body?{'content-type':'application/json'}:{})},...(options.body?{body:JSON.stringify(options.body)}:{})});}
+  catch{throw new RuntimeError(503,'RUNTIME_UNAVAILABLE');}
+}
+export async function migratedAuthCall(path:string,body:unknown){
+  const response=await migratedAuthFetch(path,{method:'POST',body});const data=await response.json();
+  if(!response.ok)throw new RuntimeError(response.status,data.error??'RUNTIME_UNAVAILABLE');return data;
+}

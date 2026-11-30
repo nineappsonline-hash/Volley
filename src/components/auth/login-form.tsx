@@ -26,7 +26,9 @@ import { LanguageToggle } from "@/components/layout/language-toggle";
 import { GoogleSignInButton, OrDivider } from "@/components/auth/google-signin-button";
 import { authDestination, authLink } from "@/lib/auth-redirect";
 import { oauthFailureReason } from "@/lib/oauth-errors";
+import { loginErrorKey } from "@/lib/login-errors.mjs";
 import { useAuth } from "@/lib/auth";
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 import { useEffect } from "react";
 
 const schema = (t: (k: any) => string) =>
@@ -37,11 +39,12 @@ const schema = (t: (k: any) => string) =>
 
 type FormValues = z.infer<ReturnType<typeof schema>>;
 
-export function LoginForm() {
+export function LoginForm({ cloudflarePreview = false }: { cloudflarePreview?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn } = useAuth();
+  const cloudflareApplication = useCloudflareApplication();
   const [loading, setLoading] = useState(false);
   const [oauthFailure, setOauthFailure] = useState<"expired" | "cancelled" | "provider" | null>(null);
 
@@ -68,11 +71,22 @@ export function LoginForm() {
   const onSubmit = async (values: FormValues) => {
     setLoading(true);
     try {
+      if (cloudflarePreview) {
+        const response = await fetch("/api/cloudflare/auth", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify(values), credentials: "same-origin",
+        });
+        const result = await response.json();
+        if (!response.ok) throw { code: result.error, status: response.status };
+        router.push("/migration-preview");
+        router.refresh();
+        return;
+      }
       await signIn(values.email, values.password);
       router.push(`/auth/continue?next=${encodeURIComponent(authDestination(searchParams.get("redirectedFrom")))}`);
       router.refresh();
-    } catch {
-      toast.error(t("login_error"));
+    } catch (error) {
+      toast.error(t(loginErrorKey(error)));
     } finally {
       setLoading(false);
     }
@@ -139,7 +153,7 @@ export function LoginForm() {
                 />
                 <div className="flex justify-end">
                   <Link
-                    href="/auth/forgot-password"
+                    href={cloudflareApplication ? "/cloudflare/forgot-password" : "/auth/forgot-password"}
                     className="text-xs font-medium text-primary hover:underline"
                   >
                     {t("login_forgot_password")}

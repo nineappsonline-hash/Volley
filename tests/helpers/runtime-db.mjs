@@ -1,0 +1,51 @@
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import bcrypt from 'bcryptjs';
+
+export class TestD1 {
+  constructor() {
+    this.sqlite=new DatabaseSync(':memory:');
+    for(const path of ['snapshot-schema.sql','migrations/0001_private_archive.sql','migrations/0003_runtime.sql','migrations/0004_google_sessions.sql','migrations/0006_google_recovery.sql','migrations/0007_registration.sql','migrations/0008_password_recovery.sql'])this.sqlite.exec(readFileSync(new URL('../../cloudflare/'+path,import.meta.url),'utf8'));
+  }
+  withSession(){return this;}
+  prepare(sql){return new Statement(this,sql);}
+  async batch(statements){
+    this.sqlite.exec('BEGIN');
+    try{const results=statements.map(statement=>statement.execute());this.sqlite.exec('COMMIT');return results;}
+    catch(error){this.sqlite.exec('ROLLBACK');throw error;}
+  }
+  close(){this.sqlite.close();}
+}
+class Statement {
+  constructor(db,sql,values=[]){this.db=db;this.sql=sql;this.values=values;}
+  bind(...values){return new Statement(this.db,this.sql,values);}
+  execute(){
+    const stmt=this.db.sqlite.prepare(this.sql);
+    if(stmt.columns().length){const rows=stmt.all(...this.values);return {results:rows,success:true,meta:{changes:Number(this.db.sqlite.prepare('SELECT changes() n').get().n)}};}
+    const result=stmt.run(...this.values);return {results:[],success:true,meta:{changes:Number(result.changes)}};
+  }
+  async all(){return this.execute();}
+  async first(){return this.execute().results[0]??null;}
+  async run(){return this.execute();}
+}
+export class TestR2 {
+  objects=new Map();
+  async put(key,bytes,metadata){this.objects.set(key,{bytes:new Uint8Array(bytes),metadata});}
+  async get(key){const object=this.objects.get(key);return object?{body:object.bytes}:null;}
+  async delete(key){this.objects.delete(key);}
+}
+export const TEST_KEY='a'.repeat(64);
+export const PASSWORD='Validation-account-42!';
+export const PASSWORD_HASH=bcrypt.hashSync(PASSWORD,4);
+export async function seedAccount(db,overrides={}){
+  const id=overrides.id??crypto.randomUUID();
+  const account={id,email:id+'@example.test',encrypted_password:PASSWORD_HASH,email_confirmed_at:'2026-01-01T00:00:00Z',banned_until:null,deleted_at:null,is_anonymous:false,raw_app_meta_data:{provider:'email'},raw_user_meta_data:{},...overrides};
+  await db.prepare('INSERT INTO _playza_auth_users(id,record_json) VALUES (?,?)').bind(id,JSON.stringify(account)).run();
+  await db.prepare(`INSERT INTO profiles(id,email,name,nickname,gender,birth_date,is_active) VALUES (?,?,'Validation player',NULL,'male','2000-01-01',0)`).bind(id,account.email).run();
+  return account;
+}
+export async function seedGame(db,overrides={}){
+  const game={id:crypto.randomUUID(),creator_id:crypto.randomUUID(),title:'Validation game',sport:'volleyball',game_date:'2099-06-01',start_time:'20:00:00',status:'open',max_players:2,is_public:1,invite_code:'PRIVATE42',gender:'mixed',min_age:null,max_age:null,share_price:100,host_pays:1,creation_payment_approved:1,...overrides};
+  const keys=Object.keys(game);await db.prepare(`INSERT INTO friendly_games(${keys.join(',')}) VALUES (${keys.map(()=>'?').join(',')})`).bind(...keys.map(k=>game[k])).run();
+  return game;
+}

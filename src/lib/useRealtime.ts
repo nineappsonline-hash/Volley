@@ -1,5 +1,6 @@
 "use client";
 
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 import { useEffect, useId } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
@@ -43,10 +44,12 @@ const queryKeyForTable: Record<TableName, string[]> = {
  */
 export function useRealtime(tables: TableName[], enabled = true) {
   const queryClient = useQueryClient();
+  const cloudflare=useCloudflareApplication();
   const uid = useId().replace(/[:]/g, "");
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
+    if(cloudflare){const timer=window.setInterval(()=>{for(const table of tables)for(const key of queryKeyForTable[table])void queryClient.invalidateQueries({queryKey:[key]});},15000);return ()=>window.clearInterval(timer);}
     const client = createClient();
 
     const channels = tables.map((table) =>
@@ -67,5 +70,5 @@ export function useRealtime(tables: TableName[], enabled = true) {
     return () => {
       channels.forEach((c) => client.removeChannel(c));
     };
-  }, [queryClient, uid, enabled, tables.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [queryClient, uid, enabled, cloudflare, tables.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 }
