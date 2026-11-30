@@ -21,7 +21,9 @@ export function gameSharingTarget(game: ShareableGame, origin: string, lang: "en
   const cleanUrl = game.is_public
     ? `${origin.replace(/\/+$/, "")}${publicGameShortPath(game.id)}`
     : `${origin.replace(/\/+$/, "")}/games?join=${encodeURIComponent(game.invite_code!)}`;
-  const url = `${cleanUrl}${game.is_public ? "?" : "&"}utm_source=${encodeURIComponent(source)}&utm_medium=share&utm_campaign=game_share`;
+  // Keep player-facing links genuinely short. Share-method analytics are tracked
+  // by GameShareActionsMenu rather than padded onto every URL.
+  const url = cleanUrl;
   const ar = lang === "ar";
   const date = new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "full", timeZone: "Africa/Cairo" }).format(new Date(`${game.game_date}T12:00:00Z`));
   const price = ar ? game.host_pays || game.share_price === 0 ? "مجاني" : game.share_price == null ? "التكلفة لم تتحدد بعد" : `${game.share_price} جنيه لكل لاعب` : gameSharePrice(game);
