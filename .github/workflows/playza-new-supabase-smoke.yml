@@ -1,0 +1,25 @@
+name: Playza new Supabase API smoke checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/playza-new-supabase-smoke.yml
+      - scripts/playza-new-supabase-smoke.mjs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify new Supabase Auth, REST, database contents, Storage and Google readiness
+        env:
+          PLAYZA_TARGET_SERVICE_ROLE_KEY: ${{ secrets.PLAYZA_TARGET_SERVICE_ROLE_KEY }}
+        run: node scripts/playza-new-supabase-smoke.mjs
