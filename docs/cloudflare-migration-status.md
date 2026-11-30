@@ -51,3 +51,10 @@ Source database is live: post-snapshot writes require a fresh differential or co
 - The copied `notifications` table has 2,922 rows and 2,922 distinct IDs on D1, matching source record count. A single unpaged D1 API retrieval is not reliable for comparing all IDs; use deterministic paginated checks for full comparison.
 - The new R2 bucket is PRIVATE and EMPTY; old storage has 8 buckets and 115 objects.
 - Staging Worker bindings were read back from Cloudflare and confirmed. External DNS-based smoke checks remain unverified. See `scripts/verify-cloudflare-staging.mjs` for the smoke-test suite.
+
+## Prepared migration workflows (not executed)
+- Missing-table import: `.github/workflows/playza-d1-migrate-missing.yml` using `scripts/migrate-playza-missing-tables.py`. Requires repository secrets `SUPABASE_DATABASE_URL`, `CLOUDFLARE_API_TOKEN` (D1 Edit permission). Manually dispatch with confirmation `MIGRATE_STAGING_ONLY`.
+- Private Storage transfer: `.github/workflows/playza-r2-migrate-storage.yml` using `scripts/migrate-playza-storage.py`. Requires `SUPABASE_DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. Manually dispatch with confirmation `MIGRATE_PRIVATE_STORAGE`; `SUPABASE_URL` is fixed to source project. Files are copied to private R2 bucket under `<source-bucket>/<source-path>`, then checked by SHA-256 download-back.
+- Supabase Storage inventory at preparation time: `game-fee-receipts` **114 private receipts**; `avatars` **1 public image**; the other six buckets empty.
+- These GitHub Actions are NOT launched automatically. Connected GitHub tools cannot create repository Actions secrets, and the local runtime has no outbound DNS connection to directly access PostgreSQL or Cloudflare's HTTP API. The user must configure secrets in the repository securely, without pasting credentials into chats or commits. A previously exposed database password should be rotated after migration, including updates to any existing legitimate consumers.
+- Production is still Supabase; credentials are not embedded in any committed files.
