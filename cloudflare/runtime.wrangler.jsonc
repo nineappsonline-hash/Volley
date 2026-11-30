@@ -1,0 +1,17 @@
+{
+  "name": "playza-runtime-validation",
+  "main": "runtime-worker.mjs",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{
+    "binding": "PLAYZA_DB",
+    "database_name": "playza-runtime-validation",
+    "database_id": "6d2082a6-f612-4d47-948f-ca5b1d4f5884"
+  }],
+  "r2_buckets": [{"binding":"PLAYZA_FILES","bucket_name":"playza-migration-private"}],
+  "observability": {"enabled":true,"traces":{"enabled":true}},
+  // RUNTIME_SERVICE_KEY is a secret binding, never a vars entry.
+  // This config intentionally has no production routes or scheduled triggers.
+  "workers_dev": true,
+  "preview_urls": false
+}

@@ -68,3 +68,44 @@ node scripts/verify-cloudflare-staging.mjs
 5. Validate all affected end-to-end flows and concurrent writes, run final delta sync under a controlled write transition, and only then switch production.
 
 The old-storage quota is no longer the blocker for the agreed data-copy scope. The remaining blocker is functional application/auth/security migration and its tests. Do not label the project fully migrated or switch production based on matching snapshots.
+
+## Isolated runtime validation — 30 November 2026
+
+An additional Worker and database now exercise replacement application behavior using **synthetic accounts only**. The 200-account data snapshot and production are not connected to this runtime.
+
+- Worker: `playza-runtime-validation.nineapps-playza.workers.dev`.
+- Database: `playza-runtime-validation`, `6d2082a6-f612-4d47-948f-ca5b1d4f5884` (WEUR).
+- R2 uses private `runtime/` keys for new synthetic receipts. The 115 excluded source objects remain untouched.
+- Only branch `migration/cloudflare-complete-data` has Preview-scoped `PLAYZA_RUNTIME_ENABLED`, `PLAYZA_RUNTIME_URL` and encrypted `PLAYZA_RUNTIME_SERVICE_KEY` variables on Vercel. No production variables changed.
+- All Next.js runtime/preview routes explicitly refuse `VERCEL_ENV=production`, even if the enable flag is accidentally present. Existing Supabase factories and application pages are unchanged.
+
+### Implemented and tested
+
+1. Existing bcrypt password verification runs on the Next.js Node runtime. The Worker never performs expensive JavaScript password hashing on its free CPU budget. Login counters persist in D1 and include independent account and IP limits.
+2. Random opaque sessions are stored as SHA-256 digests in D1. Browser tokens use a persistent Secure/HttpOnly/SameSite=Lax host cookie, renewed on session reads. Logout revokes the server record. Bans and password-reset races are checked before session creation. Membership `profiles.is_active` is deliberately not treated as a global account ban.
+3. Migrated Google identities resolve by verified provider subject, retain the same account ID, and never merge accounts by email alone. Google's maintained Node SDK handles PKCE, authorization-code exchange and token signature/audience/issuer/expiry checks; the application adds signed expiring state, nonce and verified-email checks. Real provider redirects remain blocked until credentials and the callback allowlist are configured.
+4. Public game listing exposes an explicit field projection without private games or invite codes. Joins enforce invitations, publication, age/gender requirements, server prices, owned receipts and the existing trusted-account exception. The source's disabled waitlist behavior is retained.
+5. D1 transaction batches and a capacity trigger protect the last seat and all-or-nothing guest groups. Request IDs reject changed payloads and prevent duplicate joins/checkouts. Game/profile snapshots and ban state are rechecked in the insertion to reject stale validation.
+6. New image receipts upload to private R2 keys with owner metadata. Reading is limited to the uploader or a verified platform admin. Another account cannot use the receipt, and one receipt cannot pay two runtime bookings.
+7. **Share payments in TEST mode only**: server-priced checkout holds, simulated callback settlement, transaction uniqueness, guest payment propagation, and late-capture review after an expired hold. Callback signature verification is performed by the server before calling the internal settlement route. Paid/review outcomes and booking events go to an outbox; notification delivery is not enabled.
+8. Internal account/credential/settlement endpoints require a server-only secret, and the browser proxy uses an explicit route allowlist. Raw archive tables and arbitrary SQL are not exposed. Mutations require an exact same-origin Origin header.
+
+### Validation evidence
+
+- `node --test tests/cloudflare-google.test.mjs tests/cloudflare-runtime.test.mjs tests/cloudflare-views.test.mjs tests/cloudflare-private-archives.test.mjs`: **26 passing tests**.
+- `scripts/verify-playza-runtime.mjs`: **14 live checks passed** against real Cloudflare D1/R2 with synthetic accounts. Callbacks were simulated; no payment gateway transaction occurred.
+- A live internal identity check confirmed that a synthetic migrated Google subject resolves to its original account and an unlinked subject with the same email is rejected. Actual Google token validation was tested locally using signed RSA tokens and Google's SDK, not a real Google account.
+- `scripts/verify-playza-next-runtime.mjs`: **10 HTTP checks passed** using built Next.js servers connected to live Cloudflare. They cover bcrypt login, cookie attributes, cookie-backed D1 sessions, private-game exclusion, CSRF, internal-route isolation, missing provider/payment configuration, logout and the production gate.
+- Full Next.js build and TypeScript checks pass. Changed TypeScript/TSX files pass lint with zero warnings. Repository-wide strict lint still reports eight existing image warnings; local prerendering also logs missing legacy Supabase service-role configuration on unrelated pages.
+
+Both live verification scripts require an externally held synthetic fixture state via `PLAYZA_VALIDATION_STATE`. Never commit fixture passwords, runtime service keys, real account hashes or archive payloads. The mutating Worker verification needs fresh synthetic games; do not rerun it against production or the migrated real-data snapshot.
+
+### Remaining before the entire application can move
+
+- Configure `PLAYZA_RUNTIME_GOOGLE_CLIENT_ID`, `PLAYZA_RUNTIME_GOOGLE_CLIENT_SECRET`, and the stable Preview callback `<preview-origin>/api/cloudflare/google/callback`; run a real Google sign-in. Existing linked Google accounts are covered by the resolver; first-time provider linking and new-account signup still need migration.
+- Configure separate `PLAYZA_RUNTIME_KASHIER_MODE=test`, `PLAYZA_RUNTIME_KASHIER_API_KEY` and `PLAYZA_RUNTIME_KASHIER_MERCHANT_ID`; run a genuine sandbox checkout and signed callback. Runtime routes intentionally never fall back to the existing live gateway keys.
+- Implement password recovery, signup/onboarding and profile writes; convert academy/shop/subscription/rent fulfillment, court/admin operations, full server authorization, scheduled jobs, notification delivery and other RPCs.
+- Connect the existing React/Next application queries and authentication clients to the replacement API, then test every user/admin journey. The QA preview is an isolated test surface, not the migrated production UI.
+- Only after these gates pass: reconcile live source changes, switch the approved backend and keep a controlled rollback path.
+
+The 19 additional helper functions in the `private` and `playza_private` schemas were also archived privately in D1. They contain pricing, court and academy guards; archiving them is not equivalent to converting them.
