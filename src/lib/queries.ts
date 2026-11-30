@@ -4826,12 +4826,15 @@ export function useRequestGamePlayers() {
 
 
 export function useMyGames(memberId: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.friendlyGames, "mine", memberId],
     enabled: !!memberId,
     refetchInterval: 15_000,
     refetchOnWindowFocus: "always",
-    queryFn: () => fetchMyGames(supabase(), memberId),
+    queryFn: async () => cloudflare
+      ? (await applicationRequest<{games:FriendlyGameWithDetails[]}>('/api/cloudflare/account/my-games')).games
+      : fetchMyGames(supabase(), memberId),
   });
 }
 
