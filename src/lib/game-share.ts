@@ -1,3 +1,5 @@
+import { publicGameShortPath } from "@/lib/game-short-link";
+
 /** Keep the share-link text and generated image consistent. */
 export function gameSharePrice(game: { host_pays?: boolean; share_price: number | null }): string {
   if (game.host_pays) return "Free — host covers the court";
@@ -17,7 +19,7 @@ export type ShareableGame = {
 export function gameSharingTarget(game: ShareableGame, origin: string, lang: "en" | "ar" = "en", source = "whatsapp") {
   if (!game.is_public && !game.invite_code) return null;
   const cleanUrl = game.is_public
-    ? `${origin.replace(/\/+$/, "")}/games/${encodeURIComponent(game.id)}`
+    ? `${origin.replace(/\/+$/, "")}${publicGameShortPath(game.id)}`
     : `${origin.replace(/\/+$/, "")}/games?join=${encodeURIComponent(game.invite_code!)}`;
   const url = `${cleanUrl}${game.is_public ? "?" : "&"}utm_source=${encodeURIComponent(source)}&utm_medium=share&utm_campaign=game_share`;
   const ar = lang === "ar";
