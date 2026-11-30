@@ -423,9 +423,11 @@ export function useAttendanceCounts() {
 // ── Sports & Teams ──────────────────────────────────────────
 
 export function useSports() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.sports,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:Sport[]}>('/api/cloudflare/catalog/sports')).rows;
       const { data, error } = await supabase()
         .from("sports")
         .select("*")
@@ -442,9 +444,11 @@ export function useSports() {
  * callers then use the built-in SPORT_DEFAULT_MIN constants.
  */
 export function useSportSettings() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.sportSettings,
     queryFn: async () => {
+      if(cloudflare){const {rows}=await applicationRequest<{rows:{sport:string;min_players:number}[]}>('/api/cloudflare/catalog/sport-settings');return new Map(rows.map(r=>[r.sport,r.min_players]));}
       const { data, error } = await supabase()
         .from("sport_settings")
         .select("sport, min_players");
@@ -1034,9 +1038,11 @@ export function useDeleteBranch() {
 // ── Public academy directory & ratings ──────────────────────
 
 export function usePublicAcademies() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["public-academies"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:Academy[]}>('/api/cloudflare/catalog/academies')).rows;
       const { data, error } = await supabase()
         .from("academies")
         .select("id, name, description, country, governorate, area, lat, lng, cover_url, logo_url, slug")
@@ -1052,9 +1058,11 @@ export function usePublicAcademies() {
 }
 
 export function usePublicSports() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["public-sports"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:{ academy_id:string;name:string }[]}>('/api/cloudflare/catalog/public-sports')).rows;
       const { data, error } = await supabase()
         .from("sports")
         .select("academy_id, name")
