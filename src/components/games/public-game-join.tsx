@@ -52,6 +52,12 @@ export function PublicGameJoin({ game, inviteCode, returnTo }: {
   }
   return <>
     <Button className="w-full" disabled={busy || full} onClick={() => void join()}>{t(full ? "community_game_full" : "community_join")}</Button>
-    {paymentOpen && <JoinGameDialog open={paymentOpen} onOpenChange={setPaymentOpen} game={game} inviteCode={inviteCode} mode={mode} onSuccess={() => { router.refresh(); }} />}
+    {paymentOpen && <JoinGameDialog open={paymentOpen} onOpenChange={setPaymentOpen} game={game} inviteCode={inviteCode} mode={mode} onSuccess={() => {
+      // The receipt has already been submitted at this point. Use a full
+      // navigation to the booking summary rather than refreshing a mounted
+      // modal/RSC tree. A refresh on some mobile browsers left stale React
+      // component state and could crash the entire game page.
+      window.location.assign(`/dashboard/my-games?focus=${encodeURIComponent(game.id)}#game-${game.id}`);
+    }} />}
   </>;
 }
