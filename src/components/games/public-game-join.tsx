@@ -14,6 +14,7 @@ const JoinGameDialog = dynamic(() => import("./join-game-dialog").then(mod => mo
 import { createClient } from "@/lib/supabase/client";
 import { authLink } from "@/lib/auth-redirect";
 import { useI18n } from "@/lib/i18n";
+import { GamePaymentBoundary } from "./game-payment-boundary";
 
 export function PublicGameJoin({ game, inviteCode, returnTo }: {
   game: { sport?: string; governorate?: string | null; country?: string | null; id: string; title: string; share_price: number | null; host_pays?: boolean; host_total?: number | null; game_date?: string; start_time?: string; location?: string | null; area?: string | null; max_players?: number; participants_count?: number; joined?: number; status?: string };
@@ -52,12 +53,12 @@ export function PublicGameJoin({ game, inviteCode, returnTo }: {
   }
   return <>
     <Button className="w-full" disabled={busy || full} onClick={() => void join()}>{t(full ? "community_game_full" : "community_join")}</Button>
-    {paymentOpen && <JoinGameDialog open={paymentOpen} onOpenChange={setPaymentOpen} game={game} inviteCode={inviteCode} mode={mode} onSuccess={() => {
+    {paymentOpen && <GamePaymentBoundary onRecover={() => setPaymentOpen(false)}><JoinGameDialog open={paymentOpen} onOpenChange={setPaymentOpen} game={game} inviteCode={inviteCode} mode={mode} onSuccess={() => {
       // The receipt has already been submitted at this point. Use a full
       // navigation to the booking summary rather than refreshing a mounted
       // modal/RSC tree. A refresh on some mobile browsers left stale React
       // component state and could crash the entire game page.
       window.location.assign(`/dashboard/my-games?focus=${encodeURIComponent(game.id)}#game-${game.id}`);
-    }} />}
+    }} /></GamePaymentBoundary>}
   </>;
 }
