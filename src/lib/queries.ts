@@ -223,9 +223,16 @@ function toPayments(data: any[]): Payment[] {
  * Fetch payments for a specific member. For all payments use useAllPayments().
  */
 export function usePayments(memberId: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.payments(memberId),
     queryFn: async () => {
+      if(cloudflare){
+        const current=await applicationRequest<{user:{id:string}}>('/api/cloudflare/migrated-auth');
+        if(current.user.id!==memberId)throw new Error('PAYMENTS_ACCESS_DENIED');
+        const history=await applicationRequest<{payments:Payment[]}>('/api/cloudflare/account/history');
+        return toPayments(history.payments);
+      }
       const { data, error } = await supabase()
         .from("payments")
         .select("*")
@@ -267,9 +274,11 @@ export function useSessions() {
 }
 
 export function useUpcomingSessions() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.sessions, "upcoming"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{upcomingSessions:TrainingSession[]}>('/api/cloudflare/account/history')).upcomingSessions;
       const today = new Date().toISOString().slice(0, 10);
       const { data, error } = await supabase()
         .from("training_sessions")
