@@ -34,3 +34,21 @@ Run synthetic HTTP verification only with a disposable member fixture whose prof
     PLAYZA_VALIDATION_STATE=/absolute/private/fixture-state.json node scripts/verify-playza-application.mjs
 
 The HTTP verifier changes the synthetic member's profile completion fields; checkpoint and restore those fields after running. Never point it at migrated real accounts.
+
+## Account settings and notification integration — subsequent checkpoint
+
+The existing own-profile update, username availability, academy, notifications and mark-read hooks now use the scoped account API when the application preview gate is selected. In-app notification alerts use polling rather than a Supabase Realtime subscription in this mode.
+
+- Profile PATCH accepts only display/contact/preferences/location fields and bundled `char-01` through `char-20` avatar selections. IDs, roles, academy/guardian membership, plans, premium expiry and email are rejected. Uploaded avatar URLs are explicitly refused pending owned R2 upload integration.
+- Username ownership is checked inside the same SQLite UPDATE as other profile changes. A conflicting username cannot partially update another field; simultaneous claims grant the handle to at most one account.
+- Writes recheck session revocation, account deletion and bans in SQL.
+- Notifications are read and marked only for the authenticated recipient. Marking another account's notification ID has no effect. Script/external-origin notification links are suppressed in the account API.
+- Academy settings use the academy ID from the caller's profile. Invite/calendar tokens are omitted for ordinary members and inactive managers. Only an active, server-verified manager receives their own academy's tokens.
+
+Validation now totals **46 passing automated tests and 17 HTTP checks**. The additional HTTP probes exercise real QA D1 profile/avatar writes, own username availability, CSRF and privilege-field rejection, two-account notification ownership, and the existing academy hook's endpoint. TypeScript, changed-file lint and the Next.js build pass.
+
+The two notification records created for HTTP verification were removed; all changed synthetic profile fields were restored from a private checkpoint, and both probe sessions were revoked. No real account or production configuration was changed. The application preview flag remains disabled on Vercel, and the real-data auth preview Worker remains unchanged.
+
+For these extra HTTP checks, set `PLAYZA_SETTINGS_FIXTURE` to a private checkpoint JSON containing `notifications.ownNotification` and `notifications.otherNotification`; seed those IDs for two synthetic accounts from the validation fixture, then restore the profile and remove only those seeded records after verification. Never use real customer accounts.
+
+Still pending: complete training/payment history queries and hydrated member widgets, R2 avatar uploads, signup/recovery, full game and payment actions, academy/admin/court operations and production cutover validation. This checkpoint is not authorization to promote the branch or enable the unfinished backend on real traffic.

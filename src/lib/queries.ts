@@ -824,8 +824,14 @@ export function useSaveCosts() {
 
 export function useUpdateOwnProfile() {
   const qc = useQueryClient();
+  const cloudflare=useCloudflareApplication();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Profile> & { id: string }) => {
+      if(cloudflare){
+        const session=await applicationRequest<{user:{id:string}}>('/api/cloudflare/migrated-auth');
+        if(session.user.id!==id)throw new Error('PROFILE_ACCESS_DENIED');
+        await applicationRequest('/api/cloudflare/account/profile',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});return;
+      }
       const { error } = await supabase()
         .from("profiles")
         .update(updates)
@@ -834,6 +840,7 @@ export function useUpdateOwnProfile() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["profiles"] });
+      qc.invalidateQueries({ queryKey: ["profile"] });
       qc.invalidateQueries({ queryKey: queryKeys.communityMembers });
       qc.invalidateQueries({ queryKey: ["community-leaderboard"] });
       qc.refetchQueries({ queryKey: ["sport-leaderboard"] });
@@ -849,9 +856,11 @@ export type UsernameAvailability =
   | "invalid";
 
 export function useUsernameAvailability(username: string | undefined) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["username-availability", username ?? ""],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{taken:boolean}>('/api/cloudflare/account/username?username='+encodeURIComponent(username??''))).taken?'taken':'available';
       const { data, error } = await supabase().rpc("is_username_taken", {
         p_username: username,
       });
@@ -865,9 +874,11 @@ export function useUsernameAvailability(username: string | undefined) {
 // ── Academy (tenant settings) ───────────────────────────────
 
 export function useAcademy() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.academy,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{academy:Academy|null}>('/api/cloudflare/account/academy')).academy;
       const client = supabase();
       const { data: { user }, error: authError } = await client.auth.getUser();
       if (authError) throw authError;
@@ -3914,9 +3925,11 @@ export function useUpdateCommunityProfile() {
 // ── Notifications ────────────────────────────────────────────
 
 export function useNotifications(limit = 30) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.notifications, limit],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{notifications:AppNotification[]}>('/api/cloudflare/account/notifications?limit='+Math.min(100,Math.max(1,limit)))).notifications;
       const {
         data: { user },
       } = await supabase().auth.getUser();
@@ -3935,8 +3948,10 @@ export function useNotifications(limit = 30) {
 
 export function useMarkNotificationsRead() {
   const qc = useQueryClient();
+  const cloudflare=useCloudflareApplication();
   return useMutation({
     mutationFn: async (ids?: string[]) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/notifications-read',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ids:ids??null})});return;}
       const { error } = await supabase().rpc("mark_notifications_read", {
         p_ids: ids ?? null,
       });

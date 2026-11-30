@@ -1,10 +1,16 @@
 import { NextRequest,NextResponse } from 'next/server';
 import { applicationPreviewEnabled } from '@/lib/cloudflare/application-mode';
 import { MIGRATED_AUTH_COOKIE,migratedAuthFetch } from '@/lib/cloudflare/migrated-auth';
-import { runtimeFailure,RuntimeError } from '@/lib/cloudflare/server';
+import { requireSameOrigin,runtimeFailure,RuntimeError } from '@/lib/cloudflare/server';
+import { readJson } from '../../../../../../cloudflare/runtime/security.mjs';
 export const runtime='nodejs';
-export async function GET(request:NextRequest,{params}:{params:{path:string}}){try{
- if(!applicationPreviewEnabled()||!['context','games'].includes(params.path))throw new RuntimeError(404,'NOT_FOUND');
+async function handle(request:NextRequest,{params}:{params:{path:string}}){try{
+ const route=request.method+' '+params.path;
+ if(!applicationPreviewEnabled()||!['GET context','GET games','GET academy','GET notifications','GET username','PATCH profile','POST notifications-read'].includes(route))throw new RuntimeError(404,'NOT_FOUND');
  const token=request.cookies.get(MIGRATED_AUTH_COOKIE)?.value;if(!token)throw new RuntimeError(401,'NOT_AUTHENTICATED');
- const response=await migratedAuthFetch('/account/'+params.path,{token});return NextResponse.json(await response.json(),{status:response.status,headers:{'cache-control':'no-store'}});
+ if(request.method!=='GET')requireSameOrigin(request);
+ const readPost=['notifications','username'].includes(params.path);
+ const body=request.method!=='GET'?await readJson(request):params.path==='notifications'?{limit:Number(request.nextUrl.searchParams.get('limit')??30)}:params.path==='username'?{username:request.nextUrl.searchParams.get('username')}:undefined;
+ const response=await migratedAuthFetch('/account/'+params.path,{token,method:readPost?'POST':request.method,...(body?{body}:{})});return NextResponse.json(await response.json(),{status:response.status,headers:{'cache-control':'no-store'}});
 }catch(error){return runtimeFailure(error);}}
+export const GET=handle;export const PATCH=handle;export const POST=handle;
