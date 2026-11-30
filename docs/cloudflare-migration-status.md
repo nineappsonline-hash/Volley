@@ -26,3 +26,22 @@ Source database is live: post-snapshot writes require a fresh differential or co
 8. Only then switch production traffic; keep Supabase read-only as rollback backup until cutover acceptance.
 
 **Production stays on Supabase until these steps pass.** Never switch `NEXT_PUBLIC_SUPABASE_*` variables just to point at D1: D1 is not a Supabase-compatible REST/Auth interface.
+
+## Work completed after initial snapshot (2026-11-30)
+- Created private R2 bucket `playza-migration-private` in WEUR. No objects copied yet.
+- Uploaded isolated Cloudflare Worker `playza-migration-staging`; D1 binding `PLAYZA_DB`, R2 binding `PLAYZA_FILES`. Source: `cloudflare/staging-worker.mjs`. Its only endpoints are GET/HEAD `/health` and `/v1/sports`. There are no customer records, payments, or write routes exposed.
+- Enabled separate workers.dev hostname `playza-migration-staging.nineapps-playza.workers.dev`, **not** playza.life. Bindings and deploy verified via Cloudflare management API. Live HTTP smoke test could not be completed in the tooling environment due to DNS/access limitation.
+- Created 93 unique indexes reflecting the 93 public tables with PostgreSQL primary keys. These are **unique indexes**, not complete SQLite primary-key/NOT NULL/foreign-key conversions.
+- Added `_playza_migration_progress` metadata table in staging D1 to record audit totals and explicit `staging_incomplete_do_not_cutover` state.
+- Source metadata inventory: 200 auth users; 209 auth identity records; 8 Supabase Storage buckets; 115 stored objects. **None of these auth or storage records have been migrated.**
+- Business logic inventory: 244 public PostgreSQL functions, 158 trigger definitions, 197 foreign-key definitions, 245 indexes. All require compatibility assessment; D1 table and index counts are not equivalent to functional parity.
+- Six sensitive tables remain blocked from bulk transfer: `academy_training_bookings` 8; `game_payment_email_queue` 32; `shop_orders` 4; `academy_audit_log` 2; `academy_member_ledger` 6; `beach_game_sessions` 9. **61 records missing** relative to the checked 29-table source snapshot.
+- The source and destination are not synchronized continuously. Do not consider counts current after snapshot time.
+
+## Priorities for finishing
+1. Obtain an authorized, complete source export for the six blocked tables and Supabase Storage, then checksum and import without exposing private data.
+2. Convert and test essential transactions and security rules, including join capacity, payment webhook idempotency, refunds, owner access, and personal data authorization.
+3. Decide and implement user auth cutover for 200 current accounts and 209 identities, preserving Google OAuth and sessions using secure links and validated identity ownership.
+4. Build integration tests + concurrency tests against the staging Worker; do not publish sensitive APIs without authorization.
+5. Freeze source writes for the final delta import or implement properly audited dual-writes; verify entire dataset before switching traffic.
+
