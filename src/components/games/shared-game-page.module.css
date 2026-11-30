@@ -71,8 +71,14 @@
  .card{border-radius:21px}
  .hero,.heroContent{min-height:237px}
  .heroContent{max-width:100%;padding:19px 18px;gap:10px}
- .art{display:none}
- .heroShade{background:linear-gradient(125deg,#1e0842,#2b0c5e)}
+ /* Mobile hero: show the real volleyball artwork on the far edge,
+    while retaining a dark, high-contrast text area. */
+ .art{display:block;inset:0 0 0 44%;background-size:cover;background-position:57% center;opacity:.95}
+ .heroShade{background:linear-gradient(90deg,#1e0842 0%,#1e0842f7 48%,#1e0842c9 67%,#1e08426b 100%)}
+ .heroContent{isolation:isolate}
+ .heroContent>*{position:relative;z-index:1}
+ .tagline{max-width:250px}
+ :global([dir="rtl"]) .art{inset:0 44% 0 0;background-position:43% center}
  .title{font-size:29px;max-width:100%}
  .tagline{font-size:11px}
  .sport{margin-top:2px;letter-spacing:.08em}
@@ -90,6 +96,6 @@
  .invite{align-items:stretch;gap:12px}
  .inviteText{flex:1 1 100%}
  .copyButton{flex:1 1 100%}
- :global([dir="rtl"]) .heroShade{background:linear-gradient(235deg,#1e0842,#2b0c5e)}
+ :global([dir="rtl"]) .heroShade{background:linear-gradient(270deg,#1e0842 0%,#1e0842f7 48%,#1e0842c9 67%,#1e08426b 100%)}
 }
 @media(prefers-reduced-motion:reduce){.join button,.share button,.copyButton{transition:none}}
