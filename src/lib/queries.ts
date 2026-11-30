@@ -1915,7 +1915,12 @@ export function useRespondCoachInvitation() {
 // ── Venues ──────────────────────────────────────────────────
 
 export function useVenues(includePending = false) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({ queryKey: [...queryKeys.venues, includePending], queryFn: async () => {
+    if(cloudflare){
+      const {venues}=await applicationRequest<{venues:Venue[]}>('/api/cloudflare/account/venues');
+      return venues.filter(v=>includePending||v.approval_status==='approved').sort((a,b)=>a.name.localeCompare(b.name));
+    }
     const [visible, managed] = await Promise.all([supabase().rpc("court_catalog", {p_manage:false}),supabase().rpc("court_catalog", {p_manage:true})]);
     if (visible.error) throw visible.error; if (managed.error) throw managed.error;
     const merged = new Map<string,Venue>();
