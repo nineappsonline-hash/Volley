@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { reportGameClientError } from "@/lib/report-game-client-error";
 
 /** A React render error must never leave players on a blank crash screen.
  * Payment confirmation is handled by the server: retrying the page does not
@@ -16,6 +17,7 @@ export default function GamePageError({
 }) {
   useEffect(() => {
     // Error details remain in the browser console for support diagnosis.
+    reportGameClientError(error, "game-render");
     console.error("[Playza game page] rendering failed", error);
   }, [error]);
 
