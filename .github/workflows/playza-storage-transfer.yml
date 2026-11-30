@@ -25,7 +25,7 @@ jobs:
       TARGET_URL: ${{ secrets.PLAYZA_TARGET_DATABASE_URL }}
       PLAYZA_SOURCE_SERVICE_ROLE_KEY: ${{ secrets.PLAYZA_SOURCE_SERVICE_ROLE_KEY }}
       PLAYZA_TARGET_SERVICE_ROLE_KEY: ${{ secrets.PLAYZA_TARGET_SERVICE_ROLE_KEY }}
-      PLAYZA_STORAGE_MANIFEST: ${{ runner.temp }}/playza-storage-manifest.json
+      PLAYZA_STORAGE_MANIFEST: /tmp/playza-storage-manifest.json
       PGSSLMODE: require
       PGCONNECT_TIMEOUT: "20"
     steps:
