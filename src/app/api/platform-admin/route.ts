@@ -79,7 +79,15 @@ export async function GET() {
       result.academy_training_programs = result.academy_training_programs.map((program: AdminRow) => ({ ...program, slots: [] }));
     }
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    // Log only the structured, non-secret error details. The caller is already
+    // verified as a platform admin; never expose service credentials or tokens.
+    const failure = error as { code?: string; status?: number; name?: string };
+    console.error("[platform-admin] read failed", {
+      code: typeof failure?.code === "string" ? failure.code : "unknown",
+      status: typeof failure?.status === "number" ? failure.status : null,
+      category: typeof failure?.name === "string" ? failure.name : "unknown",
+    });
     return NextResponse.json({ error: "Could not load admin records. Check the database migration and server configuration." }, { status: 500 });
   }
 }
