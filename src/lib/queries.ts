@@ -4818,10 +4818,12 @@ export function useMyGames(memberId: string) {
 
 // Collection state is separate from an administrator's review of a payment.
 export function useCardPaymentOrders() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["card-payment-orders"],
     refetchInterval: 30000,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{orders: { id: string; kind: string; target_id: string; user_id: string | null; status: string; details: {admin_review?:string}; amount:number;currency:string;mode:string;transaction_id:string|null;paid_at:string|null;created_at:string }[]}>('/api/cloudflare/account/admin-orders')).orders;
       const { data, error } = await supabase().from("kashier_orders")
         .select("id,kind,target_id,user_id,status,details,amount,currency,mode,transaction_id,paid_at,created_at")
         .order("created_at", { ascending: false }).limit(1000);
