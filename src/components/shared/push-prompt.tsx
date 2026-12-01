@@ -55,14 +55,14 @@ export function PushPrompt({
   }, [push]);
 
   const canAsk = useCallback(() => {
-    if (!push.supported || !VAPID_PUBLIC_KEY) return false;
+    if (!push.supported || (!push.native && !VAPID_PUBLIC_KEY)) return false;
     if (push.subscribed) return false;
-    const permission =
+    const permission = push.native ? push.permission :
       typeof window !== "undefined" && "Notification" in window
         ? Notification.permission
         : "denied";
     return permission === "default"; // granted handled silently, denied is blocked
-  }, [push.supported, push.subscribed]);
+  }, [push.native, push.permission, push.supported, push.subscribed]);
 
   const dismiss = useCallback(() => {
     try {
@@ -76,12 +76,13 @@ export function PushPrompt({
   // the caller can proceed (e.g. navigation after registration).
   useEffect(() => {
     if (!isControlled || controlledOpen !== true) return;
+    if (push.supported && !push.sessionChecked) return;
     if (canAsk()) {
       setOpen(true);
     } else {
       onOpenChange?.(false);
     }
-  }, [isControlled, controlledOpen, canAsk, onOpenChange]);
+  }, [isControlled, controlledOpen, canAsk, onOpenChange, push.supported, push.sessionChecked]);
 
   const close = useCallback(
     (giveUp: boolean) => {

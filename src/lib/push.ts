@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { hasNativePush, nativePushRequest, registerNativePush } from "@/lib/native-push";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -29,11 +30,14 @@ async function urlBase64ToUint8Array(base64String: string): Promise<Uint8Array> 
  * Returns helpers so the UI can toggle push on/off.
  */
 export function usePushNotifications() {
-  const [supported] = useState(
+  const [native] = useState(hasNativePush);
+  const [supported, setSupported] = useState(
     () =>
-      typeof window !== "undefined" &&
-      "serviceWorker" in navigator &&
-      "PushManager" in window
+      hasNativePush() || (
+        typeof window !== "undefined" &&
+        "serviceWorker" in navigator &&
+        "PushManager" in window
+      )
   );
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(
     typeof window !== "undefined" && "Notification" in window
@@ -51,6 +55,16 @@ export function usePushNotifications() {
     let cancelled = false;
     (async () => {
       try {
+        if (native) {
+          const state = await nativePushRequest("status");
+          if (!cancelled) {
+            setSupported(state.supported);
+            setPermission(state.supported ? state.permission : "unsupported");
+          }
+          const registered = !!state.token && state.permission === "granted" && await registerNativePush(state);
+          if (!cancelled) setSubscribed(registered);
+          return;
+        }
         const reg = await navigator.serviceWorker.register("/sw.js");
         regRef.current = reg;
         const sub = await reg.pushManager.getSubscription();
@@ -64,12 +78,19 @@ export function usePushNotifications() {
     return () => {
       cancelled = true;
     };
-  }, [supported]);
+  }, [supported, native]);
 
   const subscribe = useCallback(async () => {
-    if (!supported || !VAPID_PUBLIC_KEY) return false;
+    if (!supported || (!native && !VAPID_PUBLIC_KEY)) return false;
     setBusy(true);
     try {
+      if (native) {
+        const state = await nativePushRequest("subscribe");
+        setPermission(state.supported ? state.permission : "unsupported");
+        const ok = state.permission === "granted" && await registerNativePush(state);
+        setSubscribed(ok);
+        return ok;
+      }
       if ("Notification" in window && Notification.permission !== "granted") {
         const p = await Notification.requestPermission();
         setPermission(p);
@@ -100,12 +121,20 @@ export function usePushNotifications() {
     } finally {
       setBusy(false);
     }
-  }, [supported]);
+  }, [supported, native]);
 
   const unsubscribe = useCallback(async () => {
     if (!supported) return;
     setBusy(true);
     try {
+      if (native) {
+        const state = await nativePushRequest("status");
+        // Invalidate the actual token before updating UI.
+        await nativePushRequest("unsubscribe");
+        if (state.token) await createClient().rpc("remove_mobile_push_token", { p_token: state.token });
+        setSubscribed(false);
+        return;
+      }
       const reg =
         regRef.current ?? (await navigator.serviceWorker.getRegistration("/sw.js"));
       if (reg) {
@@ -123,9 +152,10 @@ export function usePushNotifications() {
     } finally {
       setBusy(false);
     }
-  }, [supported]);
+  }, [supported, native]);
 
   return {
+    native,
     supported,
     permission,
     subscribed,

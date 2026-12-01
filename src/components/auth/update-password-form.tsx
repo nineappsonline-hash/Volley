@@ -73,6 +73,8 @@ export function UpdatePasswordForm() {
         password: values.password,
       });
       if (error) throw error;
+      const { detachNativePush } = await import("@/lib/native-push");
+      await detachNativePush().catch(() => {});
       await supabase.auth.signOut();
       router.replace("/login?passwordUpdated=1");
     } catch (err) {

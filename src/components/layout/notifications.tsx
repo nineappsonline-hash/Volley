@@ -168,7 +168,7 @@ export function Notifications() {
             <div className="flex items-center gap-2">
               <BellRing className="h-4 w-4 text-muted-foreground" />
               <div className="space-y-0">
-                <p className="text-xs font-medium">{t("push_browser_title")}</p>
+                <p className="text-xs font-medium">{t(push.native ? "push_device_title" : "push_browser_title")}</p>
                 <p className="text-[11px] text-muted-foreground">
                   {t("push_browser_hint")}
                 </p>
