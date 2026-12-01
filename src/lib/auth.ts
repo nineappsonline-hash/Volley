@@ -132,6 +132,10 @@ export function useAuth() {
   );
 
   const signOut = useCallback(async () => {
+    const { detachNativePush } = await import("@/lib/native-push");
+    // Detach while credentials are still valid, before the session disappears.
+    // Keep sign-out available if the device is offline or push is unconfigured.
+    await detachNativePush().catch(() => {});
     const { error } = await createClient().auth.signOut();
     if (error) throw error;
     queryClient.clear();
