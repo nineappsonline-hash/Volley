@@ -1,5 +1,4 @@
 "use client";
-import { KashierButton } from "@/components/payments/kashier-button";
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +8,6 @@ import {
   Users,
   Check,
   Copy,
-  CreditCard,
   Loader2,
   Link as LinkIcon,
   Upload,
@@ -38,13 +36,12 @@ import { requestPushPrompt } from "@/lib/push";
 import { useJoinFriendlyGame, usePayGameShare, usePayRentRemaining } from "@/lib/queries";
 import { errorMessage } from "@/lib/utils";
 
-type PayMethod = "instapay" | "e_wallet" | "kashier";
+type PayMethod = "instapay" | "e_wallet";
 
 const PAY_METHODS: { value: PayMethod; icon: typeof Wallet; disabled?: boolean }[] =
   [
     { value: "instapay", icon: LinkIcon },
     { value: "e_wallet", icon: Wallet },
-    { value: "kashier", icon: CreditCard },
   ];
 
 export function JoinGameDialog({
@@ -173,7 +170,7 @@ export function JoinGameDialog({
       }
       return;
     }
-    if (!payMethod || payMethod === "kashier") return;
+    if (!payMethod) return;
     if (!receiptUrl) {
       toast.error(t("game_fee_receipt_required"));
       return;
@@ -225,7 +222,6 @@ export function JoinGameDialog({
   const canSubmit = !noPlaces && guestsValid && (isFree
     ? !busy
     : !!payMethod &&
-      payMethod !== "kashier" &&
       !!receiptUrl &&
       !uploading &&
       !busy &&
@@ -313,7 +309,7 @@ export function JoinGameDialog({
 
           {!isFree && (
             <>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
             {PAY_METHODS.map(({ value, icon: Icon, disabled }) => {
               const selected = payMethod === value;
               return (
@@ -408,7 +404,7 @@ export function JoinGameDialog({
             </div>
           )}
 
-          {payMethod && payMethod !== "kashier" && (
+          {payMethod && (
             <div className="space-y-2">
               <Label>{t("game_fee_receipt")}</Label>
               <label
@@ -460,7 +456,7 @@ export function JoinGameDialog({
           <Button variant="outline" size="lg" className="h-12 w-full text-base sm:w-auto" onClick={() => onOpenChange(false)}>
             {t("common_cancel")}
           </Button>
-          {!isFree && payMethod === "kashier" ? <KashierButton target={{kind:isRent?"rent":"share",targetId:game.id,inviteCode,guests:mode==="join"?guests:undefined}} disabled={busy || noPlaces || !guestsValid || amount <= 0} /> : <Button size="lg" onClick={submit} disabled={!canSubmit} className="h-12 w-full gap-1 text-base sm:w-auto">
+          <Button size="lg" onClick={submit} disabled={!canSubmit} className="h-12 w-full gap-1 text-base sm:w-auto">
             <Wallet className="h-4 w-4" />
             {busy
               ? t("common_saving")
@@ -471,7 +467,7 @@ export function JoinGameDialog({
                   : isRent
                     ? t("games_rent_submit_button")
                     : t("games_share_pay_join")}
-          </Button>}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

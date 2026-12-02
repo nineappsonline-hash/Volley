@@ -1,5 +1,4 @@
 "use client";
-import { KashierButton } from "@/components/payments/kashier-button";
 
 import { useEffect, useRef, useState, type Ref, type RefObject } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -45,7 +44,7 @@ import { cn } from "@/lib/utils";
 type Kind = "academy" | "member";
 type AcademyTier = "starter" | "plus" | "elite";
 type Cycle = "monthly" | "semi" | "yearly";
-type Method = "instapay" | "e_wallet" | "kashier";
+type Method = "instapay" | "e_wallet";
 
 const ACADEMY_PRICES: Record<AcademyTier, Partial<Record<Cycle, number>>> = {
   starter: {},
@@ -73,7 +72,6 @@ function amountFor(kind: Kind, plan: string, cycle: Cycle): number | null {
 const METHOD_META: Record<Method, { icon: typeof Wallet }> = {
   instapay: { icon: LinkIcon },
   e_wallet: { icon: Wallet },
-  kashier: { icon: CreditCard },
 };
 
 export function CheckoutClient({ profile }: { profile: Profile }) {
@@ -161,10 +159,6 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
 
   const handlePay = async () => {
     if (!amount) return;
-    if (method === "kashier") {
-      toast.error(t("checkout_method_kashier_soon"));
-      return;
-    }
     if (needReceipt && !receiptUrl) {
       toast.error(t("checkout_screenshot_required"));
       return;
@@ -382,13 +376,9 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
                           {t(`checkout_method_${m}` as keyof Dict)}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          {m === "kashier" ? "Visa / Mastercard / Meeza" : t(`checkout_method_${m}_hint` as keyof Dict)}
+                          {t(`checkout_method_${m}_hint` as keyof Dict)}
                         </p>
-                        {disabled && (
-                          <p className="mt-1 text-[11px] font-medium text-warning-ink">
-                            {lang === "ar" ? "Visa / Mastercard / Meeza" : "Visa / Mastercard / Meeza"}
-                          </p>
-                        )}
+                        
                       </div>
                       {selected && (
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
@@ -435,18 +425,18 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
                     {amount} {t("currency_egp")}
                   </span>
                 </div>
-                {method==="kashier" ? <KashierButton target={{kind:"subscription",planKind:kind,plan,cycle}} disabled={!canPay}/> : (<Button
+                <Button
                   className="w-full bg-gradient-to-r from-brand to-interactive-700 text-white hover:from-brand hover:to-interactive-800"
                   disabled={!canPay || purchase.isPending}
                   onClick={handlePay}
                 >
                   {purchase.isPending ? "…" : t("checkout_pay_now")}
-                </Button>) }
+                </Button>
                 <div className="flex items-start gap-2 rounded-lg border border-attention-300/60 bg-attention-50 p-3 text-xs ">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning-ink" />
                   <p className="text-warning-ink ">
-                    <span className="font-semibold">{method === "kashier" ? (lang === "ar" ? "تأكيد الدفع" : "Payment confirmation") : t("checkout_warning_title")}: </span>
-                    {method === "kashier" ? (lang === "ar" ? "يتم تفعيل الاشتراك بعد تأكيد نجاح الدفع من كاشير." : "Your plan activates only after Kashier confirms successful payment.") : t("checkout_warning_body")}
+                    <span className="font-semibold">{t("checkout_warning_title")}: </span>
+                    {t("checkout_warning_body")}
                   </p>
                 </div>
               </CardContent>
@@ -509,7 +499,6 @@ function selectedMethodInstructions(
   uploading: boolean,
   receiptUrl: string | null
 ) {
-  if (method === "kashier") return null;
 
   return (
     <div className="space-y-4 rounded-xl border p-4">
