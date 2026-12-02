@@ -543,6 +543,7 @@ function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
         <p className="text-xs text-muted-foreground">{participant.role === "organizer" ? t("sa_organizer") : t("sa_player")}{participant.share_amount != null && Number(participant.share_amount) > 0 && <span> · {formatMoney(participant.share_amount, lang)}</span>}</p>
       </div>
       {pay}
+      <ParticipantPayment participantId={participant.id} name={name} receiptPath={participant.pay_receipt_url ?? (participant.sponsor_participant_id ? participants.find(p => p.id === participant.sponsor_participant_id)?.pay_receipt_url : null) ?? null} status={participant.pay_status} />
       {canManage && participant.member_id == null && !participant.sponsor_participant_id && participant.pay_status === "unpaid" && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => {
         if (window.confirm(lang === "ar" ? "تؤكد استلام المبلغ النقدي من الضيف؟" : "Confirm cash payment received from this guest?")) {
           guestMutation.mutate({ gameId: game.id, participantId: participant.id, confirmPayment: true }, { onError: error => toast.error(errorMessage(error, t("common_error"))) });
