@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useReviewParticipantShare } from "@/lib/queries";
-import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -21,19 +20,20 @@ export function ParticipantPayment({ participantId, name, receiptPath, status }:
   const receipt = useQuery({
     queryKey: ["admin-participant-receipt", participantId, receiptPath],
     enabled: !!receiptPath,
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 0,
+    retry: false,
     queryFn: async () => {
-      const { data, error } = await createClient().storage.from("game-fee-receipts").createSignedUrl(receiptPath!, 600);
-      if (error) throw error;
+      const response = await fetch(`/api/platform-admin/participant-receipt?participantId=${encodeURIComponent(participantId)}`, { cache: "no-store" });
+      const data = await response.json().catch(() => ({})) as { url?: string; error?: string };
+      if (!response.ok || !data.url) throw new Error(data.error ?? (ar ? "تعذر فتح الإيصال" : "Could not load receipt"));
       setImageFailed(false);
-      return data.signedUrl;
+      return data.url;
     },
   });
   const label = ar ? "عرض إيصال الدفع" : "View payment receipt";
   return <div className="flex flex-wrap items-center gap-2">
     {!receiptPath ? <span className="text-xs text-muted-foreground">{ar ? "مفيش إيصال" : "No receipt"}</span> :
-      receipt.isError ? <Button size="sm" variant="outline" onClick={() => void receipt.refetch()}>{ar ? "إعادة تحميل الإيصال" : "Retry receipt"}</Button> :
+      receipt.isError ? <div className="flex max-w-64 flex-col gap-1"><Button size="sm" variant="outline" disabled={receipt.isFetching} onClick={() => void receipt.refetch()}>{receipt.isFetching ? (ar ? "جارٍ المحاولة…" : "Retrying…") : (ar ? "إعادة تحميل الإيصال" : "Retry receipt")}</Button><span role="alert" className="text-xs text-error-ink">{receipt.error instanceof Error ? receipt.error.message : (ar ? "فشل تحميل الإيصال" : "Receipt could not be loaded")}</span></div> :
       !receipt.data ? <span role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ تحميل الإيصال…" : "Loading receipt…"}</span> :
       <Button variant="outline" className="h-auto p-1" aria-label={`${label}: ${name}`} onClick={() => setExpanded(true)}>
         {imageFailed ? label : <>
