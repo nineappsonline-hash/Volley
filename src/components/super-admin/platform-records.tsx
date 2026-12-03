@@ -581,7 +581,7 @@ function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
               <p className="truncate text-[10px] text-muted-foreground">{p.role==="organizer"?t("sa_organizer"):p.member_id==null?(ar?"ضيف":"Guest"):t("sa_player")}{p.share_amount!=null&&Number(p.share_amount)>0?` · ${formatMoney(p.share_amount,lang)}`:""}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <ParticipantPayment participantId={p.id} name={name} receiptPath={receiptPath} status={approvedStatus?"approved":p.pay_status==="pending"?"not-actionable":p.pay_status}/>
+              <ParticipantPayment compact participantId={p.id} name={name} receiptPath={receiptPath} status={approvedStatus?"approved":p.pay_status==="pending"?"not-actionable":p.pay_status}/>
               {approvedStatus||p.pay_status==="rejected"?
                 (p.role!=="organizer"&&canManage&&<Button type="button" size="sm" variant="outline" disabled={currentBusy} className="h-8 gap-1 border-rose-700/50 px-2 text-[10px] font-bold text-rose-300 hover:bg-rose-900/20 sm:text-xs" onClick={()=>void onRemove(p)}><Trash2 className="h-3.5 w-3.5"/>{ar?"حذف":"Remove"}</Button>)
               : p.pay_status==="pending" && receiptPath && !p.sponsor_participant_id ?
