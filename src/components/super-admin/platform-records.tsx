@@ -18,7 +18,7 @@ import { AdminGameEditor } from "@/components/games/admin-game-editor";
 import { SortedOptions } from "@/components/ui/sorted-options";
 import { NativeSelect } from "@/components/ui/sorted-options";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -607,7 +607,7 @@ function GameDetails({ game, data }: { game: Row; data: Records }) {
   const capacity=Number(game.max_players)||0;
   const remaining=capacity?Math.max(0,capacity-confirmed.length):null;
   const statusStyle=GAME_STATUS_STYLES[game.status]??"bg-muted text-muted-foreground";
-  const small=(title:string,value:React.ReactNode,icon:React.ReactNode)=><div className="min-w-0 rounded-xl border border-border/70 bg-muted/20 px-1 py-2 text-center sm:px-3 sm:py-3"><dt className="flex items-center justify-center gap-1 whitespace-nowrap text-[9px] font-bold tracking-tight text-muted-foreground sm:text-[10px]">{icon}{title}</dt><dd className="mt-1 whitespace-nowrap text-xs font-extrabold tracking-tight sm:text-sm">{value}</dd></div>;
+  const small=(title:string,value:ReactNode,icon:ReactNode)=><div className="min-w-0 rounded-xl border border-border/70 bg-muted/20 px-1 py-2 text-center sm:px-3 sm:py-3"><dt className="flex items-center justify-center gap-1 whitespace-nowrap text-[9px] font-bold tracking-tight text-muted-foreground sm:text-[10px]">{icon}{title}</dt><dd className="mt-1 whitespace-nowrap text-xs font-extrabold tracking-tight sm:text-sm">{value}</dd></div>;
   return <div className="space-y-3">
     <div className="flex flex-wrap gap-1.5 text-[11px]">
       <span className="rounded-full bg-primary/10 px-2.5 py-1 font-bold text-primary">{game.sport}</span>
