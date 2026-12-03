@@ -805,3 +805,19 @@ html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top nav a[aria
 html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top button:not(.bg-primary){
   color:#281833 !important;
 }
+
+/* iOS Safari zooms the *whole viewport* when a focused text control uses
+   less than 16px. Keep the actual text legible instead of disabling zoom
+   through viewport meta tags (users must retain pinch-to-zoom access). */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+/* Remove Safari's double-tap-to-zoom gesture on tap targets while preserving
+   standard scrolling and user-initiated pinch zoom. */
+:where(a, button, [role="button"], [role="tab"], [role="link"], summary) {
+  touch-action: manipulation;
+}
