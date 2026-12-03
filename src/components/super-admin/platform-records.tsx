@@ -31,7 +31,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { matchesAdminSearch } from "@/lib/admin-record-search";
 import { rentalCoverage, type RentalInterval } from "@/lib/admin-schedule";
 import { PLATFORM_ADMIN_EMAILS, matchesAccountEmail } from "@/lib/platform-admin";
-import { useCancelFriendlyGame, useSuperAdminDeleteAcademy, useAdminAddGameMember, useAdminRemoveGameMember, useAdminGameGuest } from "@/lib/queries";
+import { useCancelFriendlyGame, useSuperAdminDeleteAcademy, useAdminAddGameMember, useAdminRemoveGameMember, useAdminGameGuest, useReviewParticipantShare } from "@/lib/queries";
 import type { Academy, VenueUnavailableSlot } from "@/lib/types";
 import type { Dict } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n";
@@ -43,7 +43,7 @@ import { AcademyLogo, AcademyLogoDialog } from "@/components/academies/academy-l
 import { TournamentFormDialog } from "@/components/tournaments/tournaments-client";
 import { LocationFields } from "@/components/shared/location-fields";
 import { Label } from "@/components/ui/label";
-import { Ban, Camera, Check, ChevronDown, Clock, Copy, Loader2, Plus, Search, Star, Trash2, Upload, UserPlus, UserRoundX } from "lucide-react";
+import { Ban, Camera, Check, ChevronDown, Clock, Copy, Loader2, Plus, Search, Star, Trash2, Upload, UserPlus, UserRoundX, Wallet } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { minutesOf } from "@/lib/venue-slots";
 import { formatMoney, formatTime12h, formatHour12, getDefaultMinPlayers } from "@/lib/constants";
@@ -482,248 +482,170 @@ function GameParticipantRow({ participant, data }: { participant: Row; data: Rec
 }
 function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
   const { t, lang } = useI18n();
+  const ar = lang === "ar";
   const guestMutation = useAdminGameGuest();
-  const [guestName, setGuestName] = useState("");
   const addMember = useAdminAddGameMember();
   const removeMember = useAdminRemoveGameMember();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const participants = data.friendly_game_participants.filter(p => p.game_id === game.id);
-  const memberIds = new Set(participants.map(p => p.member_id));
-  const { confirmed: roster, awaitingPayment } = splitGameParticipants(participants);
+  const review = useReviewParticipantShare();
+  const cache = useQueryClient();
+  const [guestName, setGuestName] = useState("");
+  const [guestOpen, setGuestOpen] = useState(false);
+  const [memberOpen, setMemberOpen] = useState(false);
+  const [memberQuery, setMemberQuery] = useState("");
+  const [filter, setFilter] = useState<"approved"|"pending"|"rejected">("approved");
+  const [search, setSearch] = useState("");
+  const [workingId, setWorkingId] = useState<string | null>(null);
+  const participants = data.friendly_game_participants.filter(p => p.game_id === game.id && !p.is_waitlisted);
+  const approved = participants.filter(p => p.pay_status === "approved");
+  const pending = participants.filter(p => p.pay_status !== "approved" && p.pay_status !== "rejected");
+  const rejected = participants.filter(p => p.pay_status === "rejected");
+  const visible = (filter === "approved" ? approved : filter === "pending" ? pending : rejected)
+    .filter(p => String(data.profiles.find(m => m.id === p.member_id)?.name ?? p.player_name ?? "").toLowerCase().includes(search.trim().toLowerCase()));
+  const candidateIds = new Set(participants.map(p => p.member_id));
+  const candidates = (data.profiles ?? []).filter(p => !candidateIds.has(p.id) &&
+    (!memberQuery || String(p.name ?? "").toLowerCase().includes(memberQuery.toLowerCase()) ||
+      String(p.username ?? "").toLowerCase().includes(memberQuery.toLowerCase())));
   const canManage = game.status === "open" || game.status === "full";
-  const busy = addMember.isPending || removeMember.isPending || guestMutation.isPending;
-  const notSet = t("sa_unnamed_member");
-
-  const candidates = (data.profiles ?? []).filter((p: Row) => !memberIds.has(p.id));
-  const q = query.trim().toLowerCase();
-  const filtered = q
-    ? candidates.filter((p: Row) =>
-        String(p.name ?? "").toLowerCase().includes(q) ||
-        (p.username && String(p.username).toLowerCase().includes(q)) ||
-        (p.account_email && String(p.account_email).toLowerCase().includes(q))
-      )
-    : candidates;
-
-  const add = (memberId: string) => {
-    addMember.mutate(
-      { gameId: game.id, memberId },
-      {
-        onSuccess: () => toast.success(t("sa_game_member_added")),
-        onError: error => toast.error(errorMessage(error, t("common_error"))),
-      }
-    );
-    setOpen(false);
-    setQuery("");
+  const busy = guestMutation.isPending || addMember.isPending || removeMember.isPending || review.isPending;
+  const refresh = () => cache.invalidateQueries({queryKey:["platform-records"]});
+  const onReview = async (p: Row, approve: boolean) => {
+    if (workingId || p.pay_status !== "pending" || !p.pay_receipt_url) return;
+    if (!approve && !window.confirm(ar ? "تأكيد رفض إثبات الدفع؟" : "Reject this payment receipt?")) return;
+    setWorkingId(p.id);
+    try {
+      await review.mutateAsync({participantId:p.id,approve});
+      await refresh();
+      toast.success(approve ? (ar ? "تمت الموافقة" : "Payment approved") : (ar ? "تم الرفض" : "Payment rejected"));
+      setFilter(approve ? "approved" : "rejected");
+    } catch(error) { toast.error(errorMessage(error,t("common_error"))); }
+    finally { setWorkingId(null); }
   };
-  const remove = (memberId: string) => {
-    removeMember.mutate(
-      { gameId: game.id, memberId },
-      {
-        onSuccess: () => toast.success(t("sa_game_member_removed")),
-        onError: error => toast.error(errorMessage(error, t("common_error"))),
-      }
-    );
+  const onRemove = async (p: Row) => {
+    if (p.role === "organizer" || !canManage || busy) return;
+    if (!window.confirm(ar ? "إزالة المشارك من الماتش؟" : "Remove this participant from the game?")) return;
+    setWorkingId(p.id);
+    try {
+      if (p.member_id) await removeMember.mutateAsync({gameId:game.id,memberId:p.member_id});
+      else await guestMutation.mutateAsync({gameId:game.id,participantId:p.id});
+      await refresh();
+      toast.success(ar ? "تمت الإزالة" : "Participant removed");
+    } catch(error) {toast.error(errorMessage(error,t("common_error")));}
+    finally {setWorkingId(null);}
   };
-
-  const memberRow = (participant: Row, canRemove: boolean) => {
-    const name = participant.name ?? participant.player_name ?? notSet;
-    const pay = participant.is_waitlisted
-      ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{t("sa_waitlisted")}</span>
-      : participant.pay_status === "approved"
-        ? <span className="rounded-full bg-positive-100 px-2 py-0.5 text-xs font-medium text-success-ink ">{t("sa_records_paid")}</span>
-        : participant.pay_status === "pending"
-          ? <span className="rounded-full bg-attention-100 px-2 py-0.5 text-xs font-medium text-warning-ink ">{t("games_share_pending")}</span>
-          : <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{t("sa_records_unpaid")}</span>;
-    const removing = removeMember.isPending && removeMember.variables?.memberId === participant.member_id;
-    return <div key={participant.id} className="flex flex-wrap items-center gap-2.5 rounded-lg border px-3 py-2">
-      <ProfileAvatar name={name} url={participant.avatar_url} avatarId={participant.avatar_id} className="h-8 w-8 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <GameParticipantAccount participant={participant} data={data} />
-        <p className="text-xs text-muted-foreground">{participant.role === "organizer" ? t("sa_organizer") : t("sa_player")}{participant.share_amount != null && Number(participant.share_amount) > 0 && <span> · {formatMoney(participant.share_amount, lang)}</span>}</p>
+  return <section className="space-y-3">
+    <div className="grid grid-cols-3 gap-1.5">
+      <Button size="sm" type="button" variant="outline" className="min-w-0 gap-1 truncate px-1.5 text-[10px] font-bold sm:px-3 sm:text-xs" onClick={async()=>{
+        const code=typeof game.invite_code==="string"?game.invite_code.trim():"";
+        const url=code?`${SITE_URL}/games?join=${encodeURIComponent(code)}`:`${SITE_URL}/games/${game.id}`;
+        try {await navigator.clipboard.writeText(url);toast.success(t("games_invite_copied"));}catch{toast.error(t("common_error"));}
+      }}><Copy className="h-3.5 w-3.5 shrink-0"/>{ar?"نسخ الرابط":"Copy link"}</Button>
+      <Button size="sm" type="button" variant="outline" disabled={!canManage||busy} onClick={()=>{setGuestOpen(!guestOpen);setMemberOpen(false);}} className="min-w-0 gap-1 px-1 text-[10px] font-bold sm:px-3 sm:text-xs"><UserPlus className="h-3.5 w-3.5 shrink-0"/>{ar?"إضافة ضيف":"Add guest"}</Button>
+      <Button size="sm" type="button" variant="outline" disabled={!canManage||busy} onClick={()=>{setMemberOpen(!memberOpen);setGuestOpen(false);}} className="min-w-0 gap-1 px-1 text-[10px] font-bold sm:px-3 sm:text-xs"><Plus className="h-3.5 w-3.5 shrink-0"/>{ar?"إضافة عضو":"Add member"}</Button>
+    </div>
+    {guestOpen && <form className="flex gap-2 rounded-xl border border-border p-2" onSubmit={e=>{
+      e.preventDefault();if(!guestName.trim()||busy)return;
+      guestMutation.mutate({gameId:game.id,name:guestName.trim()},{
+        onSuccess:()=>{setGuestName("");setGuestOpen(false);void refresh();toast.success(ar?"تمت إضافة الضيف":"Guest added");},
+        onError:error=>toast.error(errorMessage(error,t("common_error")))
+      });
+    }}>
+      <Input className="h-9 min-w-0 flex-1" placeholder={ar?"اسم الضيف":"Guest name"} value={guestName} maxLength={100} onChange={e=>setGuestName(e.target.value)}/>
+      <Button type="submit" size="sm" disabled={!guestName.trim()||busy}>{ar?"إضافة":"Add"}</Button>
+    </form>}
+    {memberOpen && <div className="rounded-xl border border-border p-2">
+      <Input value={memberQuery} onChange={e=>setMemberQuery(e.target.value)} placeholder={ar?"ابحث عن عضو":"Search members"} className="mb-2 h-9"/>
+      <div className="max-h-44 space-y-1 overflow-auto">{candidates.slice(0,40).map(m=><button key={m.id} type="button" disabled={busy} onClick={()=>{
+        addMember.mutate({gameId:game.id,memberId:m.id},{onSuccess:()=>{setMemberOpen(false);setMemberQuery("");void refresh();toast.success(t("sa_game_member_added"));},onError:error=>toast.error(errorMessage(error,t("common_error")))});
+      }} className="block w-full rounded-lg px-2 py-2 text-start text-sm hover:bg-muted/50">{m.name}</button>)}</div>
+    </div>}
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 p-3">
+        <h3 className="flex items-center gap-2 text-sm font-bold"><Users className="h-4 w-4 text-[#d3ff4b]"/>{ar?"اللاعبون":"Players"} <span className="rounded bg-muted px-1.5 text-xs">{participants.length}</span></h3>
+        <div className="flex gap-0.5 rounded-lg bg-muted/50 p-1">
+          {([{key:"approved",label:ar?"مؤكد":"Approved",count:approved.length},{key:"pending",label:ar?"منتظر":"Pending",count:pending.length},{key:"rejected",label:ar?"مرفوض":"Rejected",count:rejected.length}] as const).map(x=><button type="button" key={x.key} onClick={()=>setFilter(x.key)} className={cn("rounded-md px-2 py-1.5 text-[11px] font-semibold",filter===x.key?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted")}>{x.label} ({x.count})</button>)}
+        </div>
       </div>
-      {pay}
-      <ParticipantPayment participantId={participant.id} name={name} receiptPath={participant.pay_receipt_url ?? (participant.sponsor_participant_id ? participants.find(p => p.id === participant.sponsor_participant_id)?.pay_receipt_url : null) ?? null} status={participant.pay_status} />
-      {canManage && participant.member_id == null && !participant.sponsor_participant_id && participant.pay_status === "unpaid" && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => {
-        if (window.confirm(lang === "ar" ? "تؤكد استلام المبلغ النقدي من الضيف؟" : "Confirm cash payment received from this guest?")) {
-          guestMutation.mutate({ gameId: game.id, participantId: participant.id, confirmPayment: true }, { onError: error => toast.error(errorMessage(error, t("common_error"))) });
-        }
-      }}>{lang === "ar" ? "تأكيد استلام النقدية" : "Confirm cash received"}</Button>}
-
-      {canRemove && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => participant.member_id ? remove(participant.member_id) : guestMutation.mutate({ gameId: game.id, participantId: participant.id }, { onError: error => toast.error(errorMessage(error, t("common_error"))) })}>
-        {removing ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserRoundX className="me-1 h-4 w-4" />}
-        {t("sa_game_remove_member")}
-      </Button>}
-    </div>;
-  };
-
-  return <section className="space-y-2">
-    <h3 className="text-sm font-semibold">{t("sa_game_manage_players")}</h3>
-    {!canManage ? <p className="text-sm text-muted-foreground">{t("sa_game_finished_no_manage")}</p> : <>
-      <form className="space-y-2 rounded-lg border p-3" onSubmit={event => {
-        event.preventDefault();
-        if (busy || !guestName.trim()) return;
-        guestMutation.mutate({ gameId: game.id, name: guestName.trim() }, {
-          onSuccess: () => { setGuestName(""); toast.success(lang === "ar" ? "تمت إضافة الضيف" : "Guest added"); },
-          onError: error => toast.error(errorMessage(error, t("common_error"))),
-        });
-      }}>
-        <label className="block text-sm font-medium" htmlFor={`guest-${game.id}`}>{lang === "ar" ? "اسم الضيف — بدون حساب" : "Guest name — no account"}</label>
-        <Input id={`guest-${game.id}`} value={guestName} onChange={event => setGuestName(event.target.value)} maxLength={100} required disabled={busy} dir="auto" />
-        <p className="text-xs text-muted-foreground">{lang === "ar" ? "كل ضيف يشغل مكانًا. في الماتش المدفوع، يُضاف بدون دفع لحين مراجعة الدفع." : "Each guest takes one place. For paid games, guests are added as unpaid until payment is reviewed."}</p>
-        <Button type="submit" variant="outline" disabled={busy || !guestName.trim()}>{lang === "ar" ? "إضافة ضيف" : "Add guest"}</Button>
-      </form>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="outline" role="combobox" aria-expanded={open} disabled={busy} className="h-9 w-full justify-between font-normal">
-            <span className="flex min-w-0 items-center"><UserPlus className="me-1.5 h-4 w-4 shrink-0" /><span className="truncate">{t("sa_game_add_member")}</span></span>
-            <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" collisionPadding={12} className="w-[var(--radix-popover-trigger-width)] overflow-hidden p-0">
-          <Input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={t("sa_game_member_search")}
-            dir="auto"
-            className="h-9 rounded-none border-0 border-b focus-visible:ring-0"
-          />
-          <div className="max-h-[min(22rem,60dvh)] overscroll-contain overflow-auto p-1">
-            <SortedOptions>
-              {filtered.length === 0
-                ? <p className="px-3 py-2 text-sm text-muted-foreground">{query ? t("sa_game_no_roster") : t("sa_game_no_candidates")}</p>
-                : filtered.map((member: Row) => {
-                    const name = member.name ?? notSet;
-                    return <button
-                      key={member.id}
-                      type="button"
-                      onClick={() => add(member.id)}
-                      className="flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-start text-sm hover:bg-accent focus:outline-none focus:bg-accent"
-                      dir="auto"
-                    >
-                      <ProfileAvatar name={name} url={member.avatar_url} avatarId={member.avatar_id} className="h-8 w-8 shrink-0" />
-                      <span className="min-w-0 flex-1 truncate">{name}</span>
-                      {(member.username || member.account_email) && <span className="shrink-0 truncate text-xs text-muted-foreground">@{member.username ?? member.account_email}</span>}
-                    </button>;
-                  })}
-            </SortedOptions>
-          </div>
-        </PopoverContent>
-      </Popover>
-      <p className="text-xs font-semibold">{lang === "ar" ? "اللاعبون المؤكدون (الدفع معتمد)" : "Confirmed players (payment approved)"} ({roster.length})</p>
-      <div className="space-y-2">
-        {roster.length ? roster.sort((a, b) => Number(b.role === "organizer") - Number(a.role === "organizer")).map(p => memberRow(p, p.role !== "organizer")) : <p className="text-sm text-muted-foreground">{t("sa_game_no_roster")}</p>}
+      <div className="border-b border-border px-3 py-2"><Input type="search" aria-label={ar?"بحث عن لاعب":"Search players"} placeholder={ar?"بحث عن لاعب...":"Search players..."} className="h-8 border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0" value={search} onChange={e=>setSearch(e.target.value)}/></div>
+      <div className="max-h-[330px] overflow-y-auto">
+        {visible.length===0 && <p className="p-5 text-center text-sm text-muted-foreground">{ar?"لا يوجد مشاركون":"No players found"}</p>}
+        {visible.map(p=>{
+          const profile=data.profiles.find(m=>m.id===p.member_id);
+          const name=profile?.name??p.player_name??t("sa_unnamed_member");
+          const approvedStatus=p.pay_status==="approved";
+          const receiptPath=p.pay_receipt_url??(p.sponsor_participant_id?participants.find(x=>x.id===p.sponsor_participant_id)?.pay_receipt_url:null)??null;
+          const currentBusy=busy||workingId===p.id;
+          return <div key={p.id} className="flex min-w-0 items-center gap-2 border-b border-border/60 px-2 py-2.5 last:border-0 sm:px-3">
+            <ProfileAvatar name={name} url={profile?.avatar_url??p.avatar_url} avatarId={profile?.avatar_id??p.avatar_id} className="h-8 w-8 shrink-0 rounded-lg"/>
+            <div className="min-w-0 flex-1">
+              <GameParticipantAccount participant={p} data={data}/>
+              <p className="truncate text-[10px] text-muted-foreground">{p.role==="organizer"?t("sa_organizer"):p.member_id==null?(ar?"ضيف":"Guest"):t("sa_player")}{p.share_amount!=null&&Number(p.share_amount)>0?` · ${formatMoney(p.share_amount,lang)}`:""}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <ParticipantPayment participantId={p.id} name={name} receiptPath={receiptPath} status={approvedStatus?"approved":p.pay_status==="pending"?"not-actionable":p.pay_status}/>
+              {approvedStatus||p.pay_status==="rejected"?
+                (p.role!=="organizer"&&canManage&&<Button type="button" size="sm" variant="outline" disabled={currentBusy} className="h-8 gap-1 border-rose-700/50 px-2 text-[10px] font-bold text-rose-300 hover:bg-rose-900/20 sm:text-xs" onClick={()=>void onRemove(p)}><Trash2 className="h-3.5 w-3.5"/>{ar?"حذف":"Remove"}</Button>)
+              : p.pay_status==="pending" && receiptPath && !p.sponsor_participant_id ?
+                <>
+                  <Button type="button" size="sm" disabled={currentBusy} className="h-8 gap-1 bg-emerald-700 px-1.5 text-[10px] font-bold text-white hover:bg-emerald-600 sm:px-2 sm:text-xs" onClick={()=>void onReview(p,true)}><Check className="h-3 w-3"/>{ar?"موافقة":"Approve"}</Button>
+                  <Button type="button" size="sm" disabled={currentBusy} className="h-8 gap-1 bg-rose-900 px-1.5 text-[10px] font-bold text-rose-100 hover:bg-rose-800 sm:px-2 sm:text-xs" onClick={()=>void onReview(p,false)}><Ban className="h-3 w-3"/>{ar?"رفض":"Reject"}</Button>
+                </>
+              : null}
+            </div>
+          </div>;
+        })}
       </div>
-      {awaitingPayment.length > 0 && <>
-        <p className="pt-1 text-xs font-semibold text-warning-ink">{lang === "ar" ? "في انتظار تأكيد الدفع — غير مقبولين بعد" : "Awaiting payment confirmation — not accepted yet"} ({awaitingPayment.length})</p>
-        <div className="space-y-2">{awaitingPayment.map(p => memberRow(p, p.role !== "organizer"))}</div>
-      </>}
-
-    </>}
+    </div>
   </section>;
 }
 function GameDetails({ game, data }: { game: Row; data: Records }) {
   const { t, lang } = useI18n();
-  const inviteCode = typeof game.invite_code === "string" ? game.invite_code.trim() : "";
-  const inviteLink = inviteCode ? `${SITE_URL}/games?join=${encodeURIComponent(inviteCode)}` : null;
-  const copyInviteLink = async () => {
-    if (!inviteLink) return;
-    try {
-      await navigator.clipboard.writeText(inviteLink);
-      toast.success(t("games_invite_copied"));
-    } catch {
-      toast.error(t("common_error"));
-    }
-  };
-  const notSet = t("sa_not_set");
-  const participants = data.friendly_game_participants.filter(p => p.game_id === game.id);
-  const { confirmed: players, awaitingPayment } = splitGameParticipants(participants);
-  const paid = players;
-  const creator = data.profiles.find(p => p.id === game.creator_id);
-  const playground = data.venues.find(v => v.id === game.playground_id);
-  const statusStyle = GAME_STATUS_STYLES[game.status] ?? "bg-muted text-muted-foreground";
-  const status = t(`community_status_${game.status}` as keyof Dict) ?? notSet;
-  const location = [playground?.area, playground?.governorate, game.area].filter(Boolean).join(" · ");
-  const criteria = [
-    game.gender !== "mixed" ? t(`games_gender_${game.gender}` as keyof Dict) : null,
-    game.min_age != null || game.max_age != null
-      ? game.max_age != null && game.min_age != null
-        ? `${game.min_age}–${game.max_age}`
-        : game.min_age != null ? `${game.min_age}+` : `–${game.max_age}`
-      : null,
-  ].filter(Boolean);
-  const rentPerHour = game.playground_hourly_rate ?? null;
-  const rentTotal = rentPerHour != null && game.duration_hours != null ? rentPerHour * game.duration_hours : null;
-  return <div className="space-y-5">
-    <GameTeamsButton gameId={game.id} date={game.game_date} time={game.start_time} status={game.status} canManage />
-    <GameBookingStatus game={{ sport: game.sport, min_players: game.min_players, duration_hours: game.duration_hours,
-      playground_hourly_rate: game.playground_hourly_rate, share_price: game.share_price, host_total: game.host_total, booking_total: game.booking_total, host_pays: game.host_pays, status: game.status,
-      participants, rent_payments: (data.friendly_game_rent_payments ?? []).filter(p => p.game_id === game.id).map(p => ({ amount: p.amount, pay_status: p.pay_status })) }} />
-    <div className="flex flex-wrap gap-2 text-xs">
-      <span className="rounded-full bg-muted px-3 py-1 font-medium">{game.sport}</span>
-      <span className={`rounded-full px-3 py-1 font-medium ${statusStyle}`}>{status}</span>
-      <span className={`rounded-full px-3 py-1 font-medium ${game.is_public === false ? GAME_VISIBILITY_STYLES.private : GAME_VISIBILITY_STYLES.public}`}>{game.is_public === false ? t("games_private") : t("games_public")}</span>
-      {game.host_pays && <span className="rounded-full bg-muted px-3 py-1 font-medium">{t("games_host_pays_badge")}</span>}
-      {game.recurrence && <span className="rounded-full bg-muted px-3 py-1 font-medium">{t("community_weekly")}</span>}
+  const ar=lang==="ar";
+  const participants=data.friendly_game_participants.filter(p=>p.game_id===game.id);
+  const {confirmed,awaitingPayment}=splitGameParticipants(participants);
+  const venue=data.venues.find(v=>v.id===game.playground_id);
+  const creator=data.profiles.find(p=>p.id===game.creator_id);
+  const capacity=Number(game.max_players)||0;
+  const remaining=capacity?Math.max(0,capacity-confirmed.length):null;
+  const statusStyle=GAME_STATUS_STYLES[game.status]??"bg-muted text-muted-foreground";
+  const small=(title:string,value:React.ReactNode,icon:React.ReactNode)=><div className="min-w-0 rounded-xl border border-border/70 bg-muted/20 px-1 py-2 text-center sm:px-3 sm:py-3"><dt className="flex items-center justify-center gap-1 whitespace-nowrap text-[9px] font-bold tracking-tight text-muted-foreground sm:text-[10px]">{icon}{title}</dt><dd className="mt-1 whitespace-nowrap text-xs font-extrabold tracking-tight sm:text-sm">{value}</dd></div>;
+  return <div className="space-y-3">
+    <div className="flex flex-wrap gap-1.5 text-[11px]">
+      <span className="rounded-full bg-primary/10 px-2.5 py-1 font-bold text-primary">{game.sport}</span>
+      <span className={cn("rounded-full px-2.5 py-1 font-semibold",statusStyle)}>{t(`community_status_${game.status}` as keyof Dict)}</span>
+      <span className={cn("rounded-full px-2.5 py-1 font-semibold",game.is_public===false?GAME_VISIBILITY_STYLES.private:GAME_VISIBILITY_STYLES.public)}>{game.is_public===false?t("games_private"):t("games_public")}</span>
     </div>
-    {game.description && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{game.description}</p>}
-    <section className="space-y-2">
-      <h3 className="text-sm font-semibold">{lang === "ar" ? "رابط دعوة الماتش" : "Game invite link"}</h3>
-      {inviteLink ? <div className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center">
-        <a href={inviteLink} target="_blank" rel="noopener noreferrer" dir="ltr" className="min-w-0 flex-1 break-all text-sm text-primary underline underline-offset-4">{inviteLink}</a>
-        <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={copyInviteLink}>
-          <Copy className="me-1 h-4 w-4" />{t("games_copy_invite")}
-        </Button>
-      </div> : <p className="text-sm text-muted-foreground">{notSet}</p>}
-    </section>
-    <dl className="grid grid-cols-1 gap-2 text-center sm:grid-cols-3">
-      {[
-        { k: t("sa_game_date"), v: game.game_date ?? notSet },
-        { k: t("sa_game_time"), v: game.start_time ? formatTime12h(String(game.start_time), lang) : notSet },
-        { k: t("sa_game_duration"), v: game.duration_hours != null ? `${game.duration_hours} ${t("sa_records_hours")}` : notSet },
-      ].map(({ k, v }) => <div key={k} className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-1 text-xl font-semibold">{v}</dd></div>)}
+    <dl className="grid grid-cols-4 gap-1.5 sm:gap-2">
+      {small(ar?"تاريخ":"DATE",game.game_date?game.game_date.slice(5):"—",<CalendarDays className="h-3 w-3"/>)}
+      {small(ar?"الوقت":"TIME",game.start_time?formatTime12h(String(game.start_time),lang):"—",<Clock className="h-3 w-3"/>)}
+      {small(ar?"المدة":"LENGTH",game.duration_hours!=null?`${game.duration_hours} ${ar?"ساعة":"hrs"}`:"—",<Clock className="h-3 w-3"/>)}
+      {small(ar?"السعر":"PRICE",game.host_pays?"Free":game.share_price!=null?`${game.share_price} EGP`:"—",<Wallet className="h-3 w-3"/>)}
     </dl>
-    <section className="space-y-2"><h3 className="text-sm font-semibold">{lang === "ar" ? "اللاعبون المؤكدون (الدفع معتمد)" : "Confirmed players (payment approved)"}</h3>
-      <div className="rounded-lg border p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="text-lg font-semibold">{players.length}/{game.max_players}</span>
-          <span className="text-muted-foreground">{t("sa_game_min")}: {game.min_players ?? notSet}</span>
-        </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${game.max_players > 0 ? Math.min(100, (players.length / game.max_players) * 100) : 0}%` }} /></div>
+    <div className="rounded-xl border border-border/70 bg-muted/20 px-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="font-semibold">{ar?"اللاعبون المؤكدون":"Confirmed players"} <strong className="ms-1 text-lg text-[#d3ff4b]">{confirmed.length}<span className="text-sm text-muted-foreground">/{capacity||"—"}</span></strong></div>
+        <div className="flex gap-2 text-[11px] text-muted-foreground"><span>{awaitingPayment.filter(p=>p.pay_status!=="rejected").length} {ar?"منتظر":"pending"}</span>{remaining!=null&&<span>{remaining} {ar?"متاح":"spots left"}</span>}</div>
       </div>
-    </section>
-    <ManageGamePlayers game={game} data={data} />
-    <section className="space-y-2"><h3 className="text-sm font-semibold">{t("sa_game_organizer")}</h3>
-      <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2">
-        <ProfileAvatar name={creator?.name ?? game.creator_name ?? ""} url={creator?.avatar_url} avatarId={creator?.avatar_id} className="h-9 w-9 shrink-0" />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{creator?.name ?? game.creator_name ?? notSet}</p>
-          {(game.creator_username || creator?.username) && <p className="truncate text-xs text-muted-foreground">@{game.creator_username ?? creator?.username}</p>}
-        </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-[#d3ff4b]" style={{width:`${capacity?Math.min(100,confirmed.length/capacity*100):0}%`}}/></div>
+    </div>
+    <ManageGamePlayers game={game} data={data}/>
+    <details className="group rounded-xl border border-border/70 bg-card/40">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">{ar?"الحجز والمدفوعات":"Booking & payments"}<ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180"/></summary>
+      <div className="space-y-3 border-t border-border/70 p-3">
+        <GameBookingStatus game={{sport:game.sport,min_players:game.min_players,duration_hours:game.duration_hours,playground_hourly_rate:game.playground_hourly_rate,share_price:game.share_price,host_total:game.host_total,booking_total:game.booking_total,host_pays:game.host_pays,status:game.status,participants,rent_payments:(data.friendly_game_rent_payments??[]).filter(p=>p.game_id===game.id).map(p=>({amount:p.amount,pay_status:p.pay_status}))}}/>
+        {game.playground_hourly_rate!=null&&<div className="text-xs text-muted-foreground">{t("sa_rental_cost_hour")}: {formatMoney(game.playground_hourly_rate,lang)}</div>}
       </div>
-    </section>
-    <section className="space-y-2"><h3 className="text-sm font-semibold">{t("sa_game_playground")}</h3>
-      {playground?.name || game.location
-        ? <div className="space-y-1 text-sm"><p className="font-medium">{playground?.name ?? game.location}</p>{location && <p className="text-muted-foreground">{location}</p>}{playground?.location_link && <a href={playground.location_link} target="_blank" rel="noopener noreferrer" dir="ltr" className="block break-all text-xs text-primary underline underline-offset-4 hover:text-primary/80">{playground.location_link}</a>}</div>
-        : <p className="text-sm text-muted-foreground">{t("games_no_playground")}</p>}
-    </section>
-    <section className="space-y-2"><h3 className="text-sm font-semibold">{t("sa_game_criteria")}</h3>
-      <div className="flex flex-wrap gap-2 text-xs">
-        <span className="rounded-full bg-muted px-3 py-1 font-medium">{game.skill_level ? t(`skill_${game.skill_level}` as keyof Dict) : t("community_any_level")}</span>
-        {criteria.length ? criteria.map(c => <span key={c} className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-medium text-primary">{c}</span>) : <span className="rounded-full bg-muted px-3 py-1 font-medium">{t("games_any_age")}</span>}
-        {!game.is_public && game.invite_code && <span className="rounded-full bg-muted px-3 py-1 font-medium"><span className="me-1 text-muted-foreground">{t("sa_game_invite")}:</span><bdi dir="ltr">{game.invite_code}</bdi></span>}
+    </details>
+    <details className="group rounded-xl border border-border/70 bg-card/40">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">{ar?"معلومات إضافية":"More information"}<ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180"/></summary>
+      <div className="space-y-2 border-t border-border/70 p-3 text-sm">
+        <p>{t("sa_game_organizer")}: <strong>{creator?.name??game.creator_name??"—"}</strong></p>
+        <p>{t("sa_game_playground")}: <strong>{venue?.name??game.location??"—"}</strong>{game.area&&<span className="text-muted-foreground"> · {game.area}</span>}</p>
+        {venue?.location_link&&<a href={venue.location_link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline"><MapPin className="h-4 w-4"/>{ar?"الاتجاهات":"Directions"}</a>}
+        {game.description&&<p className="whitespace-pre-wrap text-muted-foreground">{game.description}</p>}
+        <p className="break-all font-mono text-[11px] text-muted-foreground">{game.id}</p>
+        <GameTeamsButton gameId={game.id} date={game.game_date} time={game.start_time} status={game.status} canManage/>
       </div>
-    </section>
-    <section className="space-y-2"><h3 className="text-sm font-semibold">{t("sa_game_cost")}</h3>
-      <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
-        <div><p className="text-xs text-muted-foreground">{t("sa_game_share_price")}</p><p className="font-semibold">{game.share_price != null ? formatMoney(game.share_price, lang) : notSet}</p></div>
-        <div><p className="text-xs text-muted-foreground">{t("sa_rental_cost_hour")}</p><p className="font-semibold">{rentPerHour != null ? formatMoney(rentPerHour, lang) : notSet}</p></div>
-        <div><p className="text-xs text-muted-foreground">{t("sa_game_total_rent")}</p><p className="font-semibold">{rentTotal != null ? formatMoney(rentTotal, lang) : notSet}</p></div>
-        <div><p className="text-xs text-muted-foreground">{t("sa_game_covered")}</p><p className="font-semibold">{`${paid.length}/${players.length + awaitingPayment.length}`}</p></div>
-      </div>
-    </section>
-    <dl className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-lg bg-muted/40 p-3"><dt className="text-xs text-muted-foreground">{t("sa_created")}</dt><dd className="mt-1 break-words font-medium">{game.created_at?.slice(0, 10) ?? notSet}</dd></div></dl>
-    <p className="text-xs text-muted-foreground">{t("sa_record_id")} <span className="break-all font-mono" dir="ltr">{game.id}</span></p>
+    </details>
   </div>;
 }
 export function PlatformRecords() {
@@ -1125,7 +1047,7 @@ export function PlatformRecords() {
       </>
       )}
       </div>
-      <Dialog open={!!selected} onOpenChange={open => !open && setSelected(null)}><DialogContent className={tab === "Members" ? "flex h-[90dvh] max-w-4xl flex-col gap-0 overflow-hidden p-0" : "max-w-3xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6"}><DialogHeader className={tab === "Members" ? "shrink-0 px-4 py-4 text-start sm:px-6" : undefined}><DialogTitle className="min-w-0 break-words pe-6">{selected?.name ?? selected?.title ?? t("sa_records_record_details")}</DialogTitle><DialogDescription>{dialogDescription}</DialogDescription></DialogHeader>{selected && (tab === "Members" ? <MemberDetails key={selected.id} member={selected} data={data} initialTab={memberInitialTab} /> : tab === "Academies" ? <AcademyDetails academy={selected} data={data} /> : tab === "Playgrounds" ? <VenueDetails key={selected.id} venue={selected} data={data} /> : tab === "Friendly games" ? <GameDetails game={selected} data={data} /> : <Details row={selected} />)}{tab !== "Members" && tab !== "Academies" && Object.entries(related).map(([label, records]) => <details key={label} open={tab === "Friendly games"}><summary className="cursor-pointer font-medium">{label} ({records?.length ?? 0})</summary><div className="space-y-4 py-3">{records?.map((r: Row) => tab === "Friendly games" ? <GameParticipantRow key={r.id} participant={r} data={data} /> : <Details key={r.id} row={r} />)}</div></details>)}</DialogContent></Dialog>
+      <Dialog open={!!selected} onOpenChange={open => !open && setSelected(null)}><DialogContent className={tab === "Members" ? "flex h-[90dvh] max-w-4xl flex-col gap-0 overflow-hidden p-0" : tab === "Friendly games" ? "max-w-[690px] max-h-[92dvh] overflow-y-auto bg-background p-4 sm:p-5" : "max-w-3xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6"}><DialogHeader className={tab === "Members" ? "shrink-0 px-4 py-4 text-start sm:px-6" : undefined}><DialogTitle className="min-w-0 break-words pe-6">{selected?.name ?? selected?.title ?? t("sa_records_record_details")}</DialogTitle><DialogDescription>{dialogDescription}</DialogDescription></DialogHeader>{selected && (tab === "Members" ? <MemberDetails key={selected.id} member={selected} data={data} initialTab={memberInitialTab} /> : tab === "Academies" ? <AcademyDetails academy={selected} data={data} /> : tab === "Playgrounds" ? <VenueDetails key={selected.id} venue={selected} data={data} /> : tab === "Friendly games" ? <GameDetails game={selected} data={data} /> : <Details row={selected} />)}{tab !== "Members" && tab !== "Academies" && tab !== "Friendly games" && Object.entries(related).map(([label, records]) => <details key={label} open={tab === "Friendly games"}><summary className="cursor-pointer font-medium">{label} ({records?.length ?? 0})</summary><div className="space-y-4 py-3">{records?.map((r: Row) => tab === "Friendly games" ? <GameParticipantRow key={r.id} participant={r} data={data} /> : <Details key={r.id} row={r} />)}</div></details>)}</DialogContent></Dialog>
       <Dialog open={!!deleting} onOpenChange={open => !busy && !open && setDeleting(null)}><DialogContent><DialogHeader><DialogTitle>{t("sa_delete_account_title")}</DialogTitle><DialogDescription>{t("sa_delete_account_body").replace("{phrase}", confirmPhrase(deleting) ?? "")}</DialogDescription></DialogHeader><Input aria-label={t("sa_confirmation")} value={confirmation} onChange={e => setConfirmation(e.target.value)} /><Button variant="destructive" disabled={busy || !confirmMatches(confirmation, deleting)} onClick={() => act({ action: "delete", id: deleting!.id, confirmation })}>{busy ? t("sa_deleting") : t("sa_permanently_delete")}</Button></DialogContent></Dialog>
       <AlertDialog open={!!deletingAcademy} onOpenChange={open => !removeAcademy.isPending && !open && setDeletingAcademy(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t("sa_delete_academy_title")}</AlertDialogTitle><AlertDialogDescription>{t("sa_delete_academy_body").replace("{name}", deletingAcademy?.name ?? "")}</AlertDialogDescription></AlertDialogHeader><Input aria-label={t("sa_academy")} value={confirmation} onChange={e => setConfirmation(e.target.value)} /><AlertDialogFooter><AlertDialogCancel disabled={removeAcademy.isPending}>{t("sa_cancel")}</AlertDialogCancel><AlertDialogAction asChild><Button variant="destructive" disabled={removeAcademy.isPending || confirmation !== deletingAcademy?.name} onClick={async () => { try { await removeAcademy.mutateAsync(deletingAcademy!.id); toast.success(t("sa_academy_deleted")); setDeletingAcademy(null); setConfirmation(""); await cache.invalidateQueries(); } catch (e) { toast.error(e instanceof Error ? e.message : t("sa_deletion_failed")); } }}>{removeAcademy.isPending ? t("sa_deleting") : t("sa_permanently_delete")}</Button></AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
       <AlertDialog open={!!cancellingGame} onOpenChange={open => { if (!open && !cancelGame.isPending) setCancellingGame(null); }}>
