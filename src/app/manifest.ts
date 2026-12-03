@@ -18,7 +18,7 @@ export default function manifest(): MetadataRoute.Manifest {
     dir: "auto",
     icons: [
       {
-        src: "/icons/icon-192.png?v=borderless-2",
+        src: "/icons/icon-192.png?v=blue-20261203",
         sizes: "192x192",
         type: "image/png",
       },
