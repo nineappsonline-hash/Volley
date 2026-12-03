@@ -55,6 +55,11 @@ jobs:
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
 
+      - name: Generate Playza full-bleed home screen icons (no white border)
+        run: |
+          python3 -m pip install --user Pillow
+          python3 scripts/generate-playza-pwa-icons.py
+
       - name: Prepare vinext build matching existing Cloudflare configuration
         run: |
           npm install --no-save --legacy-peer-deps vinext vite @vitejs/plugin-react @cloudflare/vite-plugin @vinext/cloudflare
