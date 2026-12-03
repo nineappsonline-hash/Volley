@@ -24,13 +24,13 @@ const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (c) => (
 
 function dateLabel(value: string) {
   // Date-only strings must not be shifted by the server's timezone.
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return esc(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return esc(value);
   const date = new Date(value + "T12:00:00Z");
   if (Number.isNaN(date.getTime())) return esc(value);
   return esc(new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(date));
 }
 function timeLabel(value: string) {
-  const match = /^(\\d{1,2}):(\\d{2})/.exec(value);
+  const match = /^(\d{1,2}):(\d{2})/.exec(value);
   if (!match) return esc(value);
   const hours = Number(match[1]);
   if (hours > 23) return esc(value);
@@ -55,7 +55,7 @@ export function gameBookingEmail(data: GameBookingEmailInput) {
   const date = dateLabel(data.gameDate);
   const start = timeLabel(data.startTime);
   const end = data.durationHours && data.durationHours > 0 && data.durationHours <= 24
-    ? (() => { const m = /^(\\d{1,2}):(\\d{2})/.exec(data.startTime); if (!m) return ""; const minutes = (Number(m[1]) * 60 + Number(m[2]) + Math.round(data.durationHours * 60)) % 1440; return timeLabel(`${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`); })()
+    ? (() => { const m = /^(\d{1,2}):(\d{2})/.exec(data.startTime); if (!m) return ""; const minutes = (Number(m[1]) * 60 + Number(m[2]) + Math.round(data.durationHours * 60)) % 1440; return timeLabel(`${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`); })()
     : "";
   const time = end ? `${start} – ${end}` : start;
   const price = data.amountPerPlayer == null ? "See booking" : data.amountPerPlayer === 0 ? "Free" : `${esc(data.amountPerPlayer.toFixed(0))} EGP`;
