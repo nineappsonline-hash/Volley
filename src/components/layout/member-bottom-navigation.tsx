@@ -31,9 +31,9 @@ export function MemberBottomNavigation({ guest = false }: { guest?: boolean }) {
     <nav
       data-member-navigation
       aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main destinations"}
-      className="fixed inset-x-3 bottom-3 z-40 rounded-[28px] border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_8px_35px_hsl(var(--playza-purple-dark)/0.1255)] backdrop-blur-lg lg:hidden sm:inset-x-auto sm:start-1/2 sm:w-[min(560px,calc(100%_-_24px))] sm:-translate-x-1/2 sm:rtl:translate-x-1/2"
+      className="fixed inset-x-3 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-[22px] border bg-card/95 shadow-[0_8px_35px_hsl(var(--playza-purple-dark)/0.1255)] backdrop-blur-lg lg:hidden sm:inset-x-auto sm:start-1/2 sm:w-[min(560px,calc(100%_-_24px))] sm:-translate-x-1/2 sm:rtl:translate-x-1/2"
     >
-      <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 py-2">
+      <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 py-1.5">
         {(guest ? guestDestinations : destinations).map(({ href, en, ar, icon: Icon, ...rest }) => {
           // `/dashboard` is a prefix of every other dashboard route, so it must
           // match exactly or it would stay highlighted while browsing games.
@@ -46,11 +46,11 @@ export function MemberBottomNavigation({ guest = false }: { guest?: boolean }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[22px] px-1 py-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs",
+                "flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[17px] px-1 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs",
                 active ? "bg-purple-100 text-purple-800" : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
-              <Icon className="h-5 w-5" aria-hidden="true" />
+              <Icon className="h-[19px] w-[19px]" aria-hidden="true" />
               <span className="max-w-full truncate">{lang === "ar" ? ar : en}</span>
             </Link>
           );
