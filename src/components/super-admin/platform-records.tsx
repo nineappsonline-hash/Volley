@@ -904,7 +904,7 @@ export function PlatformRecords() {
       <>
       {rows.length === 0 && <p className="py-8 text-center text-muted-foreground">{t("sa_records_empty")}</p>}
       {recordsPagination}
-      <div className={tab === "Friendly games" ? "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "space-y-3"}>
+      <div className={tab === "Friendly games" ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" : "space-y-3"}>
       {visibleRows.map(row => {
         const gameVenue = tab === "Friendly games" ? data.venues.find(venue => venue.id === row.playground_id) : undefined;
         const gamePhoto = venueCardPhoto(gameVenue?.photos, gameVenue?.cover_url);
