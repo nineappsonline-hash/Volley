@@ -31,8 +31,9 @@ export function PlayzaFooter({ fullBleed = false }: { fullBleed?: boolean } = {}
   const ar = lang === "ar";
   return (
     <footer
+      data-playza-footer
       dir={dir}
-      className={`min-w-0 max-w-none border-t border-[#64417f]/50 bg-[#10091b] text-[#f8f2ff] ${fullBleed
+      className={`min-w-0 max-w-none border-t border-[#64417f]/50 bg-[#10091b] pb-[calc(6rem+env(safe-area-inset-bottom))] text-[#f8f2ff] lg:pb-0 ${fullBleed
         // On phones the parent page has 16px horizontal padding. Expand by that
         // padding on both sides instead of using w-screen + left/translate
         // (which overflows RTL pages and leaves white space on the right).
