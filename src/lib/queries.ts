@@ -3804,10 +3804,24 @@ export function useAdminGameGuest() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; name: string } | { gameId: string; participantId: string; confirmPayment?: boolean }) => {
-      const { error } = "name" in input
-        ? await supabase().rpc("admin_add_friendly_game_guest", { p_game_id: input.gameId, p_name: input.name })
-        : await supabase().rpc(input.confirmPayment ? "admin_confirm_game_guest_payment" : "admin_remove_friendly_game_guest", { p_game_id: input.gameId, p_participant_id: input.participantId });
-      if (error) throw error;
+      if ("name" in input) {
+        // Guests entered by the super admin are complimentary, confirmed
+        // immediately and never require a receipt or payment approval.
+        const response = await fetch("/api/platform-admin/complimentary-game-guest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ gameId: input.gameId, name: input.name }),
+        });
+        const result = await response.json().catch(() => ({})) as { error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not add guest");
+      } else {
+        const { error } = await supabase().rpc(
+          input.confirmPayment ? "admin_confirm_game_guest_payment" : "admin_remove_friendly_game_guest",
+          { p_game_id: input.gameId, p_participant_id: input.participantId }
+        );
+        if (error) throw error;
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["platform-records"] });
