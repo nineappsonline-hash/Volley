@@ -12,6 +12,11 @@ import {
   Link as LinkIcon,
   Upload,
   Wallet,
+  Clock3,
+  ArrowUpRight,
+  Plus,
+  X,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -89,6 +94,7 @@ export function JoinGameDialog({
   const [receiptUrl, setReceiptUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const [guestsExpanded, setGuestsExpanded] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -97,6 +103,7 @@ export function JoinGameDialog({
       setReceiptUrl("");
       setUploading(false);
       setCopied(null);
+      setGuestsExpanded(false);
     }
   }, [open]);
 
@@ -227,248 +234,173 @@ export function JoinGameDialog({
       !busy &&
       amount > 0);
 
+  const numberOfPlayers = mode === "join" ? 1 + guests.length : 1;
+  const availableSpots = game.max_players != null && game.participants_count != null
+    ? Math.max(0, game.max_players - game.participants_count) : null;
+  const isArabic = lang === "ar";
+  const stepTitle = isRent ? t("games_rent_title") : isPay ? t("games_share_pay_title") : isFree
+    ? t("games_free_join_title") : isArabic ? "احجز مكانك" : "Secure your spot";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto overflow-x-hidden sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            {isPay
-              ? t("games_share_pay_title")
-              : isRent
-                ? t("games_rent_title")
-                : isFree
-                  ? t("games_free_join_title")
-                  : t("games_share_join_title")}
-          </DialogTitle>
-          <DialogDescription>
-            {isFree
-              ? t("games_free_join_desc")
-              : isRent
-                ? t("games_rent_desc")
-                : t("games_share_join_desc")}
+      <DialogContent className="max-h-[92dvh] overflow-y-auto overflow-x-hidden border-0 p-0 shadow-2xl sm:max-w-[470px] sm:rounded-[20px] [&>button]:right-4 [&>button]:top-4 [&>button]:rounded-lg [&>button]:bg-white/15 [&>button]:p-1.5 [&>button]:text-white [&>button]:opacity-100 [&>button]:hover:bg-white/25">
+        <DialogHeader className="space-y-1 bg-gradient-to-br from-[#2d174d] to-[#542787] px-5 py-5 text-start text-white sm:px-6">
+          <div className="text-[10px] font-extrabold tracking-[.17em] text-[#d9ff55]">PLAYZA / {isArabic ? "حجز ماتش" : "JOIN A MATCH"}</div>
+          <DialogTitle className="text-start text-[23px] font-black tracking-tight text-white">{stepTitle} <span className="text-[#d9ff55]">✦</span></DialogTitle>
+          <DialogDescription className="text-start text-xs text-white/75">
+            {isFree ? (isArabic ? "اختار ضيوفك وأكد الحجز." : "Add guests if you like, then join.")
+              : isArabic ? "اختار طريقة الدفع وارفع إيصال التحويل." : "Choose how to pay, then upload your receipt."}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {mode === "join" && <section aria-label={lang === "ar" ? "ملخص الحجز" : "Booking summary"} className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
-            <h3 className="text-base font-bold">{game.title}</h3>
-            <div className="space-y-2 text-sm text-muted-foreground">
-              {game.game_date && <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 shrink-0" />{game.game_date}{game.start_time ? ` · ${formatTime12h(game.start_time, lang)}` : ""}</p>}
-              {(game.playground?.name || game.location || game.area) && <p className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0" />{[game.playground?.name ?? game.location, game.area].filter(Boolean).join(" · ")}</p>}
-              {game.max_players != null && game.participants_count != null && <p className="flex items-center gap-2"><Users className="h-4 w-4 shrink-0" />{Math.max(0, game.max_players - game.participants_count)} {lang === "ar" ? "مكان متاح" : "spots available"}</p>}
-              {noPlaces && <p className="font-medium text-destructive">{lang === "ar" ? "الماتش كامل. لا يمكن الانضمام." : "This game is full. Joining is not available."}</p>}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-primary/15 pt-3">
-              <span className="text-sm font-semibold">{lang === "ar" ? "الإجمالي لك ولضيوفك" : "Total for you and your guests"} · {1 + guests.length} {lang === "ar" ? "لاعب" : "players"}</span>
-              <span aria-live="polite" className="text-lg font-extrabold text-primary">{formatMoney(amount, lang)}</span>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">{t("community_leave_confirm_desc")}</p>
-            {!isFree && <p className="text-xs leading-relaxed text-muted-foreground">{lang === "ar" ? "الدفع بالتحويل يحتاج إيصالًا ومراجعة. يتم تأكيد المكان عند إتمام الانضمام حسب التوفر." : "Bank and wallet transfers need a receipt and review. Your place is confirmed when joining completes, subject to availability."}</p>}
-          </section>}
-          {mode === "join" && <section className="space-y-3 rounded-lg border p-3">
-            <h3 className="font-semibold">{lang === "ar" ? "ضيوفك" : "Bring guests"}</h3>
-            <p className="text-xs text-muted-foreground">{isFree ? (lang === "ar" ? "المنظّم متكفّل بالتكلفة. كل ضيف بيتحسب مكان في الماتش." : "The host covers the cost. Each guest takes one player place.") : (lang === "ar" ? "إنت بتدفع عن نفسك وضيوفك. كل ضيف بيتحسب مكان في الماتش." : "You pay for yourself and your guests. Each guest takes one player place.")}</p>
-            {guests.map((guest,index)=><div key={index} className="space-y-2 rounded border p-3">
-              <label className="block text-sm">{lang === "ar" ? "اسم الضيف" : "Guest name"} {index+1}<input maxLength={100} disabled={busy} className="mt-1 min-h-11 w-full rounded border bg-background p-2" value={guest.name} onChange={e=>setGuests(rows=>rows.map((r,i)=>i===index?{...r,name:e.target.value}:r))}/></label>
-              {game.gender && game.gender !== "mixed" && <label className="block text-sm">{lang === "ar" ? "النوع" : "Gender"}<select disabled={busy} className="mt-1 min-h-11 w-full rounded border bg-background p-2" value={guest.gender} onChange={e=>setGuests(rows=>rows.map((r,i)=>i===index?{...r,gender:e.target.value}:r))}><option value="">{lang === "ar" ? "اختار" : "Choose"}</option><option value="male">{lang === "ar" ? "ذكر" : "Male"}</option><option value="female">{lang === "ar" ? "أنثى" : "Female"}</option></select></label>}
-              {(game.min_age != null || game.max_age != null) && <label className="block text-sm">{lang === "ar" ? "العمر" : "Age"}<input disabled={busy} type="number" min={game.min_age??0} max={game.max_age??100} className="mt-1 min-h-11 w-full rounded border bg-background p-2" value={guest.age} onChange={e=>setGuests(rows=>rows.map((r,i)=>i===index?{...r,age:e.target.value}:r))}/></label>}
-              <Button type="button" variant="ghost" disabled={busy} onClick={()=>setGuests(rows=>rows.filter((_,i)=>i!==index))}>{lang === "ar" ? "إزالة الضيف" : "Remove guest"}</Button>
-            </div>)}
-            <Button type="button" variant="outline" disabled={busy||guests.length>=20} onClick={()=>setGuests(rows=>[...rows,{name:"",gender:"",age:""}])}>{lang === "ar" ? "إضافة ضيف" : "Add guest"}</Button>
-            {guests.length>0&&<p className="text-sm font-medium">{lang === "ar" ? "عدد الأماكن" : "Total places"}: {guests.length+1} · {formatMoney(amount,lang)}</p>}
-          </section>}
-          <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">
-                {isFree
-                  ? t("games_free_price")
-                  : isRent
-                    ? t("games_rent_label")
-                    : game.host_pays
-                      ? t("games_host_pays")
-                      : t("games_share_per_player")}
-              </p>
-              <p className="truncate text-sm font-semibold">{game.title}</p>
-            </div>
-            {isFree ? (
-              <span className="shrink-0 text-lg font-extrabold text-success-ink">
-                {t("games_free_label")}
-              </span>
-            ) : (
-              <span className="shrink-0 text-lg font-extrabold text-primary">
-                {formatMoney(amount, lang)}
-              </span>
-            )}
-          </div>
-
-          {!isFree && amount <= 0 && (
-            <p className="text-xs text-muted-foreground">
-              {t("games_share_unavailable")}
-            </p>
+        <div className="space-y-4 bg-white px-4 pb-5 pt-4 text-[#2c1844] sm:px-6">
+          {mode === "join" && (
+            <section aria-label={isArabic ? "ملخص الحجز" : "Booking summary"} className="overflow-hidden rounded-xl border border-[#e8e1ef] bg-[#faf9fc]">
+              <div className="flex items-start justify-between gap-2 px-4 pb-3 pt-3.5">
+                <div className="min-w-0">
+                  <p className="mb-1 text-[10px] font-extrabold tracking-[.08em] text-[#8059a2]">🏐 {isArabic ? "تفاصيل الماتش" : "MATCH DETAILS"}</p>
+                  <h3 className="text-base font-black leading-snug text-[#2c1844]">{game.title}</h3>
+                </div>
+                {availableSpots != null && (
+                  <span className="shrink-0 rounded-md bg-[#eaf2ce] px-2.5 py-1.5 text-[10px] font-bold text-[#41551d]">
+                    {availableSpots} {isArabic ? "أماكن" : "SPOTS"}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-[#ece6f2] px-4 py-3 text-xs font-semibold text-[#6e617f]">
+                {game.game_date && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-[#7b2cbf]" />{game.game_date}</span>}
+                {game.start_time && <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5 text-[#7b2cbf]" />{formatTime12h(game.start_time, lang)}</span>}
+                {(game.playground?.name || game.location || game.area) && <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-[#7b2cbf]" /><span>{[game.playground?.name ?? game.location, game.area].filter(Boolean).join(" · ")}</span></span>}
+              </div>
+              {noPlaces && <p role="alert" className="border-t border-[#ead8db] bg-red-50 px-4 py-2 text-xs font-semibold text-red-800">{isArabic ? "الماتش كامل. لا يمكن الانضمام." : "This game is full. Joining is not available."}</p>}
+            </section>
           )}
+
+          {mode === "join" && (
+            <section aria-label={isArabic ? "الضيوف" : "Guests"} className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="inline-flex items-center gap-2 text-sm font-extrabold text-[#321b4f]"><Users className="h-4 w-4 text-[#612a9e]" />{isArabic ? "جايب أصحابك؟" : "Bringing friends?"} <span className="text-[11px] font-normal text-[#8d829b]">{isArabic ? "اختياري" : "Optional"}</span></h3>
+                <button type="button" onClick={() => setGuestsExpanded(v => !v)} disabled={busy}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#ddd7e8] bg-white px-3 text-xs font-extrabold text-[#4c1d95] hover:bg-[#f5f0fb] disabled:opacity-50"
+                  aria-expanded={guestsExpanded}>
+                  <Plus className="h-4 w-4" />{isArabic ? "إضافة ضيف" : "Add guest"}
+                </button>
+              </div>
+              {(guestsExpanded || guests.length > 0) && (
+                <div className="space-y-2 rounded-xl border border-[#ebe5f2] bg-[#f9f7fc] p-3">
+                  {guests.map((guest,index) => (
+                    <div key={index} className="space-y-2 rounded-lg border border-[#e7dfef] bg-white p-3">
+                      <div className="flex items-center gap-2">
+                        <label className="min-w-0 flex-1 text-[11px] font-bold text-[#6b5780]">{isArabic ? "اسم الضيف" : "Guest name"} {index+1}
+                          <input maxLength={100} disabled={busy} className="mt-1 min-h-10 w-full rounded-lg border border-[#dfd7e8] bg-white px-3 text-sm font-medium text-[#2c1844] focus-visible:outline-[#7b2cbf]" value={guest.name} placeholder={isArabic ? "الاسم بالكامل" : "Full name"} onChange={e=>setGuests(rows=>rows.map((g,i)=>i===index?{...g,name:e.target.value}:g))}/>
+                        </label>
+                        <button type="button" aria-label={isArabic ? "حذف الضيف" : "Remove guest"} disabled={busy}
+                          className="mt-5 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#865ca5] hover:bg-[#f2ebf9] disabled:opacity-50"
+                          onClick={()=>setGuests(rows=>rows.filter((_,i)=>i!==index))}><X className="h-4 w-4" /></button>
+                      </div>
+                      {game.gender && game.gender !== "mixed" && (
+                        <label className="block text-xs font-semibold text-[#6b5780]">{isArabic ? "النوع" : "Gender"}
+                          <select disabled={busy} value={guest.gender} onChange={e=>setGuests(rows=>rows.map((g,i)=>i===index?{...g,gender:e.target.value}:g))}
+                            className="mt-1 h-10 w-full rounded-lg border border-[#dfd7e8] bg-white px-3 text-sm text-[#2c1844]">
+                            <option value="">{isArabic ? "اختار" : "Choose"}</option><option value="male">{isArabic ? "ذكر" : "Male"}</option><option value="female">{isArabic ? "أنثى" : "Female"}</option>
+                          </select>
+                        </label>
+                      )}
+                      {(game.min_age != null || game.max_age != null) && (
+                        <label className="block text-xs font-semibold text-[#6b5780]">{isArabic ? "العمر" : "Age"}
+                          <input type="number" disabled={busy} min={game.min_age ?? 0} max={game.max_age ?? 100}
+                            className="mt-1 h-10 w-full rounded-lg border border-[#dfd7e8] bg-white px-3 text-sm text-[#2c1844]"
+                            value={guest.age} onChange={e=>setGuests(rows=>rows.map((g,i)=>i===index?{...g,age:e.target.value}:g))}/>
+                        </label>
+                      )}
+                    </div>
+                  ))}
+                  <button type="button" disabled={busy || guests.length >= 20 || noPlaces}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#d8c9e8] bg-white px-3 text-xs font-bold text-[#4c1d95] hover:bg-[#f3ecfa] disabled:opacity-40"
+                    onClick={()=>setGuests(rows=>[...rows,{name:"",gender:"",age:""}])}><Plus className="h-3.5 w-3.5" />{isArabic ? "ضيف آخر" : "Another guest"}</button>
+                  {!guestsValid && <p className="text-xs font-semibold text-red-700">{isArabic ? "راجع بيانات الضيوف." : "Please complete guest details."}</p>}
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="flex items-center justify-between gap-3 rounded-xl border border-[#e5d9f1] bg-[#f5f0fb] px-4 py-3" aria-live="polite">
+            <div>
+              <p className="text-[10px] font-extrabold tracking-wider text-[#8c7c9d]">{isArabic ? "الإجمالي" : "TOTAL TO PAY"}</p>
+              <p className="mt-1 text-xs font-bold text-[#624679]">
+                {isFree ? (isArabic ? "الماتش مجاني" : "Free game") : mode === "join" ? `${numberOfPlayers} ${isArabic ? "لاعب" : numberOfPlayers === 1 ? "player" : "players"} × ${formatMoney(game.share_price ?? 0, lang)}` : game.title}
+              </p>
+            </div>
+            <span className="shrink-0 text-2xl font-black tracking-tight text-[#4c1d95]">{isFree ? t("games_free_label") : formatMoney(amount, lang)}</span>
+          </section>
+
+          {!isFree && amount <= 0 && <p className="text-xs text-[#7f708f]">{t("games_share_unavailable")}</p>}
 
           {!isFree && (
-            <>
-            <div className="grid grid-cols-2 gap-2">
-            {PAY_METHODS.map(({ value, icon: Icon, disabled }) => {
-              const selected = payMethod === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  disabled={disabled || busy || uploading}
-                  onClick={() => setPayMethod(value)}
-                  className={`flex flex-col items-center gap-1.5 rounded-lg border-2 px-2 py-3 text-center transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
-                    selected
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/40"
-                  }`}
-                >
-                  <Icon className="h-4 w-4 text-primary" />
-                  <span className="text-xs font-medium">
-                    {t(`game_fee_method_${value}`)}
-                  </span>
-                  {disabled && (
-                    <span className="text-[9px] text-muted-foreground">
-                      {t("game_fee_kashier_soon")}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {payMethod === "instapay" && (
-            <div className="space-y-2 rounded-lg bg-muted/50 p-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-muted-foreground">
-                  {t("checkout_instapay_link")}
-                </p>
-                <p className="break-all text-sm font-medium leading-relaxed text-primary">
-                  {INSTAPAY_LINK}
-                </p>
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-[#321b4f]">{isArabic ? "طريقة الدفع" : "Payment method"}</h3>
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#7e738d]"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />{isArabic ? "دفع آمن" : "Secure payment"}</span>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" asChild className="flex-1">
-                  <a
-                    href={INSTAPAY_LINK}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <LinkIcon className="h-3.5 w-3.5" />
-                    {t("checkout_open_link")}
+              <div className="grid grid-cols-2 gap-2">
+                {PAY_METHODS.map(({value,icon:Icon,disabled}) => {
+                  const selected=payMethod === value;
+                  return <button key={value} type="button" disabled={disabled || busy || uploading}
+                    aria-pressed={selected} onClick={()=>{setPayMethod(value);setReceiptUrl("");}}
+                    className={cn("relative flex min-h-[66px] items-center gap-2 rounded-xl border-2 px-3 text-start transition-colors disabled:opacity-50",
+                      selected ? "border-[#7437bc] bg-[#f5f0ff] shadow-[0_0_0_2px_#eee4ff]" : "border-[#e6dfed] bg-white hover:border-[#bba4d1]")}>
+                    <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#59258e]",selected?"bg-[#eadbfb]":"bg-[#f4f0f7]")}><Icon className="h-5 w-5" /></span>
+                    <span className="min-w-0 text-xs font-extrabold text-[#302040]">{t(`game_fee_method_${value}`)}</span>
+                    {selected && <Check className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-[#6d2cb7]" />}
+                  </button>;
+                })}
+              </div>
+              {payMethod === "instapay" && (
+                <div className="space-y-2 rounded-xl border border-[#eee8f4] bg-[#faf8fc] p-3">
+                  <p className="text-[11px] font-bold text-[#8a7c98]">{t("checkout_instapay_link")}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="min-w-0 flex-1 truncate text-xs font-bold text-[#5a337f]" title={INSTAPAY_LINK} dir="ltr">{INSTAPAY_LINK}</p>
+                    <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[#ded2e8] bg-white text-[#62368b]" onClick={()=>copy("instapay",INSTAPAY_LINK)}
+                      aria-label={t("checkout_copy")}>{copied==="instapay"?<Check className="h-4 w-4"/>:<Copy className="h-4 w-4"/>}</button>
+                  </div>
+                  <a href={INSTAPAY_LINK} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#d9ff55] px-4 text-sm font-black text-[#2a1743] hover:bg-[#ceef50]">
+                    {isArabic ? "افتح InstaPay للدفع" : "Open InstaPay to Pay"}<ArrowUpRight className="h-4 w-4" />
                   </a>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1 gap-1"
-                  onClick={() => copy("instapay", INSTAPAY_LINK)}
-                >
-                  {copied === "instapay" ? (
-                    <Check className="h-3.5 w-3.5" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  {t("checkout_copy")}
-                </Button>
-              </div>
-            </div>
+                </div>
+              )}
+              {payMethod === "e_wallet" && (
+                <div className="space-y-2 rounded-xl border border-[#eee8f4] bg-[#faf8fc] p-3">
+                  <p className="text-[11px] font-bold text-[#8a7c98]">{t("checkout_e_wallet_number")}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-lg font-black text-[#4c1d95]" dir="ltr">{E_WALLET_NUMBER}</p>
+                    <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#ded2e8] bg-white px-3 text-xs font-bold text-[#62368b]" onClick={()=>copy("ewallet",E_WALLET_NUMBER)}>
+                      {copied==="ewallet"?<Check className="h-4 w-4"/>:<Copy className="h-4 w-4"/>}{t("checkout_copy")}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {payMethod && (
+                <div className="space-y-2">
+                  <label className={cn("flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-3 text-sm font-black transition-colors",
+                    receiptUrl ? "border-[#69a65e] bg-[#eff8e8] text-[#27652c]" : "border-[#d9c7e9] bg-[#4c1d95] text-white hover:bg-[#6028ac]",
+                    uploading && "cursor-wait opacity-70")}>
+                    {uploading ? <Loader2 className="h-4 w-4 animate-spin"/> : receiptUrl ? <Check className="h-4 w-4"/> : <Upload className="h-4 w-4"/>}
+                    {uploading ? t("common_saving") : receiptUrl ? t("game_fee_receipt_ok") : isArabic ? "دفعت؟ ارفع صورة الإيصال" : "I've Paid — Upload Receipt"}
+                    <input className="sr-only" type="file" accept="image/*" disabled={uploading || busy} onChange={handleFile}/>
+                  </label>
+                  {receiptUrl && <p className="text-center text-[11px] font-semibold text-[#426840]">{isArabic ? "تم رفع الإيصال. أكد الحجز لإرساله للمراجعة." : "Receipt uploaded. Confirm below to submit for review."}</p>}
+                </div>
+              )}
+            </section>
           )}
-          {payMethod === "e_wallet" && (
-            <div className="space-y-2 rounded-lg bg-muted/50 p-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-muted-foreground">
-                  {t("checkout_e_wallet_number")}
-                </p>
-                <p
-                  className="break-all text-lg font-extrabold text-primary"
-                  dir="ltr"
-                >
-                  {E_WALLET_NUMBER}
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full gap-1"
-                onClick={() => copy("ewallet", E_WALLET_NUMBER)}
-              >
-                {copied === "ewallet" ? (
-                  <Check className="h-3.5 w-3.5" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                {t("checkout_copy")}
-              </Button>
-            </div>
-          )}
-
-          {payMethod && (
-            <div className="space-y-2">
-              <Label>{t("game_fee_receipt")}</Label>
-              <label
-                className={cn(
-                  "flex h-10 w-full items-center justify-center gap-2 rounded-md border bg-card px-3 text-sm font-medium transition-colors",
-                  uploading
-                    ? "cursor-wait border-input text-muted-foreground"
-                    : receiptUrl
-                      ? "cursor-default border-primary/30 bg-primary/5 text-success-ink"
-                      : "cursor-pointer border-border text-foreground hover:border-primary/40",
-                )}
-              >
-                {uploading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : receiptUrl ? (
-                  <Check className="h-4 w-4" />
-                ) : (
-                  <Upload className="h-4 w-4 text-primary" />
-                )}
-                {uploading
-                  ? t("common_saving")
-                  : receiptUrl
-                    ? t("game_fee_receipt_ok")
-                    : t("game_fee_receipt")}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={handleFile}
-                  disabled={uploading}
-                />
-              </label>
-              <p className="text-xs text-muted-foreground">
-                {t("game_fee_receipt_hint")}
-              </p>
-            </div>
-          )}
-            </>
-          )}
-
-          {isPay && game.host_pays && (
-            <p className="rounded-lg border border-attention-300/60 bg-attention-50 p-2.5 text-[11px] text-warning-ink ">
-              {t("games_host_cover_note")}
-            </p>
-          )}
+          {isPay && game.host_pays && <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">{t("games_host_cover_note")}</p>}
+          <Button type="button" onClick={submit} disabled={!canSubmit}
+            className="min-h-12 w-full rounded-xl bg-[#4c1d95] text-sm font-black text-white hover:bg-[#6028ac] disabled:opacity-40">
+            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4"/>}
+            {busy ? t("common_saving") : isFree ? t("games_free_join") : isRent ? t("games_rent_submit_button") : isPay ? t("games_share_pay_submit") : isArabic ? "تأكيد الحجز وإرسال الإيصال" : "Confirm Booking & Submit Receipt"}
+          </Button>
+          {!isFree && <p className="text-center text-[11px] leading-snug text-[#8d829b]">{isArabic ? "سيتم مراجعة إيصال الدفع قبل اعتماد الدفع." : "Payment receipts are reviewed before payment approval."}</p>}
         </div>
-
-        <DialogFooter className="gap-3 sm:gap-2">
-          <Button variant="outline" size="lg" className="h-12 w-full text-base sm:w-auto" onClick={() => onOpenChange(false)}>
-            {t("common_cancel")}
-          </Button>
-          <Button size="lg" onClick={submit} disabled={!canSubmit} className="h-12 w-full gap-1 text-base sm:w-auto">
-            <Wallet className="h-4 w-4" />
-            {busy
-              ? t("common_saving")
-              : isFree
-                ? t("games_free_join")
-                : isPay
-                  ? t("games_share_pay_submit")
-                  : isRent
-                    ? t("games_rent_submit_button")
-                    : t("games_share_pay_join")}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
