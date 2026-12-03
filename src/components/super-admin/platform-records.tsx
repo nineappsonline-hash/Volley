@@ -506,6 +506,38 @@ function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
     (!memberQuery || String(p.name ?? "").toLowerCase().includes(memberQuery.toLowerCase()) ||
       String(p.username ?? "").toLowerCase().includes(memberQuery.toLowerCase())));
   const canManage = game.status === "open" || game.status === "full";
+  // Older independent guests created by the admin RPC were recorded as unpaid.
+  // Reconcile them once when this admin opens the game; no click or receipt needed.
+  const needsLegacyGuestFix = participants.some(p =>
+    p.member_id == null && p.sponsor_participant_id == null &&
+    p.role === "player" && p.pay_status === "unpaid" &&
+    !p.pay_method && !p.pay_receipt_url);
+  const legacyFixAttempted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!canManage || !needsLegacyGuestFix || legacyFixAttempted.current === game.id) return;
+    legacyFixAttempted.current = game.id;
+    void (async () => {
+      try {
+        const response = await fetch("/api/platform-admin/reconcile-game-guests", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ gameId: game.id }),
+        });
+        if (!response.ok) throw new Error("Could not approve old admin guests");
+        const result = await response.json() as { approved?: number };
+        if (result.approved && result.approved > 0) {
+          await cache.invalidateQueries({ queryKey: ["platform-records"] });
+          toast.success(ar
+            ? `تم اعتماد ${result.approved} ضيف أضافتهم الإدارة سابقًا`
+            : `${result.approved} previous admin guest(s) confirmed`);
+        }
+      } catch (error) {
+        console.warn("[legacy admin guests] reconcile failed", error);
+        toast.error(ar ? "تعذر تحديث الضيوف السابقين" : "Could not update previous admin guests");
+      }
+    })();
+  }, [ar, cache, canManage, game.id, needsLegacyGuestFix]);
   const busy = guestMutation.isPending || addMember.isPending || removeMember.isPending || review.isPending;
   const refresh = () => cache.invalidateQueries({queryKey:["platform-records"]});
   const onReview = async (p: Row, approve: boolean) => {
