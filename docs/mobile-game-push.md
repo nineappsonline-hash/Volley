@@ -29,6 +29,28 @@ to the Flutter `PlayzaPush` bridge. Browser Web Push keeps its existing path.
 - User push settings and quiet hours are checked before dispatch and again in the
   function. An expired FCM registration is removed after `UNREGISTERED`.
 
+## Automatic kickoff reminders
+
+Prepared in `supabase/migrations/20261203170315_two_hour_game_reminders.sql`.
+**Not deployed or checked on production:** the connected Supabase tool rejected
+production reads due to missing permissions on December 3, 2026.
+
+- Run the existing `playza-upcoming-reminders` job every minute. Eligible signed-in
+  participants receive one reminder around two hours before kickoff (normally
+  119–120 minutes; a 15-minute catch-up window handles brief scheduler downtime).
+- Use the participant's account ID, exclude guests, waitlisted players, opt-outs,
+  and games outside `open`/`full`, and serialize job runs to prevent duplicates.
+- Link directly to the game and preserve reminder wording through announcement
+  enrichment. Existing new-game publication/approval rules are unchanged.
+- Academy-session reminder behavior remains unchanged.
+- Apply this migration explicitly to the verified production project after
+  reviewing it; do not blindly push pending migrations from other work.
+- Native delivery still requires all Firebase and Vault setup below, a configured
+  mobile build, notification permission, and real-device delivery verification.
+
+Local regression checks: `node scripts/check-two-hour-reminders.mjs` and
+`node scripts/check-mobile-game-push.mjs`.
+
 ## Firebase setup
 
 1. Create a Firebase project, then register these existing app identifiers:
