@@ -3564,6 +3564,17 @@ export function useJoinFriendlyGame() {
         p_pay_receipt_url: input.payReceiptUrl,
       });
       if (error) throw error;
+      // The booking is committed. Email delivery is best-effort and must never
+      // turn a successful join into a failed reservation.
+      void fetch("/api/games/booking-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        keepalive: true,
+        body: JSON.stringify({ gameId: input.gameId }),
+      }).then((response) => {
+        if (!response.ok) console.warn("[booking-email] acknowledgement not delivered", response.status);
+      }).catch((error) => console.warn("[booking-email] request failed", error));
       // TRUE = placed on the waitlist, FALSE = took a real spot.
       return data as boolean;
     },
