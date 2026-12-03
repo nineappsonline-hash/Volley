@@ -821,3 +821,12 @@ html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top button:not
 :where(a, button, [role="button"], [role="tab"], [role="link"], summary) {
   touch-action: manipulation;
 }
+
+/* The sticky mobile navigation needs breathing room. On pages that end in
+   PlayzaFooter, reserve that room inside the dark footer, not as a white
+   strip after it. Other dashboard screens keep their existing bottom pad. */
+@media (max-width: 1023px) {
+  .playza-member-layout:has([data-playza-footer]) {
+    padding-bottom: 0;
+  }
+}
