@@ -28,7 +28,7 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/png",
       },
       {
-        src: "/icons/icon-maskable-512.png",
+        src: "/icons/icon-maskable-512.png?v=borderless-2",
         sizes: "512x512",
         purpose: "maskable",
       },
