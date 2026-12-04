@@ -1,6 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** The browser client owns code/fragment exchange; never redeem those twice. */
+/**
+ * Accept all supported Supabase password-recovery formats:
+ *   - PKCE ?code= (auto-exchanged on initialize, or exchange explicitly)
+ *   - direct email template ?token_hash=...&type=recovery
+ *   - implicit hash #access_token=...&refresh_token=...&type=recovery
+ *   - verified /auth/confirm route ?recovery=1 (SSR auth cookie)
+ *
+ * Do not accept an unrelated existing login session as proof of a reset link.
+ */
 export async function establishPasswordRecovery(auth: SupabaseClient["auth"], href: string) {
   const url = new URL(href);
   const hash = new URLSearchParams(url.hash.slice(1));
@@ -8,33 +16,46 @@ export async function establishPasswordRecovery(auth: SupabaseClient["auth"], hr
       url.searchParams.has("error_code") || hash.has("error_code")) {
     throw new Error("invalid-recovery-link");
   }
-  const { error } = await auth.initialize();
+  const tokenHash = url.searchParams.get("token_hash") || hash.get("token_hash");
+  const code = url.searchParams.get("code");
   const accessToken = hash.get("access_token");
   const refreshToken = hash.get("refresh_token");
-  if (accessToken || refreshToken) {
-    // SSR clients use PKCE, so automatic initialization rejects implicit
-    // recovery links. Adopt the complete session explicitly after it settles.
-    if (!accessToken || !refreshToken || !["recovery", "invite"].includes(hash.get("type") ?? "")) {
+  const type = url.searchParams.get("type") || hash.get("type");
+  const verifiedByServer = url.searchParams.get("recovery") === "1";
+
+  if (!tokenHash && !code && !accessToken && !refreshToken && !verifiedByServer) {
+    throw new Error("missing-recovery-link");
+  }
+
+  // Calling initialize() first lets @supabase/ssr process a PKCE callback when
+  // a verifier cookie is available. PKCE codes must not be exchanged twice.
+  const init = await auth.initialize();
+
+  if (tokenHash) {
+    if (type !== "recovery") throw new Error("invalid-recovery-type");
+    const { error } = await auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+    if (error) throw error;
+  } else if (accessToken || refreshToken) {
+    if (!accessToken || !refreshToken || type !== "recovery") {
       throw new Error("invalid-recovery-session");
     }
-    const { error: sessionError } = await auth.setSession({
+    const { error } = await auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
     });
-    if (sessionError) throw sessionError;
-  } else if (error) {
-    throw error;
+    if (error) throw error;
+  } else if (code) {
+    // initialize() normally consumes code automatically. Some browser/SSR
+    // combinations do not; attempt one explicit exchange only when needed.
+    const existing = await auth.getUser();
+    if (existing.error || !existing.data.user) {
+      const exchanged = await auth.exchangeCodeForSession(code);
+      if (exchanged.error) throw exchanged.error;
+    }
+  } else if (init.error) {
+    throw init.error;
   }
 
-  // Custom email templates can link directly using TokenHash, including on
-  // another device. Unlike PKCE codes, the SDK does not consume these itself.
-  const tokenHash = url.searchParams.get("token_hash") || hash.get("token_hash");
-  if (tokenHash) {
-    const type = url.searchParams.get("type") || hash.get("type");
-    if (type !== "recovery" && type !== "invite") throw new Error("invalid-recovery-type");
-    const { error: verifyError } = await auth.verifyOtp({ type, token_hash: tokenHash });
-    if (verifyError) throw verifyError;
-  }
   const { data: { user }, error: userError } = await auth.getUser();
   if (userError) throw userError;
   if (!user) throw new Error("missing-recovery-session");
