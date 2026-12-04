@@ -20,7 +20,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 
@@ -61,16 +60,14 @@ export function ForgotPasswordForm() {
   const onSubmit = async (values: FormValues) => {
     setLoading(true);
     try {
-      const { error } = await createClient().auth.resetPasswordForEmail(
-        values.email,
-        {
-          redirectTo:
-            typeof window !== "undefined"
-              ? `${window.location.origin}/auth/update-password`
-              : undefined,
-        }
-      );
-      if (error) throw error;
+      const response = await fetch("/api/auth/request-password-reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({ email: values.email }),
+      });
+      if (!response.ok) throw new Error("Password recovery request failed");
       setSent(true);
       toast.success(t("forgot_sent"));
     } catch {
