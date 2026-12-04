@@ -30,10 +30,12 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
   const endTime = game ? addHoursToTime(game.start_time, game.duration_hours) : "";
   const nextDay = Boolean(game && endTime && endTime <= game.start_time.slice(0, 5));
   const price = game ? (game.host_pays ? (ar ? "مجاني" : "Free") : game.share_price == null ? "—" : formatMoney(game.share_price, lang)) : "";
+  // The invite-code loader already returns *only approved* participants and
+  // deliberately removes pay_status from the public payload. Filtering that
+  // sanitized list again by pay_status silently removed everyone (0 players).
+  // For public canonical pages the server supplies the same approved roster.
   const roster = game
-    ? (inviteCode
-      ? game.participants.filter(p => !p.is_waitlisted && p.pay_status === "approved")
-      : publicParticipants ?? null)
+    ? (inviteCode ? game.participants : publicParticipants ?? null)
     : null;
   const confirmed = roster?.length ?? game?.joined ?? 0;
   const spots = game ? Math.max(0, game.max_players - game.joined) : 0;
