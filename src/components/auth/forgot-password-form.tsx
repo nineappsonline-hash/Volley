@@ -34,6 +34,8 @@ export function ForgotPasswordForm() {
   const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [resendAvailableAt, setResendAvailableAt] = useState(0);
+  const [remaining, setRemaining] = useState(0);
   const params = useSearchParams();
   const initialEmail = params.get("email") ?? "";
 
@@ -52,12 +54,21 @@ export function ForgotPasswordForm() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!sent || !resendAvailableAt) return;
+    const tick = () => setRemaining(Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 250);
+    return () => window.clearInterval(timer);
+  }, [sent, resendAvailableAt]);
+
   const form = useForm<FormValues>({
     resolver: zodResolver(schema(t)),
     defaultValues: { email: initialEmail },
   });
 
   const onSubmit = async (values: FormValues) => {
+    if (loading || (sent && Date.now() < resendAvailableAt)) return;
     setLoading(true);
     try {
       const response = await fetch("/api/auth/request-password-reset", {
@@ -69,6 +80,8 @@ export function ForgotPasswordForm() {
       });
       if (!response.ok) throw new Error("Password recovery request failed");
       setSent(true);
+      setResendAvailableAt(Date.now() + 30_000);
+      setRemaining(30);
       toast.success(t("forgot_sent"));
     } catch {
       toast.error(t("forgot_failed"));
@@ -96,8 +109,8 @@ export function ForgotPasswordForm() {
       <div className="relative w-full max-w-md">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <AppLogo className="w-44" />
-          <h1 className="text-2xl font-extrabold">{t("forgot_title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("forgot_subtitle")}</p>
+          <h1 className="text-2xl font-extrabold">{sent ? (t("forgot_sent")) : t("forgot_title")}</h1>
+          {!sent && <p className="text-sm text-muted-foreground">{t("forgot_subtitle")}</p>}
         </div>
 
         <Card>
@@ -107,11 +120,12 @@ export function ForgotPasswordForm() {
                 <MailCheck className="mx-auto h-12 w-12 text-primary" aria-hidden="true" />
                 <p className="text-base font-bold">{t("forgot_sent")}</p>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  {t("forgot_subtitle")}
+                  {t("forgot_sent")}
                 </p>
                 <p className="break-all rounded-lg bg-muted/40 px-3 py-2 text-sm font-medium" dir="ltr">{form.getValues("email")}</p>
-                <Button type="button" variant="outline" className="w-full" onClick={() => setSent(false)}>
-                  {t("forgot_button")}
+                <Button type="button" variant="outline" className="w-full" disabled={loading || remaining > 0} onClick={() => void onSubmit({ email: form.getValues("email") })}>
+                  {loading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+                  {"Resend reset link"}{remaining > 0 ? ` (${remaining}s)` : ""}
                 </Button>
               </div>
             ) : <Form {...form}>
