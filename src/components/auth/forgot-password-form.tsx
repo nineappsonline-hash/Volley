@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, MailCheck } from "lucide-react";
 import { AppLogo } from "@/components/shared/app-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,10 +34,13 @@ type FormValues = z.infer<ReturnType<typeof schema>>;
 export function ForgotPasswordForm() {
   const { t } = useI18n();
   const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
+  const params = useSearchParams();
+  const initialEmail = params.get("email") ?? "";
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema(t)),
-    defaultValues: { email: "" },
+    defaultValues: { email: initialEmail },
   });
 
   const onSubmit = async (values: FormValues) => {
@@ -52,6 +56,7 @@ export function ForgotPasswordForm() {
         }
       );
       if (error) throw error;
+      setSent(true);
       toast.success(t("forgot_sent"));
     } catch {
       toast.error(t("forgot_failed"));
@@ -85,7 +90,19 @@ export function ForgotPasswordForm() {
 
         <Card>
           <CardContent className="p-6">
-            <Form {...form}>
+            {sent ? (
+              <div role="status" className="space-y-4 text-center">
+                <MailCheck className="mx-auto h-12 w-12 text-primary" aria-hidden="true" />
+                <p className="text-base font-bold">{t("forgot_sent")}</p>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {t("forgot_subtitle")}
+                </p>
+                <p className="break-all rounded-lg bg-muted/40 px-3 py-2 text-sm font-medium" dir="ltr">{form.getValues("email")}</p>
+                <Button type="button" variant="outline" className="w-full" onClick={() => setSent(false)}>
+                  {t("forgot_button")}
+                </Button>
+              </div>
+            ) : <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
@@ -105,7 +122,7 @@ export function ForgotPasswordForm() {
                   {loading ? t("forgot_loading") : t("forgot_button")}
                 </Button>
               </form>
-            </Form>
+            </Form>}
             <p className="mt-4 text-center text-sm text-muted-foreground">
               <Link href="/login" className="font-medium text-primary hover:underline">
                 {t("forgot_back_login")}
