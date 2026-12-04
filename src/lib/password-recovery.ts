@@ -32,11 +32,11 @@ export async function establishPasswordRecovery(auth: SupabaseClient["auth"], hr
   const init = await auth.initialize();
 
   if (tokenHash) {
-    if (type !== "recovery") throw new Error("invalid-recovery-type");
-    const { error } = await auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+    if (type !== "recovery" && type !== "invite") throw new Error("invalid-recovery-type");
+    const { error } = await auth.verifyOtp({ token_hash: tokenHash, type });
     if (error) throw error;
   } else if (accessToken || refreshToken) {
-    if (!accessToken || !refreshToken || type !== "recovery") {
+    if (!accessToken || !refreshToken || (type !== "recovery" && type !== "invite")) {
       throw new Error("invalid-recovery-session");
     }
     const { error } = await auth.setSession({
