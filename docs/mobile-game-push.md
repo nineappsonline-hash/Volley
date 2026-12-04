@@ -3,9 +3,17 @@
 The schema migration and `notify-mobile` Edge Function are deployed on the verified
 Playza production project `hunnsvaodzptrvvdnrva`. Android Firebase configuration and a matching server service account were supplied.
 The two-hour reminder migration and database Vault settings were applied on
-December 4, 2026. Edge Function environment secrets still need to be saved through
-the dashboard: the local CLI account received HTTP 403 on secret management.
-Actual phone delivery is **not yet enabled or verified on a physical device**.
+December 4, 2026. The user saved Edge Function environment secrets through the dashboard after
+the local CLI account received HTTP 403 on secret management. An authenticated
+probe with a nonexistent notification returned 404 (rather than configuration
+503 or authentication 401); an invalid-secret probe returned 401. The supplied
+local service-account credential passed an FCM validation-only request (HTTP 200),
+without delivering a notification. These checks do not validate the full contents
+of the remote Firebase secret or real phone delivery.
+Actual phone delivery is **not yet verified on a physical device**.
+
+Android release `1.0.3+4` was built with matching native Firebase configuration
+and its signing certificate matches the previous release.
 
 The Flutter project is in the sibling workspace `../playza app/playza_app`.
 The website changes in this repository connect its existing notification controls
@@ -37,8 +45,9 @@ Prepared in `supabase/migrations/20261203170315_two_hour_game_reminders.sql`.
 **Applied on production on December 4, 2026.** The connected Supabase tool
 confirmed the active every-minute job and denied public execution of the reminder
 function. Database Vault contains the mobile dispatch URL and webhook secret.
-The Edge Function still needs its matching environment secrets; no devices were
-registered at configuration time.
+The Edge Function accepts the matching webhook secret and has Firebase settings
+present. Recent scheduled runs succeeded. No devices were registered at the
+latest check, so end-to-end delivery remains pending.
 
 - Run the existing `playza-upcoming-reminders` job every minute. Eligible signed-in
   participants receive one reminder around two hours before kickoff (normally
