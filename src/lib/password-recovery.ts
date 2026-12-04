@@ -47,8 +47,11 @@ export async function establishPasswordRecovery(auth: SupabaseClient["auth"], hr
   } else if (code) {
     // initialize() normally consumes code automatically. Some browser/SSR
     // combinations do not; attempt one explicit exchange only when needed.
-    const existing = await auth.getUser();
-    if (init.error || existing.error || !existing.data.user) {
+    // Check the session first: the browser client may already have spent the
+    // one-time PKCE code when it initialized. Never redeem a consumed code
+    // again merely because a separate getUser() request was slow or failed.
+    const { data: { session } } = await auth.getSession();
+    if (!session) {
       const exchanged = await auth.exchangeCodeForSession(code);
       if (exchanged.error) throw exchanged.error;
     }
