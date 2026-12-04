@@ -139,8 +139,8 @@ export function LoginForm() {
                 />
                 <div className="flex justify-end">
                   <Link
-                    href="/auth/forgot-password"
-                    className="text-xs font-medium text-primary hover:underline"
+                    href={`/auth/forgot-password?email=${encodeURIComponent(form.watch("email"))}`}
+                    className="inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-bold text-primary underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     {t("login_forgot_password")}
                   </Link>
