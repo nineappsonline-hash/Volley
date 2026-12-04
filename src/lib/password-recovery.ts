@@ -48,7 +48,7 @@ export async function establishPasswordRecovery(auth: SupabaseClient["auth"], hr
     // initialize() normally consumes code automatically. Some browser/SSR
     // combinations do not; attempt one explicit exchange only when needed.
     const existing = await auth.getUser();
-    if (existing.error || !existing.data.user) {
+    if (init.error || existing.error || !existing.data.user) {
       const exchanged = await auth.exchangeCodeForSession(code);
       if (exchanged.error) throw exchanged.error;
     }
