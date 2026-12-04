@@ -29,7 +29,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { errorMessage } from "@/lib/utils";
 import { QueryState } from "@/components/shared/query-state";
@@ -116,7 +115,8 @@ export function PaymentApprovals() {
   const [kashierPage, setKashierPage] = useState(1);
   const pageSize = 10;
   const [receiptPreview, setReceiptPreview] = useState<{ url: string | null; path: string } | null>(null);
-  const [receiptError, setReceiptError] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [receiptRecord, setReceiptRecord] = useState<PaymentRecord | null>(null);
   const receiptRequest = useRef(0);
   const [openingReceipt, setOpeningReceipt] = useState<string | null>(null);
 
@@ -289,18 +289,24 @@ export function PaymentApprovals() {
   const handleViewReceipt = async (record: PaymentRecord) => {
     if (!record.receiptUrl) return;
     const request = ++receiptRequest.current;
+    setReceiptRecord(record);
     setReceiptPreview({ url: null, path: record.receiptUrl });
-    setReceiptError(false);
+    setReceiptError(null);
     setOpeningReceipt(record.key);
     try {
-      const { data, error } = await createClient().storage
-        .from(record.bucket)
-        .createSignedUrl(record.receiptUrl, 600);
-      if (error) throw error;
-      if (!data?.signedUrl) throw new Error("Receipt URL unavailable");
-      if (request === receiptRequest.current) setReceiptPreview({ url: data.signedUrl, path: record.receiptUrl });
-    } catch {
-      if (request === receiptRequest.current) setReceiptError(true);
+      // Approval receipts are private. Get a short-lived URL from the
+      // super-admin server endpoint, never sign it with browser credentials.
+      const id = record.key.slice(record.key.indexOf(":") + 1);
+      const params = new URLSearchParams({ kind: record.kind, id });
+      const response = await fetch(`/api/platform-admin/approval-receipt?${params}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const body = await response.json().catch(() => ({})) as { url?: string; error?: string };
+      if (!response.ok || !body.url) throw new Error(body.error || "Receipt could not be loaded");
+      if (request === receiptRequest.current) setReceiptPreview({ url: body.url, path: record.receiptUrl });
+    } catch (error) {
+      if (request === receiptRequest.current) setReceiptError(error instanceof Error ? error.message : "Receipt unavailable");
     } finally {
       if (request === receiptRequest.current) setOpeningReceipt(null);
     }
@@ -597,15 +603,15 @@ export function PaymentApprovals() {
         {pagination(currentApprovalPage, approvalPageCount, sortedFiltered.length, setApprovalPage)}
         </>)}
       </CardContent>
-      <Dialog open={receiptPreview !== null} onOpenChange={open => { if (!open) { ++receiptRequest.current; setReceiptPreview(null); setOpeningReceipt(null); } }}>
+      <Dialog open={receiptPreview !== null} onOpenChange={open => { if (!open) { ++receiptRequest.current; setReceiptPreview(null); setReceiptRecord(null); setReceiptError(null); setOpeningReceipt(null); } }}>
         <DialogContent className="flex max-h-[90dvh] min-w-0 flex-col overflow-x-hidden rounded-2xl sm:max-w-3xl">
           <DialogTitle className="pe-6">{t("super_admin_fee_view_receipt")}</DialogTitle>
           <DialogDescription>{lang === "ar" ? "راجع الإيصال قبل اعتماد الدفع." : "Review the receipt before approving payment."}</DialogDescription>
           <div className="min-h-40 min-w-0 overflow-auto rounded-xl border bg-muted/30">
-            {receiptError ? <p role="alert" className="p-5 text-sm text-error-ink">{t("super_admin_payments_receipt_fail")}</p> : !receiptPreview?.url ? <p role="status" className="p-5 text-sm text-muted-foreground">{lang === "ar" ? "جاري تحميل الإيصال…" : "Loading receipt…"}</p> : /\.pdf$/i.test(receiptPreview.path) ? <iframe src={receiptPreview.url} title={t("super_admin_fee_view_receipt")} className="h-[55dvh] w-full border-0" /> : (
+            {receiptError ? <div role="alert" className="flex flex-col items-start gap-3 p-5 text-sm text-error-ink"><p>{lang === "ar" ? "تعذر فتح الإيصال." : "Couldn't open the receipt."} {receiptError}</p>{receiptRecord && <Button type="button" size="sm" variant="outline" disabled={openingReceipt !== null} onClick={() => void handleViewReceipt(receiptRecord)}>{lang === "ar" ? "إعادة المحاولة" : "Retry receipt"}</Button>}</div> : !receiptPreview?.url ? <p role="status" className="p-5 text-sm text-muted-foreground">{lang === "ar" ? "جاري تحميل الإيصال…" : "Loading receipt…"}</p> : /\.pdf$/i.test(receiptPreview.path) ? <iframe src={receiptPreview.url} title={t("super_admin_fee_view_receipt")} className="h-[55dvh] w-full border-0" /> : (
               // Receipt files use signed URLs from private storage.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={receiptPreview.url} alt={lang === "ar" ? "إيصال الدفع" : "Payment receipt"} className="mx-auto max-h-[60dvh] max-w-full object-contain" onError={() => setReceiptError(true)} />
+              <img src={receiptPreview.url} alt={lang === "ar" ? "إيصال الدفع" : "Payment receipt"} className="mx-auto max-h-[60dvh] max-w-full object-contain" onError={() => setReceiptError(lang === "ar" ? "تعذّر تحميل صورة الملف. جرّب فتح الرابط مباشرة أو إعادة المحاولة." : "The image could not be displayed. Try opening the file or retry.")} />
             )}
           </div>
           {receiptPreview?.url && <Button variant="outline" asChild><a href={receiptPreview.url} target="_blank" rel="noopener noreferrer">{lang === "ar" ? "افتح الإيصال بحجمه الكامل" : "Open full-size receipt"}</a></Button>}
