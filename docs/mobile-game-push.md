@@ -170,3 +170,30 @@ Before calling delivery verified, test on real Android and iOS devices:
 References: [Flutter FCM setup](https://firebase.google.com/docs/cloud-messaging/flutter/get-started),
 [background message behavior](https://firebase.google.com/docs/cloud-messaging/flutter/receive-messages),
 [HTTP v1 sending](https://firebase.google.com/docs/cloud-messaging/send/v1-api).
+
+## Last four places alert
+
+Applied on production December 4, 2026:
+`supabase/migrations/20261204212752_last_four_game_places_alert.sql`.
+
+- `playza-last-four-game-alerts` runs every minute, scanning future public,
+  payment-approved open/full games with exactly four remaining places. All
+  non-waitlisted roster entries count, including guests and payment holds, matching
+  existing game capacity enforcement. A game that moves past four between scans
+  does not produce a stale four-places claim.
+- Active followers of the sport with game alerts enabled receive
+  `فاضل ٤ أماكن بس! 🔥` and a body naming the game, Cairo date/time and
+  `الحق احجز مكانك!`. The link opens that specific game.
+- Organizers, current participants and accounts with blocks in either direction
+  are excluded. Existing notification preferences, push permission and quiet-hour
+  behavior apply through the existing notification triggers.
+- A server-only RLS ledger deduplicates per game/account, including when the count
+  leaves and returns to four. New followers can receive their first alert while
+  four places remain. Batches are limited to 1,000 recipients per game per run.
+- Uses the existing browser/native dispatch; no further app build is needed beyond
+  Firebase-configured Android release 1.0.3+4. Physical delivery remains unverified:
+  no registered devices were present at the production verification check.
+- Integration regression: `node scripts/check-last-four-game-alerts.mjs`.
+  Production function ran successfully; the schedule is active and untrusted
+  roles cannot invoke the function or access its ledger. No eligible notifications
+  were created during that first manual run.

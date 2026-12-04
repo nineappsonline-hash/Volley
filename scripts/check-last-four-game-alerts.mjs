@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+const db=new PGlite();
+const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+await db.exec(`
+ CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+ CREATE SCHEMA auth; CREATE SCHEMA vault; CREATE SCHEMA net; CREATE SCHEMA cron;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT NULL::uuid$$;
+ CREATE FUNCTION is_account_blocked() RETURNS boolean LANGUAGE sql AS $$SELECT false$$;
+ CREATE FUNCTION push_allowed(uuid) RETURNS boolean LANGUAGE sql AS $$SELECT true$$;
+ CREATE FUNCTION cron.schedule(text,text,text) RETURNS int LANGUAGE sql AS $$SELECT 1$$;
+ CREATE TABLE profiles(id uuid PRIMARY KEY,is_active boolean DEFAULT true,notify_game_alerts boolean DEFAULT true,interested_sports text[] DEFAULT '{volleyball}');
+ CREATE TABLE friendly_games(id uuid PRIMARY KEY,creator_id uuid,is_public boolean DEFAULT true,creation_payment_approved boolean DEFAULT true,status text DEFAULT 'open',max_players int DEFAULT 8,game_date date,start_time time,sport text DEFAULT 'volleyball',title text DEFAULT 'ماتش الجمعة',playground_id uuid,area text,location text);
+ CREATE TABLE friendly_game_participants(id uuid PRIMARY KEY,game_id uuid,member_id uuid,is_waitlisted boolean DEFAULT false);
+ CREATE TABLE blocks(blocker_id uuid,blocked_id uuid);
+ CREATE TABLE venues(id uuid PRIMARY KEY,name text);
+ CREATE TABLE notifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),recipient_id uuid,type text,title text,body text,link text);
+ CREATE TABLE vault.decrypted_secrets(name text,decrypted_secret text);
+ CREATE TABLE net.requests(url text,headers jsonb,body jsonb);
+ CREATE FUNCTION net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) RETURNS bigint LANGUAGE plpgsql AS $$BEGIN INSERT INTO net.requests VALUES(url,headers,body); RETURN 1; END$$;
+`);
+await db.exec(readFileSync('supabase/migrations/20261201101513_mobile_game_push.sql','utf8'));
+await db.exec(readFileSync('supabase/migrations/20261204212752_last_four_game_places_alert.sql','utf8'));
+for(let n=1;n<=9;n++) await db.query('INSERT INTO profiles(id) VALUES($1)',[id(n)]);
+await db.query("UPDATE profiles SET interested_sports='{}' WHERE id=$1",[id(3)]);
+await db.query('UPDATE profiles SET is_active=false WHERE id=$1',[id(6)]);
+await db.query('UPDATE profiles SET notify_game_alerts=false WHERE id=$1',[id(7)]);
+await db.query('INSERT INTO blocks VALUES($1,$2),($2,$3)',[id(5),id(1),id(9)]);
+await db.exec("INSERT INTO vault.decrypted_secrets VALUES('mobile_push_function_url','https://test.example/notify'),('mobile_push_webhook_secret','test-secret')");
+await db.query("INSERT INTO mobile_push_tokens VALUES('test-device-token-long-enough',$1,'android',now())",[id(2)]);
+async function game(n,capacity=8,flags={}) {
+ await db.query(`INSERT INTO friendly_games(id,creator_id,max_players,game_date,start_time,is_public,creation_payment_approved,status)
+ SELECT $1,$2,$3,t::date,t::time,$4,$5,$6 FROM(SELECT (now()+interval '1 day') AT TIME ZONE 'Africa/Cairo' t)x`,[id(n),id(1),capacity,flags.public??true,flags.approved??true,flags.status??'open']);
+}
+await game(20);
+for(const [n,member,wait] of [[30,1,false],[31,4,false],[32,null,false],[33,null,false],[34,8,true]])
+ await db.query('INSERT INTO friendly_game_participants VALUES($1,$2,$3,$4)',[id(n),id(20),member===null?null:id(member),wait]);
+await game(21,4,{public:false}); await game(22,4,{approved:false}); await game(23,4,{status:'cancelled'});
+await game(24,3); await game(25,5); await game(26,4,{status:'completed'}); await game(27,4);
+await db.query("UPDATE friendly_games SET game_date=((now() AT TIME ZONE 'Africa/Cairo')::date-1) WHERE id=$1",[id(27)]);
+assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,1);
+const notes=(await db.query('SELECT * FROM notifications')).rows;
+assert.equal(notes.length,1); assert.equal(notes[0].recipient_id,id(2));
+assert.equal(notes[0].link,`/games/${id(20)}`); assert.match(notes[0].title,/٤ أماكن/); assert.match(notes[0].body,/ماتش الجمعة/); assert.match(notes[0].body,/الحق احجز مكانك/);
+assert.equal((await db.query('SELECT count(*)::int n FROM net.requests')).rows[0].n,1,'Existing native forwarding trigger is used');
+assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,0,'No repeated notifications');
+await db.query('DELETE FROM friendly_game_participants WHERE id=$1',[id(33)]);
+assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,0,'Five places is not four');
+await db.query('INSERT INTO friendly_game_participants VALUES($1,$2,NULL,false)',[id(33),id(20)]);
+assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,0,'Returning to four does not spam');
+await db.query("UPDATE profiles SET interested_sports='{volleyball}' WHERE id=$1",[id(3)]);
+assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,1,'New followers receive their first alert');
+await db.exec('SET ROLE authenticated');
+await assert.rejects(()=>db.query('SELECT send_last_four_game_alerts()'),/permission denied/);
+await assert.rejects(()=>db.query('SELECT * FROM game_last_four_alert_recipients'),/permission denied/);
+await db.exec('RESET ROLE');
+await db.query("INSERT INTO notifications(recipient_id,type,title,body,link) VALUES($1,'game_alert','Original title','Original body',$2)",[id(2),`/games/${id(20)}`]);
+assert.match((await db.query('SELECT title FROM notifications ORDER BY ctid DESC LIMIT 1')).rows[0].title,/New volleyball/);
+await db.close();
+console.log('Last-four alerts: capacity including guests, eligibility, exclusions, deduplication, native dispatch, wording and permissions passed.');
