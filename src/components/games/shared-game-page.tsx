@@ -35,7 +35,7 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
   // sanitized list again by pay_status silently removed everyone (0 players).
   // For public canonical pages the server supplies the same approved roster.
   const roster = game
-    ? (inviteCode ? game.participants : publicParticipants ?? null)
+    ? (inviteCode ? game.participants.filter(p => !p.is_waitlisted) : publicParticipants ?? null)
     : null;
   const confirmed = roster?.length ?? game?.joined ?? 0;
   const spots = game ? Math.max(0, game.max_players - game.joined) : 0;
