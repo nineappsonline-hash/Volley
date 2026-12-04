@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -37,6 +37,21 @@ export function ForgotPasswordForm() {
   const [sent, setSent] = useState(false);
   const params = useSearchParams();
   const initialEmail = params.get("email") ?? "";
+
+  useEffect(() => {
+    // Some older reset email templates link to /auth/forgot-password instead
+    // of the password editor. Preserve the one-time credentials while routing
+    // them to the actual update screen. Do not send a second reset email.
+    const query = new URLSearchParams(window.location.search);
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    if (
+      query.has("code") || query.has("token_hash") || query.get("recovery") === "1" ||
+      fragment.has("access_token") || fragment.has("error_code") ||
+      query.has("error_code") || query.has("error")
+    ) {
+      window.location.replace(`/auth/update-password${window.location.search}${window.location.hash}`);
+    }
+  }, []);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema(t)),
