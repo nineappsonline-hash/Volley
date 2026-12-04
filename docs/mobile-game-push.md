@@ -1,9 +1,11 @@
 # Native mobile game notifications
 
 The schema migration and `notify-mobile` Edge Function are deployed on the verified
-Playza production project `hunnsvaodzptrvvdnrva`. Firebase credentials and native app
-configuration are still missing, so actual phone delivery is **not yet enabled**
-or tested on a physical device.
+Playza production project `hunnsvaodzptrvvdnrva`. Android Firebase configuration and a matching server service account were supplied.
+The two-hour reminder migration and database Vault settings were applied on
+December 4, 2026. Edge Function environment secrets still need to be saved through
+the dashboard: the local CLI account received HTTP 403 on secret management.
+Actual phone delivery is **not yet enabled or verified on a physical device**.
 
 The Flutter project is in the sibling workspace `../playza app/playza_app`.
 The website changes in this repository connect its existing notification controls
@@ -32,8 +34,11 @@ to the Flutter `PlayzaPush` bridge. Browser Web Push keeps its existing path.
 ## Automatic kickoff reminders
 
 Prepared in `supabase/migrations/20261203170315_two_hour_game_reminders.sql`.
-**Not deployed or checked on production:** the connected Supabase tool rejected
-production reads due to missing permissions on December 3, 2026.
+**Applied on production on December 4, 2026.** The connected Supabase tool
+confirmed the active every-minute job and denied public execution of the reminder
+function. Database Vault contains the mobile dispatch URL and webhook secret.
+The Edge Function still needs its matching environment secrets; no devices were
+registered at configuration time.
 
 - Run the existing `playza-upcoming-reminders` job every minute. Eligible signed-in
   participants receive one reminder around two hours before kickoff (normally
@@ -43,8 +48,8 @@ production reads due to missing permissions on December 3, 2026.
 - Link directly to the game and preserve reminder wording through announcement
   enrichment. Existing new-game publication/approval rules are unchanged.
 - Academy-session reminder behavior remains unchanged.
-- Apply this migration explicitly to the verified production project after
-  reviewing it; do not blindly push pending migrations from other work.
+- The migration was applied explicitly through the connected Supabase tool;
+  unrelated pending migrations were not pushed.
 - Native delivery still requires all Firebase and Vault setup below, a configured
   mobile build, notification permission, and real-device delivery verification.
 
