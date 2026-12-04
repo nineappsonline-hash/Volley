@@ -6,11 +6,11 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import dynamic from "next/dynamic";
+import { JoinGameDialog } from "./join-game-dialog";
 
-// The full payment and guest-registration flow is only needed after the player
-// actually opens the dialog. Keep it out of the initial public game bundle.
-const JoinGameDialog = dynamic(() => import("./join-game-dialog").then(mod => mod.JoinGameDialog), { ssr: false });
+// Load this payment entrypoint as part of the page rather than a separate
+// runtime-only chunk: mobile browsers can keep stale chunk URLs after a
+// Cloudflare deploy, leaving a broken inline payment error on Join.
 import { createClient } from "@/lib/supabase/client";
 import { authLink } from "@/lib/auth-redirect";
 import { useI18n } from "@/lib/i18n";
