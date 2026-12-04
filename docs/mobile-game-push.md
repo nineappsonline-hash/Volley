@@ -181,14 +181,14 @@ Applied on production December 4, 2026:
   non-waitlisted roster entries count, including guests and payment holds, matching
   existing game capacity enforcement. A game that moves past four between scans
   does not produce a stale four-places claim.
-- Active followers of the sport with game alerts enabled receive
+- All active accounts with game alerts enabled receive (sport follows are not required)
   `فاضل ٤ أماكن بس! 🔥` and a body naming the game, Cairo date/time and
   `الحق احجز مكانك!`. The link opens that specific game.
 - Organizers, current participants and accounts with blocks in either direction
   are excluded. Existing notification preferences, push permission and quiet-hour
   behavior apply through the existing notification triggers.
 - A server-only RLS ledger deduplicates per game/account, including when the count
-  leaves and returns to four. New followers can receive their first alert while
+  leaves and returns to four. New accounts can receive their first alert while
   four places remain. Batches are limited to 1,000 recipients per game per run.
 - Uses the existing browser/native dispatch; no further app build is needed beyond
   Firebase-configured Android release 1.0.3+4. Physical delivery remains unverified:
@@ -197,3 +197,8 @@ Applied on production December 4, 2026:
   Production function ran successfully; the schedule is active and untrusted
   roles cannot invoke the function or access its ledger. No eligible notifications
   were created during that first manual run.
+
+Audience expanded on December 4, 2026 by
+`supabase/migrations/20261204213026_last_four_alerts_all_users.sql`: sport-interest
+filter removed; notification opt-outs, blocks and participant exclusions remain.
+Existing per-account delivery records are retained to prevent duplicates.

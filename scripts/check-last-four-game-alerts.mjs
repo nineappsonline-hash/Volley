@@ -22,6 +22,7 @@ await db.exec(`
 `);
 await db.exec(readFileSync('supabase/migrations/20261201101513_mobile_game_push.sql','utf8'));
 await db.exec(readFileSync('supabase/migrations/20261204212752_last_four_game_places_alert.sql','utf8'));
+await db.exec(readFileSync('supabase/migrations/20261204213026_last_four_alerts_all_users.sql','utf8'));
 for(let n=1;n<=9;n++) await db.query('INSERT INTO profiles(id) VALUES($1)',[id(n)]);
 await db.query("UPDATE profiles SET interested_sports='{}' WHERE id=$1",[id(3)]);
 await db.query('UPDATE profiles SET is_active=false WHERE id=$1',[id(6)]);
@@ -39,9 +40,9 @@ for(const [n,member,wait] of [[30,1,false],[31,4,false],[32,null,false],[33,null
 await game(21,4,{public:false}); await game(22,4,{approved:false}); await game(23,4,{status:'cancelled'});
 await game(24,3); await game(25,5); await game(26,4,{status:'completed'}); await game(27,4);
 await db.query("UPDATE friendly_games SET game_date=((now() AT TIME ZONE 'Africa/Cairo')::date-1) WHERE id=$1",[id(27)]);
-assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,1);
+assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,2);
 const notes=(await db.query('SELECT * FROM notifications')).rows;
-assert.equal(notes.length,1); assert.equal(notes[0].recipient_id,id(2));
+assert.equal(notes.length,2); assert.deepEqual(new Set(notes.map(n=>n.recipient_id)),new Set([id(2),id(3)]),'Users without any sport follows receive alerts');
 assert.equal(notes[0].link,`/games/${id(20)}`); assert.match(notes[0].title,/٤ أماكن/); assert.match(notes[0].body,/ماتش الجمعة/); assert.match(notes[0].body,/الحق احجز مكانك/);
 assert.equal((await db.query('SELECT count(*)::int n FROM net.requests')).rows[0].n,1,'Existing native forwarding trigger is used');
 assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,0,'No repeated notifications');
@@ -50,7 +51,9 @@ assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n
 await db.query('INSERT INTO friendly_game_participants VALUES($1,$2,NULL,false)',[id(33),id(20)]);
 assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,0,'Returning to four does not spam');
 await db.query("UPDATE profiles SET interested_sports='{volleyball}' WHERE id=$1",[id(3)]);
-assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,1,'New followers receive their first alert');
+assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,0,'Following later must not repeat the alert');
+await db.query("INSERT INTO profiles(id,interested_sports) VALUES($1,'{}')",[id(10)]);
+assert.equal((await db.query('SELECT send_last_four_game_alerts() n')).rows[0].n,1,'A newly eligible account receives its first alert without following');
 await db.exec('SET ROLE authenticated');
 await assert.rejects(()=>db.query('SELECT send_last_four_game_alerts()'),/permission denied/);
 await assert.rejects(()=>db.query('SELECT * FROM game_last_four_alert_recipients'),/permission denied/);
