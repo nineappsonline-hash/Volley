@@ -64,6 +64,7 @@ export function PlayzaFooter({ fullBleed = false }: { fullBleed?: boolean } = {}
       </div>
       <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2 border-t border-[#64417f]/40 px-4 py-3 text-[11px] text-[#bcaaca] sm:px-8 sm:py-5 sm:text-xs">
         <span dir="ltr">© {new Date().getFullYear()} Playza</span>
+        <a href="https://nineapps.online" rel="nofollow" className="inline-flex items-center gap-1 hover:text-[#ccff00]">{ar ? "تطوير Nine Apps" : "Developed by Nine Apps"} <ArrowUpRight size={12} aria-hidden="true" /></a>
         <Link href="/faq" className="inline-flex items-center gap-1 hover:text-[#ccff00]">
           {ar ? "محتاج مساعدة؟" : "Need help?"} <ArrowUpRight size={13} aria-hidden="true" />
         </Link>
