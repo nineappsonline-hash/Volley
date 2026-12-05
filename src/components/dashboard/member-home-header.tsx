@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { SportIcon } from "@/components/marketing/sport-icons";
 import { DashboardCreateGameButton } from "./create-game-button";
+import { AndroidAppHomeBanner } from "./android-app-home-banner";
 import type { Profile } from "@/lib/types";
 import styles from "./member-home.module.css";
 
@@ -47,6 +48,7 @@ export function MemberHomeHeader({ guest = false, showExplore = true, profile, o
       <div className={styles.heroCopy}><h1>{ar ? "هنلعب إيه النهاردة؟" : "Hanel3ab eh el naharda?"}</h1><p>{ar ? "اختار الرياضة والمكان واحجز ماتشك." : "Pick your sport and location. Book a game."}</p></div>
       <form action="#member-live-games" className={styles.heroSearch} onSubmit={event => { event.preventDefault(); onSearchChange?.(String(new FormData(event.currentTarget).get("search") ?? "")); document.getElementById("member-live-games")?.scrollIntoView({ behavior: "smooth" }); }}><Search aria-hidden="true" size={24} /><input name="search" type="search" aria-controls="member-live-games" onChange={event => onSearchChange?.(event.currentTarget.value)} aria-label={ar ? "دور على ماتش أو ملعب" : "Search games or courts"} placeholder={ar ? "دور على ماتش أو ملعب…" : "Dawer ‘ala match, ryada, aw makan…"} /><button type="submit"><Search size={20} aria-hidden="true" />{ar ? "دوّر على ماتش" : "Find a Game"}</button><DashboardCreateGameButton sport={selectedSport} profile={profile} /></form>
     </section>
+    {showExplore && <div className="col-span-full min-w-0"><AndroidAppHomeBanner /></div>}
     <div className={styles.welcome}>
       <div><p className={styles.eyebrow}>{ar ? "يوم جديد. ماتش جديد." : "A new day. A new game."}</p><h1>{name ? (ar ? `أهلاً، ${name.split(" ")[0]}` : `Hey, ${name.split(" ")[0]}`) : (ar ? "جاهز نلعب؟" : "Ready to play?")}</h1><Link href="/playgrounds" className={styles.location}><MapPin size={14} aria-hidden="true" />{ar ? "اكتشف ملعبك الجاي" : "Find your next court"}</Link></div>
       <button type="button" onClick={() => void share()} className={styles.share}><Share2 size={15} aria-hidden="true" /><span>{ar ? "اعزم صاحبك" : "Invite a friend"}</span></button>
