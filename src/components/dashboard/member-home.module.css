@@ -374,7 +374,18 @@
   color:#fff;font-size:clamp(24px,2.8vw,38px);
   font-style:italic;font-weight:900;letter-spacing:-.025em;line-height:1.14;
 }
-.premiumExploreHeader h2 em{font-style:inherit;color:#caff00}
+.premiumExploreHeader h2 .premiumExploreAccent{
+  display:inline;
+  position:relative;
+  z-index:1;
+  font-style:inherit;
+  color:#caff00;
+  background:none !important;
+  box-shadow:none !important;
+  padding:0;
+}
+.premiumExploreHeader h2 .premiumExploreAccent::before,
+.premiumExploreHeader h2 .premiumExploreAccent::after{content:none !important;display:none !important}
 .premiumExploreHeader h2::after{
   content:"";position:absolute;bottom:0;inset-inline-start:1px;
   width:100px;height:4px;border-radius:100%;
@@ -489,7 +500,7 @@
 :global(html:not(.dark)) :global(.playza-member-dashboard) .premiumExploreHeader h2{
   color:#241332;
 }
-:global(html:not(.dark)) :global(.playza-member-dashboard) .premiumExploreHeader h2 em{
+:global(html:not(.dark)) :global(.playza-member-dashboard) .premiumExploreHeader h2 .premiumExploreAccent{
   color:#54218c;
 }
 :global(html:not(.dark)) :global(.playza-member-dashboard) .premiumExploreHeader p{
@@ -501,7 +512,7 @@
 :global(html.dark) :global(.playza-member-dashboard) .premiumExploreHeader h2{
   color:#fff;
 }
-:global(html.dark) :global(.playza-member-dashboard) .premiumExploreHeader h2 em,
+:global(html.dark) :global(.playza-member-dashboard) .premiumExploreHeader h2 .premiumExploreAccent,
 :global(html.dark) :global(.playza-member-dashboard) .premiumExploreHeader h2::after{
   color:#caff00;background-color:#caff00;
 }
