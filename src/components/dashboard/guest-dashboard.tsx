@@ -8,7 +8,6 @@ import { MemberHomeHeader } from "./member-home-header";
 import { DesktopNextGame } from "./desktop-next-game";
 import { MemberDiscoveryCards } from "./member-discovery-cards";
 import { AcademiesHomeBanner } from "./academies-home-banner";
-import { AndroidAppHomeBanner } from "./android-app-home-banner";
 import { VenueOwnerHomeBanner } from "./venue-owner-home-banner";
 import { ShopTeaser } from "@/components/shop/shop-catalog";
 import { PlayzaFooter } from "@/components/shared/playza-footer";
@@ -51,7 +50,7 @@ export function GuestDashboard({ games, profile, discovery = false }: { games: F
         </section>
       </div>
     </MemberHomeHeader>
-    {!discovery && <><AndroidAppHomeBanner /><AcademiesHomeBanner /><VenueOwnerHomeBanner /><ShopTeaser /></>}
+    {!discovery && <><AcademiesHomeBanner /><VenueOwnerHomeBanner /><ShopTeaser /></>}
     <div className="mt-auto pt-10"><PlayzaFooter fullBleed /></div>
   </div>;
 }
