@@ -61,7 +61,7 @@ export function MemberHomeHeader({ guest = false, showExplore = true, profile, o
       </nav>
     </> : <section className={styles.premiumExplore} aria-labelledby="explore-playza-heading">
       <header className={styles.premiumExploreHeader}>
-        <h2 id="explore-playza-heading">{ar ? <>اكتشف <em>بلايزا</em></> : <>Explore <em>Playza</em></>}</h2>
+        <h2 id="explore-playza-heading">{ar ? <>اكتشف <span className={styles.premiumExploreAccent}>بلايزا</span></> : <>Explore <span className={styles.premiumExploreAccent}>Playza</span></>}</h2>
         <p>{ar ? "طرق أكتر للعب والتدريب والمنافسة" : "More ways to play, train and compete"}</p>
       </header>
       <nav className={styles.premiumCategories} aria-label={ar ? "اكتشف المزيد على بلايزا" : "Explore Playza"}>
