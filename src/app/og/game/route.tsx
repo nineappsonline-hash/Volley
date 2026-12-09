@@ -19,21 +19,12 @@ export async function GET(request: Request): Promise<Response> {
     if (!code) return Response.redirect(fallbackUrl, 307);
 
     const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(code);
-    const game = isId
-      ? await getPublicGame(code)
-      : await getGameByInviteCode(code);
-
-    if (!game) return Response.redirect(fallbackUrl, 307);
-
     const previewGame = isId
-      ? {
-          ...game,
-          map_label: gamePlace(game),
-          is_public: true,
-        }
-      : game;
+      ? await getPublicGame(code).then(game => game ? { ...game, map_label: gamePlace(game), is_public: true } : null)
+      : await getGameByInviteCode(code);
+    if (!previewGame) return Response.redirect(fallbackUrl, 307);
 
-    const response = await createSocialImage(previewGame);
+    const response = await createSocialImage(previewGame, url.origin);
     response.headers.set("Cache-Control", "public, max-age=300, s-maxage=300");
     return response;
   } catch (error) {

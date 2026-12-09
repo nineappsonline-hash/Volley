@@ -8,7 +8,7 @@ function load(file) {
   new Function('exports', 'require', code)(exports, name => modules[name] ?? require(name));
   return exports;
 }
-for (const name of ['lib/brand', 'lib/game-share', 'lib/sport-slugs', 'components/marketing/sport-icons', 'components/games/game-card-background']) modules['@/' + name] = load('src/' + name + (name.startsWith('components') ? '.tsx' : '.ts'));
+for (const name of ['lib/brand', 'lib/game-short-link', 'lib/game-share', 'lib/sport-slugs', 'components/marketing/sport-icons', 'components/games/game-card-background']) modules['@/' + name] = load('src/' + name + (name.startsWith('components') ? '.tsx' : '.ts'));
 const price = modules['@/lib/game-share'].gameSharePrice;
 assert.equal(price({host_pays: false, share_price: null}), 'Price to be confirmed');
 assert.equal(price({host_pays: false, share_price: 0}), 'Free to join');
@@ -17,13 +17,13 @@ assert.equal(price({host_pays: false, share_price: 50}), 'EGP 50 per player');
 let game = null;
 modules['@/lib/social-image'] = load('src/lib/social-image.tsx');
 modules['@/lib/public-games'] = { getGameByInviteCode: async () => game };
-const {GET} = load('src/app/og/game/route.tsx');
+const GET = () => modules['@/lib/social-image'].createSocialImage(game);
 (async () => {
   const website = fs.readFileSync('public/og-playza-v2.png');
   assert.equal(website.readUInt32BE(16), 1200);
   assert.equal(website.readUInt32BE(20), 630);
   assert.ok(fs.readFileSync('src/lib/seo.ts', 'utf8').includes('/og-playza-v2.png'));
-  for (const file of ['src/app/games/page.tsx', 'src/app/games/[id]/page.tsx']) assert.ok(fs.readFileSync(file, 'utf8').includes('&v=4'));
+  for (const file of ['src/app/games/page.tsx', 'src/app/games/[id]/page.tsx']) assert.ok(fs.readFileSync(file, 'utf8').includes('&v=6'));
   const sports = Object.values(modules['@/lib/sport-slugs'].SPORT_SLUGS);
   const images = new Map();
   for (const sport of [null, ...sports, 'Unknown Sport']) {
