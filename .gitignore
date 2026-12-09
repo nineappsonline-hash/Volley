@@ -36,3 +36,6 @@ next-env.d.ts
 
 # supabase CLI local state
 supabase/.temp/
+
+# Bundled OG fonts and logo, rebuilt from public assets.
+src/lib/social-image-assets.generated.ts

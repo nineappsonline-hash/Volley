@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const ts = require('typescript');
+require('node:child_process').execFileSync(process.execPath, ['scripts/prepare-social-image-assets.mjs']);
 const modules = {};
 function load(file) {
   const exports = {};
@@ -8,7 +9,7 @@ function load(file) {
   new Function('exports', 'require', code)(exports, name => modules[name] ?? require(name));
   return exports;
 }
-for (const name of ['lib/brand', 'lib/game-short-link', 'lib/game-share', 'lib/sport-slugs', 'components/marketing/sport-icons', 'components/games/game-card-background']) modules['@/' + name] = load('src/' + name + (name.startsWith('components') ? '.tsx' : '.ts'));
+for (const name of ['lib/social-image-assets.generated', 'lib/brand', 'lib/game-short-link', 'lib/game-share', 'lib/sport-slugs', 'components/marketing/sport-icons', 'components/games/game-card-background']) modules['@/' + name] = load('src/' + name + (name.startsWith('components') ? '.tsx' : '.ts'));
 const price = modules['@/lib/game-share'].gameSharePrice;
 assert.equal(price({host_pays: false, share_price: null}), 'Price to be confirmed');
 assert.equal(price({host_pays: false, share_price: 0}), 'Free to join');

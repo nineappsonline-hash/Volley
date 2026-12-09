@@ -8,7 +8,11 @@
     "start": "next start",
     "lint": "next lint",
     "lint:check": "next lint --max-warnings=0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prebuild": "node scripts/prepare-social-image-assets.mjs",
+    "predev": "node scripts/prepare-social-image-assets.mjs",
+    "pretypecheck": "node scripts/prepare-social-image-assets.mjs",
+    "postinstall": "node scripts/prepare-social-image-assets.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",

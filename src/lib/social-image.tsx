@@ -1,6 +1,5 @@
 import { ImageResponse } from "next/og";
-import { readFile } from "fs/promises";
-import path from "path";
+import { socialImageAssets } from "@/lib/social-image-assets.generated";
 import { PLAYZA } from "@/lib/brand";
 import { GameCardBackground } from "@/components/games/game-card-background";
 import { gameSharePrice } from "@/lib/game-share";
@@ -15,19 +14,11 @@ const shorten = (value: string, max: number) => Array.from(value).length > max ?
 const words = (value: string) => arabic(value) ? value.split(/\s+/).map((word, i) => <span key={i} style={{ lineHeight: 1, height: "1.5em" }}>{word}</span>) : value;
 
 /** Bundled fonts/assets make social previews independent of third-party image hosts. */
-export async function createSocialImage(game: PreviewGame | null, assetOrigin?: string) {
-  const asset = async (file: string) => {
-    if (!assetOrigin) return readFile(path.join(process.cwd(), "public", file));
-    const response = await fetch(new URL(`/${file}`, assetOrigin));
-    if (!response.ok) throw new Error(`Social image asset unavailable: ${file}`);
-    return Buffer.from(await response.arrayBuffer());
-  };
-  const [logo, regular, bold, arabicFont] = await Promise.all([
-    asset("logo.png").then(buffer => `data:image/png;base64,${buffer.toString("base64")}`),
-    asset("fonts/NotoSans-Regular.ttf"),
-    asset("fonts/NotoSans-Bold.ttf"),
-    asset("fonts/NotoSansArabic-Regular.ttf"),
-  ]);
+export async function createSocialImage(game: PreviewGame | null) {
+  const logo = `data:image/png;base64,${socialImageAssets.logo}`;
+  const regular = Buffer.from(socialImageAssets.regular, "base64");
+  const bold = Buffer.from(socialImageAssets.bold, "base64");
+  const arabicFont = Buffer.from(socialImageAssets.arabicFont, "base64");
   const date = game ? new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", timeZone: "Africa/Cairo" }).format(new Date(`${game.game_date}T12:00:00Z`)) : "";
   const [hour, minute] = (game?.start_time ?? "00:00").split(":");
   const time = `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? "PM" : "AM"}`;

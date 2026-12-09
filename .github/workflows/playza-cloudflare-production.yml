@@ -66,6 +66,9 @@ jobs:
           npx vinext init --platform=cloudflare --name playza-staging --cdn-cache=data-cache --data-cache=kv --image-optimization=none --no-prerender
           npm install --no-save --legacy-peer-deps @zxing/library
 
+      - name: Bundle social preview fonts and logo
+        run: node scripts/prepare-social-image-assets.mjs
+
       - name: Verify deployment target
         shell: bash
         run: |

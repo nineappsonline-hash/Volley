@@ -24,7 +24,7 @@ export async function GET(request: Request): Promise<Response> {
       : await getGameByInviteCode(code);
     if (!previewGame) return Response.redirect(fallbackUrl, 307);
 
-    const response = await createSocialImage(previewGame, url.origin);
+    const response = await createSocialImage(previewGame);
     response.headers.set("Cache-Control", "public, max-age=300, s-maxage=300");
     return response;
   } catch (error) {
