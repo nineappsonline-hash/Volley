@@ -1,5 +1,7 @@
 import { ImageResponse } from "next/og";
 import { socialImageAssets } from "@/lib/social-image-assets.generated";
+import { SportIcon } from "@/components/marketing/sport-icons";
+import { sportToSlug } from "@/lib/sport-slugs";
 import { PLAYZA } from "@/lib/brand";
 import { GameCardBackground } from "@/components/games/game-card-background";
 import { gameSharePrice } from "@/lib/game-share";
@@ -22,7 +24,7 @@ export async function createSocialImage(game: PreviewGame | null) {
   const date = game ? new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", timeZone: "Africa/Cairo" }).format(new Date(`${game.game_date}T12:00:00Z`)) : "";
   const [hour, minute] = (game?.start_time ?? "00:00").split(":");
   const time = `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? "PM" : "AM"}`;
-  const title = game ? shorten(game.title, 66) : "Find your game. Own your moment.";
+  const title = game ? shorten(game.title || game.sport, 52) : "Find your game. Own your moment.";
   const full = game ? game.joined >= game.max_players : false;
   const options = { width: 1200, height: 630, fonts: [{ name: "Noto Sans", data: regular, weight: 400 as const, style: "normal" as const }, { name: "Noto Sans", data: bold, weight: 700 as const, style: "normal" as const }, { name: "Arabic", data: arabicFont, weight: 400 as const, style: "normal" as const }], headers: { "cache-control": "public, max-age=300, s-maxage=300, stale-while-revalidate=600" } };
   if (game) {
@@ -33,33 +35,33 @@ export async function createSocialImage(game: PreviewGame | null) {
     const endHour = Math.floor(endMinutes / 60) % 24;
     const endTime = `${endHour % 12 || 12}:${String(Math.round(endMinutes % 60)).padStart(2, "0")} ${endHour >= 12 ? "PM" : "AM"}`;
     return new ImageResponse(
-      <div style={{ display: "flex", width: "100%", height: "100%", background: "#100C20", color: "white", fontFamily: "Noto Sans, Arabic", position: "relative", overflow: "hidden" }}>
-        <div style={{ display: "flex", position: "absolute", right: -170, top: -200, width: 850, height: 850, borderRadius: 425, background: "radial-gradient(circle, #6332A9 0%, #211535 55%, #100C20 75%)" }} />
-        <div style={{ display: "flex", position: "absolute", right: 33, top: 145, width: 350, height: 350, borderRadius: 175, border: "1px solid #C6FF0045" }} />
-        <div style={{ display: "flex", position: "absolute", right: 65, top: 177, width: 286, height: 286, borderRadius: 143, border: "1px solid #FFFFFF18" }} />
-        <div style={{ display: "flex", position: "absolute", right: 31, top: 206, width: 360, height: 225, transform: "rotate(-20deg)" }}>{GameCardBackground({ sport: game.sport, variant: "share" })}</div>
-        <div style={{ display: "flex", position: "absolute", top: 35, right: 40, padding: "11px 19px", borderRadius: 30, border: "1px solid #FFFFFF30", background: "#21172F", color: closed || full ? "#E7DDF7" : PLAYZA.lime, fontWeight: 700, fontSize: 16, letterSpacing: 1 }}>{availability}</div>
+      <div style={{ display: "flex", width: "100%", height: "100%", background: "#061421", color: "white", fontFamily: "Noto Sans, Arabic", position: "relative", overflow: "hidden" }}>
+        <div style={{ display: "flex", position: "absolute", right: -170, top: -200, width: 850, height: 850, borderRadius: 425, background: "radial-gradient(circle, #227995 0%, #10324A 55%, #061421 75%)" }} />
+        <div style={{ display: "flex", position: "absolute", right: 44, top: 89, width: 350, height: 350, borderRadius: 175, border: "1px solid #C6FF0045" }} />
+        <div style={{ display: "flex", position: "absolute", right: 61, top: 106, width: 316, height: 316, borderRadius: 158, background: "linear-gradient(125deg, #EEFF98, #B3F512)" }} />
+        <div style={{ display: "flex", position: "absolute", right: 81, top: 126, width: 276, height: 276, color: "#061421", transform: "rotate(-18deg)" }}>{SportIcon({ id: sportToSlug(game.sport), size: 276 })}</div>
+        <div style={{ display: "flex", position: "absolute", top: 25, right: 55, padding: "11px 19px", borderRadius: 30, border: "1px solid #FFFFFF30", background: "#0D2938", color: closed || full ? "#D4E7EF" : PLAYZA.lime, fontWeight: 700, fontSize: 16, letterSpacing: 1 }}>{availability}</div>
         <div style={{ display: "flex", flexDirection: "column", width: 805, padding: "34px 0 0 44px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
             <div style={{ display: "flex", background: "white", borderRadius: 12, padding: "0 6px" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={logo} width={132} height={66} alt="Playza" />
             </div>
-            <span style={{ color: "#B8A9CF", fontSize: 16, letterSpacing: 2 }}>YOUR NEXT GREAT GAME</span>
+            <span style={{ color: "#D4E7EF", fontSize: 16, letterSpacing: 2 }}>PLAYZA.LIFE</span>
           </div>
           <div style={{ display: "flex", marginTop: 28, color: PLAYZA.lime, fontSize: 20, fontWeight: 700, letterSpacing: 2 }}>{shorten(game.sport.toUpperCase(), 28)} · {game.is_public ? "PUBLIC GAME" : "PRIVATE INVITE"}</div>
-          <div style={{ display: "flex", fontSize: arabic(title) ? 46 : title.length > 45 ? 46 : 58, fontWeight: 700, lineHeight: 1.1, marginTop: 14, height: 140, overflow: "hidden", width: 750, flexDirection: arabic(title) ? "row-reverse" : "row", flexWrap: "wrap", alignContent: "flex-start", columnGap: 10 }}>{words(title)}</div>
+          <div style={{ display: "flex", fontSize: arabic(title) ? 46 : title.length > 36 ? 44 : 60, fontWeight: 700, lineHeight: 1.1, marginTop: 14, height: 140, overflow: "hidden", width: 750, flexDirection: arabic(title) ? "row-reverse" : "row", flexWrap: "wrap", alignContent: "flex-start", columnGap: 10 }}>{words(title)}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 14 }}>
             <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke={PLAYZA.lime} strokeWidth="1.8"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
-            <div style={{ display: "flex", width: 695, height: 65, fontSize: 25, color: "#DBD2E9", lineHeight: 1.25, flexDirection: arabic(game.map_label) ? "row-reverse" : "row", flexWrap: "wrap", columnGap: 7, overflow: "hidden" }}>{words(shorten(game.map_label || "Location in game details", 64))}</div>
+            <div style={{ display: "flex", width: 695, height: 88, fontSize: 29, color: "#D4E7EF", lineHeight: 1.25, flexDirection: arabic(game.map_label) ? "row-reverse" : "row", flexWrap: "wrap", columnGap: 7, overflow: "hidden" }}>{words(shorten(game.map_label || "Location in game details", 52))}</div>
           </div>
         </div>
-        <div style={{ display: "flex", position: "absolute", right: 43, top: 444, color: "#C7B9DC", fontSize: 18 }}>{`${game.joined} / ${game.max_players} players`}</div>
-        <div style={{ display: "flex", position: "absolute", left: 30, right: 30, bottom: 30, height: 116, background: PLAYZA.lime, borderRadius: 22, alignItems: "center", padding: "20px 27px", color: "#171026" }}>
+        <div style={{ display: "flex", position: "absolute", right: 44, width: 350, justifyContent: "center", top: 441, color: "#D4E7EF", fontSize: 18 }}>{`${game.joined} / ${game.max_players} players`}</div>
+        <div style={{ display: "flex", position: "absolute", left: 30, right: 30, bottom: 30, height: 116, background: PLAYZA.lime, borderRadius: 22, alignItems: "center", padding: "20px 27px", color: "#061421" }}>
           <div style={{ display: "flex", flexDirection: "column", width: 240, gap: 8 }}><span style={{ fontSize: 13, letterSpacing: 2 }}>MATCH DAY</span><span style={{ fontSize: 27, fontWeight: 700 }}>{date}</span></div>
-          <div style={{ display: "flex", flexDirection: "column", width: 293, gap: 8, borderLeft: "1px solid #17102630", paddingLeft: 25 }}><span style={{ fontSize: 13, letterSpacing: 2 }}>CAIRO TIME</span><span style={{ fontSize: 24, fontWeight: 700 }}>{game.duration_hours ? `${time} – ${endTime}` : time}</span></div>
-          <div style={{ display: "flex", flexDirection: "column", width: 276, gap: 8, borderLeft: "1px solid #17102630", paddingLeft: 25 }}><span style={{ fontSize: 13, letterSpacing: 2 }}>PER PLAYER</span><span style={{ fontSize: game.share_price == null || game.host_pays ? 19 : 28, fontWeight: 700 }}>{game.host_pays || game.share_price === 0 ? "Free to join" : game.share_price == null ? "Price to be confirmed" : `EGP ${game.share_price}`}</span></div>
-          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", width: 220, height: 76, borderRadius: 14, background: "#171026", color: "white", gap: 7 }}><span style={{ fontSize: 21, fontWeight: 700 }}>{closed || full ? "View game" : "Join the game"}</span><span style={{ fontSize: 13, color: "#CABEDB" }}>playza.life</span></div>
+          <div style={{ display: "flex", flexDirection: "column", width: 293, gap: 8, borderLeft: "1px solid #06142130", paddingLeft: 25 }}><span style={{ fontSize: 13, letterSpacing: 2 }}>CAIRO TIME</span><span style={{ fontSize: 24, fontWeight: 700 }}>{game.duration_hours ? `${time} – ${endTime}` : time}</span></div>
+          <div style={{ display: "flex", flexDirection: "column", width: 276, gap: 8, borderLeft: "1px solid #06142130", paddingLeft: 25 }}><span style={{ fontSize: 13, letterSpacing: 2 }}>PER PLAYER</span><span style={{ fontSize: game.share_price == null || game.host_pays ? 19 : 28, fontWeight: 700 }}>{game.host_pays || game.share_price === 0 ? "Free to join" : game.share_price == null ? "Price to be confirmed" : `EGP ${game.share_price}`}</span></div>
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", width: 220, height: 76, borderRadius: 14, background: "#061421", color: "white", gap: 7 }}><span style={{ fontSize: 21, fontWeight: 700 }}>{closed || full ? "View game" : "Join the game"}</span><span style={{ fontSize: 13, color: "#CABEDB" }}>playza.life</span></div>
         </div>
       </div>, options
     );
