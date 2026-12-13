@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import { ArenaHome } from "./arena-home";
 import { MemberHomeHeader } from "./member-home-header";
 import { DesktopNextGame } from "./desktop-next-game";
 import { MemberDiscoveryCards } from "./member-discovery-cards";
@@ -33,9 +34,10 @@ export function GuestDashboard({ games, profile, discovery = false }: { games: F
   }, [router]);
 
   return <div className="playza-member-dashboard mx-auto flex w-full min-w-0 max-w-[1600px] flex-1 flex-col pb-0">
-    <MemberHomeHeader showExplore={!discovery} onSearchChange={setSearch} selectedSport={sport} onSportChange={setSport} profile={profile} name={profile?.name}>
+    {!profile && <ArenaHome games={games} sport={sport} onSport={setSport} onSearch={setSearch} />}
+    <MemberHomeHeader hideHero={!profile} showExplore={!discovery} onSearchChange={setSearch} selectedSport={sport} onSportChange={setSport} profile={profile} name={profile?.name}>
       <div className={styles.desktopContent}>
-        {profile ? <DesktopNextGame memberId={profile.id} /> : <aside className={gameStyles.section} aria-label={lang === "ar" ? "ماتشك الجاي" : "Your next game"}>
+        {profile ? <DesktopNextGame memberId={profile.id} /> : null /* legacy guest prompt replaced by ArenaHome */}{false && <aside className={gameStyles.section} aria-label={lang === "ar" ? "ماتشك الجاي" : "Your next game"}>
           <div className={gameStyles.empty}>
             <CalendarDays size={28} aria-hidden="true" />
             <div>
