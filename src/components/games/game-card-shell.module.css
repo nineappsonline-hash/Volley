@@ -494,3 +494,13 @@
 .cinematicCard :is(button,a):focus-visible{outline:2px solid #d4ff32;outline-offset:2px}
 @media(min-width:1200px){.cinematicBody{padding:12px;gap:7px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicWhen,.cinematicWhere{font-size:12px}.cinematicProgressText{font-size:11px}.cinematicPrice strong{font-size:19px}}
 @media(max-width:360px){.cinematicBody{padding:11px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicPrice strong{font-size:18px}.cinematicProgressText{font-size:11px}}
+
+/* Remove purple cast from legacy sports artwork; consistent readable actions. */
+.cinematicCard .cinematicPhoto{filter:grayscale(1) brightness(.8);opacity:.85}
+.cinematicCard .cinematicTint{background:linear-gradient(180deg,#08162222,#08162255 60px,#0c1c29 150px,#0c1c29 100%)}
+.cinematicCard .cinematicActions .cinematicJoin,.cinematicCard .cinematicActions .cinematicBooked{flex:1 0 100%;width:100%;min-height:48px;border:1px solid #d4ff32;border-radius:10px;font-size:16px!important;font-weight:750!important;line-height:1.3;padding:10px 12px;white-space:normal;text-align:center;justify-content:center;gap:7px}
+.cinematicCard .cinematicActions .cinematicBooked{background:#142635;color:#d4ff32!important;border-color:#516675}
+.cinematicCard .cinematicUtilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cinematicCard .cinematicUtilities :global(a),.cinematicCard .cinematicUtilities :global(button){width:100%;min-height:46px!important;font-size:15px!important;font-weight:700!important;padding:9px 8px!important;border-radius:10px!important;line-height:1.25}
+.cinematicCard .cinematicTitleToggle:hover .cinematicTitle{text-decoration-color:#d4ff32}
+@media(min-width:1200px){.cinematicCard .cinematicUtilities :global(a),.cinematicCard .cinematicUtilities :global(button){font-size:14px!important}}

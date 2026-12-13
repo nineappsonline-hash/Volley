@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, GraduationCap, Home, UserRound } from "lucide-react";
+import { CalendarDays, GraduationCap, Home, UserRound, MapPin } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useCurrentProfile } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils";
 const guestDestinations = [
   { href: "/", icon: Home, en: "Discover", ar: "اكتشف", exact: true },
   { href: "/games", icon: CalendarDays, en: "Games", ar: "الماتشات" },
-  { href: "/courts", icon: GraduationCap, en: "Courts", ar: "الملاعب" },
-  { href: "/academies", icon: UserRound, en: "Academies", ar: "الأكاديميات" },
+  { href: "/courts", icon: MapPin, en: "Courts", ar: "الملاعب" },
+  { href: "/academies", icon: GraduationCap, en: "Academies", ar: "الأكاديميات" },
 ] as const;
 
 const destinations = [
@@ -46,8 +46,8 @@ export function MemberBottomNavigation({ guest = false }: { guest?: boolean }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[17px] px-1 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs",
-                active ? "bg-purple-100 text-purple-800" : "text-slate-200 hover:bg-[#203544] hover:text-white"
+                "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs",
+                active ? "bg-[#d4ff32] text-[#081622]" : "text-slate-200 hover:bg-[#203544] hover:text-white"
               )}
             >
               <Icon className="h-[19px] w-[19px]" aria-hidden="true" />

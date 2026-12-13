@@ -86,3 +86,18 @@
 @media(max-width:850px){
   :global(.playza-member-dashboard) .photo{background-position:65% 22%}
 }
+
+/* Final Arena card palette and touch-friendly actions. */
+.section .card,.section .card[data-sport],:global(.playza-member-dashboard) .section .card[data-sport]{--neon:#425766;border:1px solid #425766;background:#0c1c29;box-shadow:0 6px 18px #0003;border-radius:16px;height:auto;min-height:0}
+.section .body{height:auto;min-height:0;padding:16px;gap:12px}
+.section .photo{filter:grayscale(1) brightness(.7);opacity:.55}
+.section .shade,:global(.playza-member-dashboard) .section .shade{background:linear-gradient(90deg,#0c1c29f5,#0c1c29b0 70%,#0c1c2966),linear-gradient(0deg,#0c1c29 0%,transparent 70%)}
+.section .eyebrow svg,.section .meta svg,:global(.playza-member-dashboard) .section .eyebrow svg{color:#d4ff32}
+.section .sport,.section .gender,:global(.playza-member-dashboard) .section .sport,:global(.playza-member-dashboard) .section .gender{border-color:#516675;background:#142635;color:#f4f7fa}
+.section .confirmed{border-color:#d4ff32;background:#142635;color:#d4ff32}
+.section .price{background:#142635;border-color:#425766;border-radius:10px;min-width:105px}.section .price strong{color:#d4ff32}.section .track{background:#344b5b}.section .track>div{background:#d4ff32}
+.section .lower{margin-top:4px;gap:12px}.section .actions{gap:8px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.8fr)}
+.section .booking,.section .actions .directions,.section .share :global(button){min-height:48px;font-size:16px!important;font-weight:750!important;border-radius:10px;gap:6px;padding:10px 12px;white-space:normal;line-height:1.25;text-align:center}
+.section .booking{background:#d4ff32;border-color:#d4ff32;color:#081622!important}.section .actions .directions,.section .share :global(button){background:#142635!important;border-color:#516675!important;color:#f4f7fa!important}.section .actions .directions:hover,.section .share :global(button:hover){background:#233a49!important}
+.section .empty{background:#142635;border-color:#425766;border-radius:16px}.section .empty p{color:#c4d3de}.section .empty a{background:#d4ff32;color:#081622;font-size:15px;min-height:44px;border-radius:10px}
+@media(max-width:650px){.section .actions{grid-template-columns:repeat(2,minmax(0,1fr))}.section .booking{grid-column:1/-1}.section .share{grid-column:auto}.section .body{padding:14px}.section .title{font-size:25px}.section .playerText{font-size:13px}.section .meta{display:flex;gap:8px 12px;font-size:14px}.section .eyebrow{font-size:20px}}
