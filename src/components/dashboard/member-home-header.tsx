@@ -32,7 +32,7 @@ const sports = [
   { name: "Archery", ar: "رماية بالقوس", slug: "archery" },
 ];
 
-export function MemberHomeHeader({ guest = false, showExplore = true, profile, onSearchChange, name, children, selectedSport = "all", onSportChange }: { onSearchChange?: (value: string) => void; profile?: Profile; guest?: boolean; showExplore?: boolean; selectedSport?: string; onSportChange?: (sport: string) => void; name?: string; children?: ReactNode }) {
+export function MemberHomeHeader({ guest = false, hideHero = false, showExplore = true, profile, onSearchChange, name, children, selectedSport = "all", onSportChange }: { onSearchChange?: (value: string) => void; profile?: Profile; guest?: boolean; hideHero?: boolean; showExplore?: boolean; selectedSport?: string; onSportChange?: (sport: string) => void; name?: string; children?: ReactNode }) {
   const { lang } = useI18n();
   const ar = lang === "ar";
   async function share() {
@@ -43,14 +43,14 @@ export function MemberHomeHeader({ guest = false, showExplore = true, profile, o
     } catch (error) { if (!(error instanceof Error && error.name === "AbortError")) toast.error(ar ? "تعذر المشاركة، حاول تاني" : "Could not share. Please try again."); }
   }
   return <div className={styles.homeHeader}>
-    <section className={styles.desktopHero} aria-label={ar ? "اكتشف ماتشك الجاي" : "Find your next game"}>
+    {!hideHero && <section className={styles.desktopHero} aria-label={ar ? "اكتشف ماتشك الجاي" : "Find your next game"}>
       <div className={styles.heroCopy}><h1>{ar ? "هنلعب إيه النهاردة؟" : "Hanel3ab eh el naharda?"}</h1><p>{ar ? "اختار الرياضة والمكان واحجز ماتشك." : "Pick your sport and location. Book a game."}</p></div>
       <form action="#member-live-games" className={styles.heroSearch} onSubmit={event => { event.preventDefault(); onSearchChange?.(String(new FormData(event.currentTarget).get("search") ?? "")); document.getElementById("member-live-games")?.scrollIntoView({ behavior: "smooth" }); }}><Search aria-hidden="true" size={24} /><input name="search" type="search" aria-controls="member-live-games" onChange={event => onSearchChange?.(event.currentTarget.value)} aria-label={ar ? "دور على ماتش أو ملعب" : "Search games or courts"} placeholder={ar ? "دور على ماتش أو ملعب…" : "Dawer ‘ala match, ryada, aw makan…"} /><button type="submit"><Search size={20} aria-hidden="true" />{ar ? "دوّر على ماتش" : "Find a Game"}</button><DashboardCreateGameButton sport={selectedSport} profile={profile} /></form>
-    </section>
-    <div className={styles.welcome}>
+    </section>}
+    {!hideHero && <div className={styles.welcome}>
       <div><p className={styles.eyebrow}>{ar ? "يوم جديد. ماتش جديد." : "A new day. A new game."}</p><h1>{name ? (ar ? `أهلاً، ${name.split(" ")[0]}` : `Hey, ${name.split(" ")[0]}`) : (ar ? "جاهز نلعب؟" : "Ready to play?")}</h1><Link href="/playgrounds" className={styles.location}><MapPin size={14} aria-hidden="true" />{ar ? "اكتشف ملعبك الجاي" : "Find your next court"}</Link></div>
       <button type="button" onClick={() => void share()} className={styles.share}><Share2 size={15} aria-hidden="true" /><span>{ar ? "اعزم صاحبك" : "Invite a friend"}</span></button>
-    </div>
+    </div>}
     <div className={styles.sportsHeader}><h2>{ar ? "اختار رياضتك" : "Choose Your Sport"}</h2><button type="button" aria-pressed={selectedSport === "all"} aria-controls="member-live-games" onClick={() => onSportChange?.("all")}>{ar ? "كل الرياضات" : "All Sports"}<span aria-hidden="true"> →</span></button></div>
     <nav className={styles.sports} aria-label={ar ? "الرياضات" : "Browse by sport"}><button type="button" className={styles.allSports} aria-pressed={selectedSport === "all"} aria-controls="member-live-games" onClick={() => onSportChange?.("all")}><LayoutGrid size={24} /><span>{ar ? "كل الرياضات" : "All Sports"}</span></button>{sports.map(sport => <button type="button" key={sport.slug} aria-pressed={selectedSport === sport.name} aria-controls="member-live-games" onClick={() => onSportChange?.(sport.name)}><span className={styles.sportIcon}>{SportIcon({ id: sport.slug, size: 32 })}</span><span>{ar ? sport.ar : sport.name}</span></button>)}</nav>
     {children}
