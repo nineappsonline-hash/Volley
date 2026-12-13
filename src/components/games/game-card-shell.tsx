@@ -94,7 +94,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
         : detailsHref
           ? <Link href={detailsHref} className={ctaClassName}>{label}<ArrowUpRight size={18} aria-hidden="true" /></Link>
           : <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls={detailsId} className={ctaClassName}>{expanded ? (ar ? "إخفاء التفاصيل" : "Hide details") : label}<ArrowUpRight size={18} aria-hidden="true" /></button>;
-    return <article data-game-overview="" data-sport={imageSport} dir="ltr" className={styles.cinematicCard}>
+    return <article data-game-overview="" data-sport={imageSport} dir={ar ? "rtl" : "ltr"} className={styles.cinematicCard}>
       <div className={styles.cinematicScene}>
         <div className={styles.cinematicPhoto} style={{backgroundImage:`url("/images/match-cards/${imageSport}.webp")`}} aria-hidden="true"/>
         <div className={styles.cinematicTint} aria-hidden="true"/>
