@@ -18,3 +18,9 @@
   .pin {position:absolute;inset-inline-start:12px;pointer-events:none}
 }
 @media (min-width:768px) { .pin {display:none} }
+
+/* Seamless mobile hero: fade artwork only, keeping typography and search crisp. */
+@media (max-width:767px) {
+  .arena .hero {padding-bottom:clamp(76px,17vw,89px);padding-top:20px;background:none;border:0;box-shadow:none;}
+  .arena .hero::before {background:linear-gradient(90deg,#081622 0%,transparent 15%,transparent 85%,#081622 100%),linear-gradient(180deg,#081622 0%,transparent 17%,transparent 73%,#081622 100%),linear-gradient(90deg,#061421ab,transparent 73%),url('/images/discover-mobile.webp') right top/cover no-repeat;}
+}
