@@ -745,17 +745,6 @@ body:has(.playza-member-dashboard){
   --border:266 22% 26%;
   --ring:var(--playza-lime);
 }
-.playza-member-dashboard [data-game-overview][data-sport="volleyball"]{
-  --match-border:#765194;
-  box-shadow:0 8px 24px rgba(0,0,0,.20);
-}
-.playza-member-dashboard [data-game-overview][data-sport="volleyball"]:hover{
-  box-shadow:0 12px 28px rgba(0,0,0,.25);
-}
-.playza-member-dashboard [data-game-overview][data-sport="volleyball"] [class*="cinematicStatus"],
-.playza-member-dashboard [data-game-overview][data-sport="volleyball"] [class*="cinematicSport"]{
-  border-color:#765194;
-}
 .playza-member-dashboard :is(button,a):focus-visible{
   outline-color:hsl(var(--playza-lime));
 }
@@ -847,3 +836,27 @@ html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top button:not
 .arena-auth button[type="submit"]{min-height:46px;border-radius:10px}
 .arena-auth a:focus-visible,.arena-player a:focus-visible{outline:2px solid #d4ff32;outline-offset:3px}
 @media(max-width:640px){.arena-auth{padding-inline:12px}.arena-auth .max-w-md{min-width:0}.arena-auth .max-w-md .p-6{padding:16px}}
+
+/* Shared optical surfaces. Solid fallback for devices without backdrop filters. */
+:root {
+  --pz-glass:linear-gradient(125deg,#1e394b,#0b1e2d);
+  --pz-blur:none;
+  --pz-edge:1px solid rgb(182 224 245 / 23%);
+  --pz-reflection:inset 0 1px 0 #ffffff20,inset 1px 0 0 #ffffff08;
+  --pz-depth:0 22px 38px -18px #010811db,0 6px 12px -4px #02091470,var(--pz-reflection);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  @media not all and (prefers-reduced-transparency:reduce) {
+    :root {
+      --pz-glass:linear-gradient(122deg,rgb(33 62 80 / .76),rgb(8 25 39 / .88) 78%);
+      --pz-blur:blur(14px) saturate(135%);
+    }
+  }
+}
+.playza-member-dashboard {
+  background:radial-gradient(ellipse 58% 480px at 68% 320px,#20658726,transparent 98%);
+}
+.playza-member-dashboard .pz-download {
+  background:radial-gradient(ellipse at 86% 0%,#3f707d44,transparent 58%),var(--pz-glass);
+  border:var(--pz-edge);box-shadow:var(--pz-depth);
+}

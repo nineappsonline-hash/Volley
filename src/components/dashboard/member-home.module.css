@@ -1000,3 +1000,11 @@
  .premiumCategory .premiumCategoryPhoto {transition:scale .5s ease}
  .premiumCategory:hover .premiumCategoryPhoto {scale:1.055}
 }
+
+.homeHeader .premiumCategory {box-shadow:var(--pz-depth);border:var(--pz-edge)}
+.homeHeader .premiumCategory .premiumCategoryIcon,.homeHeader .premiumCategory .premiumCategoryArrow {
+  background:var(--pz-glass);border:var(--pz-edge);box-shadow:var(--pz-reflection),0 8px 20px -8px #0009;-webkit-backdrop-filter:var(--pz-blur);backdrop-filter:var(--pz-blur);
+  color:#dfff79;
+}
+.homeHeader .sports>button[aria-pressed=false] {box-shadow:var(--pz-reflection),0 4px 9px -3px #0006}
+.homeHeader .sports>button[aria-pressed=true] {box-shadow:0 4px 16px #cbff3226,inset 0 1px #ffffffe0}

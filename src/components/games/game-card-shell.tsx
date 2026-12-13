@@ -114,11 +114,13 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
                     : `${ar ? "حتى" : "Up to"} ${game.max_age} ${ar ? "سنة" : "yrs"}`}</span>
             </div>
           </div>
+          <div className={styles.matchSummary}>
           <div className={styles.cinematicHeading}>
             {!detailsHref ? <button type="button" className={styles.cinematicTitleToggle} onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls={detailsId} aria-label={expanded ? (ar ? "إخفاء تفاصيل الماتش" : "Hide game details") : (ar ? "عرض المشاركين وتفاصيل الماتش" : "View participants and game details")}><h3 data-game-info="" dir="auto" className={styles.cinematicTitle}>{game.title}</h3></button> : <h3 data-game-info="" dir="auto" className={styles.cinematicTitle}>{game.title}</h3>}
           </div>
           <div className={styles.cinematicWhen}><span><CalendarDays size={16}/><time dateTime={game.game_date}>{format(new Date(`${game.game_date}T00:00:00`),"EEE, d MMM",{locale})}</time></span><span><Clock size={16}/><span dir="ltr">{formatTime12h(game.start_time,lang)}{endTime ? ` – ${endTime}` : ""}</span></span></div>
           <div className={styles.cinematicWhere}><MapPin size={17}/><span dir="auto">{game.playground?.name || game.location || game.area || t("games_no_playground")}</span></div>
+          </div>
           <div className={styles.cinematicBottom}>
             <div className={styles.cinematicMetrics}>
               <div className={styles.cinematicPrice}><strong>{game.host_pays ? (ar ? "مجاني" : "Free") : game.share_price == null ? "—" : formatMoney(game.share_price,lang)}</strong><small>{ar ? "للفرد" : "per player"}</small></div>

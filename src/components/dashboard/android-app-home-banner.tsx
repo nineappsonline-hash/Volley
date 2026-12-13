@@ -26,7 +26,7 @@ export function AndroidAppHomeBanner() {
     <section
       aria-labelledby="playza-android-heading"
       dir={ar ? "rtl" : "ltr"}
-      className="relative isolate my-5 overflow-hidden rounded-[20px] border border-[#425766]/50 bg-[#142635] text-white shadow-[0_8px_28px_rgba(36,10,65,0.16)] sm:my-3"
+      className="pz-download relative isolate my-5 overflow-hidden rounded-[20px] border border-[#425766]/50 bg-[#142635] text-white shadow-[0_8px_28px_rgba(36,10,65,0.16)] sm:my-3"
     >
       <div aria-hidden="true" className="pointer-events-none absolute -end-12 -top-28 h-64 w-64 rounded-full border-[42px] border-[#344b5b]/25" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-1/3 w-1/3 bg-gradient-to-r from-transparent via-[#203544]/35 to-transparent" />

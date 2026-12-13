@@ -548,3 +548,35 @@
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
  .cinematicCard:hover .cinematicPhoto{scale:1.045}
 }
+
+.cinematicCard[data-game-overview] {
+  border:var(--pz-edge);box-shadow:var(--pz-depth);
+  background:linear-gradient(145deg,#19374a,#0b1c2b 76%);
+}
+.cinematicCard[data-game-overview] .cinematicScene .cinematicPhoto {
+  height:calc(var(--art-height) + 38px);background-position:55% 28%;
+}
+.cinematicCard[data-game-overview] .cinematicScene .cinematicTint {
+  background:linear-gradient(#04142355,transparent 72px,#09192824 calc(var(--art-height) - 48px),#0e2334 calc(var(--art-height) + 38px),#091925);
+}
+.cinematicCard .cinematicScene .cinematicBody {padding:12px;gap:10px}
+.cinematicCard .matchSummary {
+  background:var(--pz-glass);border:var(--pz-edge);box-shadow:var(--pz-reflection),0 8px 20px -8px #0009;-webkit-backdrop-filter:var(--pz-blur);backdrop-filter:var(--pz-blur);
+  border-radius:15px;display:grid;gap:7px;min-width:0;padding:13px 14px;
+}
+.matchSummary .cinematicTitleToggle {max-width:100%;text-align:start}
+.matchSummary .cinematicHeading .cinematicTitle {overflow-wrap:anywhere;color:#fff;letter-spacing:normal}
+.matchSummary .cinematicWhen,.matchSummary .cinematicWhere {color:#eff7fc;font-size:13px;line-height:1.5}
+.cinematicCard .cinematicBottom {padding:2px 3px 3px}
+.cinematicCard .cinematicBottom .cinematicProgress {padding:0;border:0}
+.cinematicCard .cinematicBottom .cinematicMetrics {margin-bottom:13px;gap:14px}
+.cinematicCard .cinematicBottom .cinematicPrice {background:none;border:0;border-radius:0;padding:3px 0;padding-inline-end:13px;border-inline-end:1px solid #d4f2ff30}
+.cinematicCard .cinematicActions .cinematicUtilities :is(a,button) {
+  background:linear-gradient(#ffffff0c,#ffffff03)!important;
+  border-color:#b8dcf52b!important;box-shadow:inset 0 1px #ffffff0f;
+}
+.cinematicCard:focus-within {border-color:#d4ff3299}
+@media (hover:hover) and (pointer:fine) {
+ .cinematicCard[data-game-overview]:hover {border-color:#bce7fc75;box-shadow:0 24px 46px -14px #000c,0 0 24px #5fc8ff14,var(--pz-reflection)}
+ .cinematicCard .cinematicActions .cinematicUtilities :is(a,button):hover {background:#284255!important}
+}

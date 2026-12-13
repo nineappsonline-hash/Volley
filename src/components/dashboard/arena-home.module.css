@@ -77,3 +77,16 @@
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
  .arena .tile:hover {transform:translateY(-3px);border-color:#d4ff3299}
 }
+
+.arena .panel .game,.arena .panel .tile {box-shadow:var(--pz-depth);border:var(--pz-edge)}
+.arena .panel .game {background:radial-gradient(ellipse at top left,#32657c55,transparent 70%),var(--pz-glass)}
+.arena .panel .tile::after {background:var(--pz-glass);border:var(--pz-edge);box-shadow:var(--pz-reflection),0 8px 20px -8px #0009;-webkit-backdrop-filter:var(--pz-blur);backdrop-filter:var(--pz-blur);}
+.arena .panel .filters :is(input,select) {background-color:#102737;box-shadow:var(--pz-reflection),0 4px 12px #0003}
+.arena .panel .filters :is(input,select):focus-visible {outline:2px solid #d4ff32;outline-offset:2px}
+@media(max-width:767px){
+ .arena .panel .filters {background:var(--pz-glass);border:var(--pz-edge);box-shadow:var(--pz-reflection),0 8px 20px -8px #0009;-webkit-backdrop-filter:var(--pz-blur);backdrop-filter:var(--pz-blur);box-shadow:var(--pz-depth)}
+ .arena .panel .filters input {background:transparent;box-shadow:none}
+}
+@media(hover:hover) and (pointer:fine){
+ .arena .panel :is(.tile,.game):hover {border-color:#bbddf38a;box-shadow:0 20px 38px -12px #000c,var(--pz-reflection)}
+}
