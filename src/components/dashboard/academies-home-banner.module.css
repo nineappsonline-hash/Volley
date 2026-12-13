@@ -5,8 +5,8 @@
 .cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 18px;min-height:48px;border-radius:10px;background:#d4ff32;color:#081622!important;font-size:16px;font-weight:800;text-decoration:none}
 .cta:focus-visible{outline:3px solid #fff;outline-offset:3px}.cta:hover{background:#e4ff77}
 .art{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-height:245px;overflow:hidden;background:#081622}
-.art span{display:block;background-size:cover;background-position:center;filter:saturate(.7)}
-.art span:nth-child(1){background-image:url('/images/match-cards/volleyball.webp')}
+.art span{display:block;background-size:cover;background-position:center;background-color:#183246;background-blend-mode:luminosity}
+.art span:nth-child(1){background-image:url('/images/volley-dig.webp');background-position:61% center}
 .art span:nth-child(2){background-image:url('/images/match-cards/basketball.webp')}
 .art span:nth-child(3){background-image:url('/images/match-cards/tennis.webp')}
 .art:after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#142635 0%,transparent 35%),linear-gradient(0deg,#08162280,transparent 60%);pointer-events:none}
