@@ -90,3 +90,9 @@
 @media(hover:hover) and (pointer:fine){
  .arena .panel :is(.tile,.game):hover {border-color:#bbddf38a;box-shadow:0 20px 38px -12px #000c,var(--pz-reflection)}
 }
+
+/* Blend the portrait into the dashboard; keep search and desktop untouched. */
+@media(max-width:767px){
+ .arena .hero{padding-top:20px;padding-bottom:clamp(76px,17vw,89px);border:0;box-shadow:none;background:none}
+ .arena .hero::before{background:linear-gradient(90deg,#081622 0%,transparent 15%,transparent 85%,#081622 100%),linear-gradient(180deg,#081622 0%,transparent 17%,transparent 73%,#081622 100%),linear-gradient(90deg,#061421ab,transparent 73%),url('/images/discover-portrait.webp') right top/cover no-repeat;}
+}
