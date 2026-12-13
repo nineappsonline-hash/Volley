@@ -946,3 +946,22 @@
   }
   /* Search input and CTA buttons retain their own distinct borders and rounding. */
 }
+
+/* Arena exploration: consistent navy/lime in both OS themes. */
+:global(html:not(.dark)) :global(.playza-member-dashboard) .premiumExploreHeader h2,
+:global(html.dark) :global(.playza-member-dashboard) .premiumExploreHeader h2{color:#f4f7fa}
+:global(html:not(.dark)) :global(.playza-member-dashboard) .premiumExploreHeader h2 .premiumExploreAccent,
+:global(html.dark) :global(.playza-member-dashboard) .premiumExploreHeader h2 .premiumExploreAccent{color:#d4ff32!important;background:transparent!important}
+:global(html:not(.dark)) :global(.playza-member-dashboard) .premiumExploreHeader h2::after,
+:global(html.dark) :global(.playza-member-dashboard) .premiumExploreHeader h2::after{background:#d4ff32}
+:global(html:not(.dark)) :global(.playza-member-dashboard) .premiumExploreHeader p,
+:global(html.dark) :global(.playza-member-dashboard) .premiumExploreHeader p{color:#c4d3de;font-size:14px;margin-inline-start:0}
+:global(.playza-member-dashboard) .premiumCategory{border:1px solid #425766;background:#142635;box-shadow:0 5px 18px #0003;border-radius:16px}
+:global(.playza-member-dashboard) .premiumCategory:hover{border-color:#d4ff32;box-shadow:0 6px 20px #0004}
+:global(.playza-member-dashboard) .premiumCategoryPhoto{filter:grayscale(1) brightness(.83)}
+:global(.playza-member-dashboard) .premiumCategoryShade{background:linear-gradient(180deg,#08162205 0%,#0c1c2940 30%,#0c1c29c9 67%,#0c1c29fa 100%)}
+:global(.playza-member-dashboard) .premiumCategoryIcon{background:#142635e8;border:1px solid #516675;color:#d4ff32;border-radius:12px}
+:global(.playza-member-dashboard) .premiumCategoryContent strong{color:#f4f7fa}
+:global(.playza-member-dashboard) .premiumCategoryDescription{color:#dce7ef}
+:global(.playza-member-dashboard) .premiumCategoryArrow{background:#d4ff32;color:#081622;width:44px;height:44px;border-radius:10px}
+@media(max-width:600px){:global(.playza-member-dashboard) .premiumCategory{min-height:190px;padding:14px}:global(.playza-member-dashboard) .premiumCategoryContent strong{font-size:20px}}
