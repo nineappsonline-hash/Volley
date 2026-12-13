@@ -830,3 +830,20 @@ html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top button:not
     padding-bottom: 0;
   }
 }
+
+/* Arena tokens scoped to player-facing screens; admin roles keep their existing theme. */
+.arena-player,.arena-auth{
+ --background:208 62% 8%;--surface:205 44% 12%;--foreground:210 40% 98%;--body-text:var(--foreground);--card:var(--surface);--card-foreground:var(--foreground);--popover:var(--surface);--popover-foreground:var(--foreground);
+ --muted:205 32% 20%;--muted-foreground:205 22% 80%;--border:205 27% 30%;--input:var(--border);--primary:72 100% 60%;--primary-foreground:208 62% 8%;--secondary:72 100% 60%;--secondary-foreground:208 62% 8%;--accent:205 32% 20%;--accent-foreground:var(--foreground);--ring:72 100% 60%;
+ --success-ink:145 65% 70%;--warning-ink:42 95% 72%;--info-ink:199 90% 75%;--error-ink:0 85% 75%;
+ background-color:#081622;color:#f4f7fa;color-scheme:dark;
+}
+.arena-auth{background-image:radial-gradient(ellipse at 85% 0%,#203544 0%,transparent 55%);}
+.arena-auth .bg-grid{opacity:.12}
+.arena-auth :is(input,select,textarea),.arena-player :is(input,select,textarea){font-size:16px}
+.arena-auth input:not([type="checkbox"]):not([type="radio"]){min-height:44px}
+.arena-auth .text-brand-950,.arena-auth .text-brand-700{color:#dce7ef}
+.arena-auth .bg-interactive-50{background:#203544}
+.arena-auth button[type="submit"]{min-height:46px;border-radius:10px}
+.arena-auth a:focus-visible,.arena-player a:focus-visible{outline:2px solid #d4ff32;outline-offset:3px}
+@media(max-width:640px){.arena-auth{padding-inline:12px}.arena-auth .max-w-md{min-width:0}.arena-auth .max-w-md .p-6{padding:16px}}

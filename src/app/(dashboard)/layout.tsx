@@ -26,7 +26,7 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const session = await getSession();
-  if (!session) return <div className="min-h-screen bg-background pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0">
+  if (!session) return <div className="arena-player min-h-screen bg-background pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0">
     <Topbar role="member" name="" username="" guest />
     <main className="mx-auto w-full max-w-[1600px] p-4 pb-0 sm:p-6 sm:pb-0 lg:p-8 lg:pb-0">{children}</main>
     <MemberBottomNavigation guest />
@@ -43,7 +43,7 @@ export default async function DashboardLayout({
   const { academy, isCoach, hasAcademyWorkspace } = await loadTopbarContext(profile);
 
   return (
-    <div className={`${profile.role === "super_admin" ? "playza-super-admin" : ""} ${profile.role === "member" ? "flex flex-col min-h-[100dvh] pb-0" : "min-h-screen pb-[env(safe-area-inset-bottom)]"} bg-background`}>
+    <div className={`${profile.role === "super_admin" ? "playza-super-admin" : ""} ${profile.role === "member" ? "arena-player flex flex-col min-h-[100dvh] pb-0" : "min-h-screen pb-[env(safe-area-inset-bottom)]"} bg-background`}>
       {profile.role !== "member" && <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e bg-brand lg:block">
         <Sidebar role={profile.role} name={profile.name} memberPlan={profile.member_plan} isCoach={isCoach} hasAcademyWorkspace={hasAcademyWorkspace} />
       </aside>}

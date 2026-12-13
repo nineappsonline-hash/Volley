@@ -53,3 +53,23 @@
 .gameGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 @media(max-width:1199px){.gameGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.gameGrid{grid-template-columns:1fr;gap:12px}}
+
+/* Arena directory: compact photographic discovery, consistent with match cards. */
+.page{--lime:#d4ff32;--ink:#f4f7fa;--muted:#c4d3de;--panel:#142635;--edge:#344b5b;background:#081622;font-family:var(--font-manrope),sans-serif;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.page[dir="rtl"]{font-family:var(--font-alexandria),sans-serif}
+.shell{max-width:1600px;padding:0 24px}
+.hero{margin-top:18px;min-height:205px;border-radius:16px;border-color:var(--edge);background:#142635; padding:24px 30px}
+.hero:before{inset:0;width:auto;background:linear-gradient(90deg,#081622 5%,#081622da 36%,#08162222),url('/images/academies/hd/volleyball-wide.webp') center/cover;z-index:-1}
+.page[data-kind="tournaments"] .hero:before{background:linear-gradient(90deg,#081622 5%,#081622da 36%,#08162222),url('/images/explore/tournaments.webp') center/cover}
+.page[dir="rtl"] .hero:before{transform:scaleX(-1)}
+.heroArt{display:none}.eyebrow{margin-bottom:8px}.title{font-size:clamp(28px,4vw,48px);line-height:1.2}.subtitle{margin-top:9px}
+.toolbar{margin:20px 0 18px}.toolbarTop{margin-bottom:12px}.search{background:var(--panel);border-color:var(--edge);border-radius:10px;color:var(--lime)}.search input{font-size:16px}.search input::placeholder{color:var(--muted)}
+.chip{background:var(--panel);border-color:var(--edge);min-height:44px;display:inline-flex;align-items:center}.chip[aria-current="page"],.chip[data-selected="true"],.chip:hover{color:#081622}
+.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px;min-height:0;overflow:hidden;gap:8px}.card:hover{transform:none;border-color:var(--lime)}
+.cardPhoto{height:140px;margin:-12px -12px 0;background-position:center;background-size:cover;background-color:#203544}
+.cardTop{margin:0;gap:6px}.badge{font-size:11px;padding:5px 8px}.status,.meta,.details{color:var(--muted)}.card h2{font-size:18px;line-height:1.35}.meta{margin:0}.details{margin:0}.meta svg,.details svg{color:var(--lime)}
+.cardBottom{padding-top:10px;margin-top:auto;border-color:var(--edge);flex-wrap:wrap}.action{flex:1 1 100%;min-height:44px;border-radius:10px;color:#081622!important}.price{font-size:17px}.empty{border-color:var(--edge);color:var(--muted)}.footer a{color:var(--muted)}
+.page :is(a,button,input):focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+@media(max-width:1199px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.shell{padding:0 12px}.hero{min-height:158px;margin-top:12px;padding:18px 14px}.title{font-size:28px}.subtitle{font-size:13px}.toolbar{margin:16px 0}.grid{grid-template-columns:1fr;gap:12px}.cardPhoto{height:145px}.card{padding:12px}.sectionTitle{font-size:20px}}

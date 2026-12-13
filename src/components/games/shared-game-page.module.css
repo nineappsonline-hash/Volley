@@ -99,3 +99,55 @@
  :global([dir="rtl"]) .heroShade{background:linear-gradient(270deg,#1e0842 0%,#1e0842f7 48%,#1e0842c9 67%,#1e08426b 100%)}
 }
 @media(prefers-reduced-motion:reduce){.join button,.share button,.copyButton{transition:none}}
+
+/* Arena public match and invitation experience. */
+.page{background:#081622;color:#f4f7fa;padding:16px 14px 32px;min-height:100dvh}
+.header,.card,.dashboard,.empty{max-width:850px}
+.header{margin-bottom:14px}
+.card{border-color:#344b5b;border-radius:18px;background:#0c1c29;box-shadow:0 12px 38px #0004}
+.hero{background:#081622;min-height:225px}
+.heroContent{min-height:225px;padding:24px;gap:9px}
+.art{inset:0 0 0 32%;opacity:1}
+.heroShade{background:linear-gradient(90deg,#081622 0%,#081622ed 32%,#08162280 62%,#08162222 100%),linear-gradient(0deg,#0c1c29,transparent 48%)}
+:global([dir="rtl"]) .art{inset:0 32% 0 0}
+:global([dir="rtl"]) .heroShade{background:linear-gradient(270deg,#081622 0%,#081622ed 32%,#08162280 62%,#08162222 100%),linear-gradient(0deg,#0c1c29,transparent 48%)}
+.sport,.sport span{color:#cbd9e3}
+.title{font-size:clamp(28px,5vw,42px)}
+.tagline{color:#dce7ef}
+.chips span{background:#142635bb;border-color:#526777;color:white}
+.body{padding:18px 22px 24px}
+.detail{background:#142635;border-color:#344b5b;border-radius:12px}
+.detailIcon{color:#d4ff32}
+.detailLabel{color:#b5c7d4}
+.detail strong{color:#f3f7fa;font-size:14px}
+.availability{margin-top:14px;border:1px solid #344b5b;border-radius:12px;background:#142635;padding:14px}
+.availability>div{width:100%}
+.price{color:#d4ff32}
+.price small,.playerCount,.playerCount strong{color:#e1ebf2}
+.playerCount>span,.playerCount svg{color:#d4ff32}
+.progress{height:7px;margin-top:10px;overflow:hidden;background:#344b5b;border-radius:999px}
+.progress>span{display:block;height:100%;background:#d4ff32;border-radius:999px}
+.participants :global(section){background:#142635;border-color:#344b5b;color:#fff}
+.participants :global(section>button){background:#203544!important;color:#d4ff32!important}
+.participants :global(section>button:hover){background:#294252!important}
+.participants :global(section>div){background:#0c1c29;border-color:#344b5b;color:#e1ebf2}
+.participants :global(li){background:#142635;border-color:#344b5b;color:white}
+.participants :global(.text-muted-foreground){color:#b5c7d4}
+.actions{margin-top:14px;gap:8px}
+.join{flex:1 1 100%;min-width:0}
+.join>button{min-height:50px;border:0;background:#d4ff32;color:#101a10;box-shadow:none;border-radius:10px}
+.join>button:hover{background:#e2ff70;color:#101a10}
+.share{flex:1 1 auto}
+.share :global(button){width:100%;min-height:44px;background:#142635!important;border-color:#344b5b!important;color:#f0f5f8!important}
+.share :global(button:hover){background:#203544!important}
+.directions{flex:1 1 auto;background:#142635!important;border-color:#344b5b!important;color:white!important}
+.directions :global(.text-brand),.directions :global(.text-muted-foreground){color:#e1ebf2!important}
+.invite{background:#142635;border-color:#526777}
+.inviteText h2,.inviteUrl,.copyFallback{color:#dce7ef}
+.copyButton{background:#203544;color:#fff;min-height:44px}
+.copyButton:hover{background:#294252}
+.dashboard,.empty,.closed{color:#dce7ef}
+.empty,.closed{background:#142635;border-color:#344b5b}
+.page :is(a,button):focus-visible{outline:2px solid #d4ff32;outline-offset:3px}
+@media(max-width:640px){.page{padding:12px 10px 25px}.hero,.heroContent{min-height:210px}.heroContent{padding:18px 14px}.body{padding:12px}.details{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.detail{padding:9px;gap:6px;min-height:62px}.detail:last-child{grid-column:1/-1;min-height:52px}.detailIcon{width:22px}.detail strong{font-size:12px}.availability{padding:12px}.join{flex-basis:100%}.share,.directions{flex:1 1 130px}.directions{max-width:none}.invite{padding:12px}.badge{width:auto;flex-wrap:wrap;letter-spacing:0}}
+@media(max-width:350px){.details{grid-template-columns:1fr}.detail:last-child{grid-column:auto}}

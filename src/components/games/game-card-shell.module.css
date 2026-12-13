@@ -453,3 +453,44 @@
 @media (max-width: 390px) {
   .cinematicActions .cinematicBooked { flex-basis: auto; min-height: 36px; }
 }
+
+/* Arena identity: shared visitor/member match cards, mobile first. */
+.cinematicCard{--match-border:#344b5b!important;background:#0c1c29;border:1px solid #344b5b;border-radius:16px;box-shadow:0 5px 18px #0003}
+.cinematicCard:hover{border-color:#a3c43b;box-shadow:0 8px 22px #0005;transform:none}
+.cinematicScene,.cinematicBody{min-height:0}
+.cinematicPhoto{inset:0 0 auto;height:150px;transform:none;background-position:center 40%}
+.cinematicCard .cinematicTint{background:linear-gradient(180deg,#08162226 0,#08162255 65px,#0c1c29 150px,#0c1c29 100%)}
+.cinematicBody{padding:14px;gap:9px}
+.cinematicTop{min-height:99px;gap:8px;justify-content:space-between}
+.cinematicTop .cinematicSport{background:#081622db;border-color:#617685;color:white;font-size:13px;min-height:30px;padding:5px 9px}
+.cinematicCard .cinematicBadges{gap:5px;white-space:normal;flex-wrap:wrap}
+.cinematicCard .cinematicBadges :is(.cinematicStatus,.cinematicGender,.cinematicLevel,.cinematicAge){background:#142635eF;color:#e5edf3;border:1px solid #516675;font-size:11px;min-height:25px;padding:4px 7px}
+.cinematicCard .cinematicBadges .cinematicStatus{background:#d4ff32;color:#101a10;border-color:#d4ff32}
+.cinematicHeading .cinematicTitle{font-size:21px;line-height:1.3;margin:0;min-height:0;display:block;overflow-wrap:anywhere}
+.cinematicWhen,.cinematicWhere{font-size:13px;color:#dce7ef;gap:6px}
+.cinematicWhen svg,.cinematicWhere svg{color:#d4ff32}
+.cinematicWhere{max-width:100%}
+.cinematicWhere span{white-space:normal;overflow-wrap:anywhere}
+.cinematicBottom{padding-top:4px;margin-top:auto}
+.cinematicMetrics{gap:10px;margin-bottom:10px}
+.cinematicPrice{background:#142635;border-color:#344b5b;border-radius:10px;padding:8px;min-width:80px}
+.cinematicPrice strong{font-size:21px;color:#d4ff32;line-height:1.2}
+.cinematicPrice small{margin:2px 0 0;color:#dce7ef;font-size:11px;line-height:1.2}
+.cinematicProgressText{font-size:12px;gap:3px 8px;color:#e5edf3}
+.cinematicProgressText>span:last-child{white-space:normal;color:#d4ff32}
+.cinematicTrack{height:6px;background:#344b5b}
+.cinematicTrack>div{background:#d4ff32}
+.cinematicActions{display:flex;flex-wrap:wrap;gap:7px}
+.cinematicActions .cinematicJoin{flex:1 0 100%;min-height:44px;border-radius:10px;background:#d4ff32;color:#101a10!important;font-size:15px;white-space:normal;line-height:1.3}
+.cinematicActions .cinematicBooked{background:#233a49;color:white!important}
+.cinematicUtilities{display:flex;width:100%;justify-content:space-between;gap:6px}
+.cinematicUtilities>div{width:auto;flex:1;min-width:0}
+.cinematicUtilities :global(a),.cinematicUtilities :global(button){min-height:42px!important;background:#142635!important;color:#e5edf3!important;border-color:#344b5b!important;border-radius:9px!important;font-size:12px!important;white-space:normal}
+.cinematicUtilities :global(button:hover),.cinematicUtilities :global(a:hover){background:#233a49!important}
+.cinematicExpanded{border-color:#344b5b;background:#0c1c29;color:white}
+.cinematicExpanded :global(section){background:#142635;border-color:#344b5b;color:white}
+.cinematicExpanded :global(section ul li){background:#203544;color:white}
+.cinematicCard :global(.text-muted-foreground),.cinematicExpanded :global(.text-muted-foreground){color:#c4d3de}
+.cinematicCard :is(button,a):focus-visible{outline:2px solid #d4ff32;outline-offset:2px}
+@media(min-width:1200px){.cinematicBody{padding:12px;gap:7px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicWhen,.cinematicWhere{font-size:12px}.cinematicProgressText{font-size:11px}.cinematicPrice strong{font-size:19px}}
+@media(max-width:360px){.cinematicBody{padding:11px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicPrice strong{font-size:18px}.cinematicProgressText{font-size:11px}}

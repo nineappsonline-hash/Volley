@@ -406,3 +406,42 @@
  .hero h1,:global(html:not(.dark)) .hero h1{font-size:clamp(27px,7vw,37px);line-height:1.35;margin:10px 0}
  .heroCounter{align-self:flex-start;padding:10px 14px}
 }
+
+/* Arena palette replaces previous directory skins on both theme settings. */
+.page,:global(html.dark) .page,:global(html:not(.dark)) .page{--lime:#d4ff32;--bg:#081622;--panel:#0c1c29;--panel2:#142635;--ink:#f4f7fa;--muted:#c4d3de;--line:#344b5b;--violet:#d4ff32;--shadow:0 5px 20px #0003;background:var(--bg);color:var(--ink)}
+.page .wrap{max-width:1600px;padding:18px 24px 0}
+.page .hero,:global(html:not(.dark)) .page .hero{min-height:220px;background:#142635;border-color:var(--line);border-radius:16px;box-shadow:none;padding:25px 30px}
+.page .heroBackdrop:after{background:linear-gradient(90deg,#081622 0%,#081622db 36%,#08162230 100%)}
+.page[dir="rtl"] .heroBackdrop:after{background:linear-gradient(270deg,#081622 0%,#081622db 36%,#08162230 100%)}
+.page .hero .intro{color:var(--muted)}
+.page .heroCounter{background:#142635e8;border-color:var(--line);backdrop-filter:none}
+.page .heroCounter small{color:var(--muted)}
+.page .sportSection{margin:20px 0 14px}
+.page .sport,.page .sport:first-child{background:var(--panel2);color:var(--ink);border-color:var(--line);min-height:44px;box-shadow:none}
+.page .sport svg,.page .sport:first-child svg{color:var(--lime)}
+.page .sport[data-active="true"],.page .sport:first-child[data-active="true"]{background:var(--lime);color:#081622;border-color:var(--lime)}
+.page .sport[data-active="true"] svg{color:#081622}
+.page .searchSection{margin:12px 0 0;padding:9px;background:var(--panel);border-color:var(--line);box-shadow:none}
+.page .searchBox,.page .selectBox,.page .filterButton{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.page .searchBox input,.page .selectBox select,.page .filterGrid input,.page .filterGrid select{color:var(--ink);font-size:16px}
+.page .searchBox input::placeholder{color:var(--muted)}
+.page .searchBox svg,.page .selectBox svg{color:var(--lime)}
+.page .filterButton{background:var(--lime);border-color:var(--lime);color:#081622;font-size:13px}
+.page .filterButton svg{color:#081622}
+.page .selectBox option,.page .sortRow select option,.page .filterGrid select option{background:var(--panel2);color:var(--ink)}
+.page .advanced,.page .card,.page .programCard,.page .locationCard,.page .benefitCards>div,.page .viewSwitch{background:var(--panel);border-color:var(--line);box-shadow:none}
+.page .sectionHeading h2,.page .resultHeading h2,.page .benefits h2,.page .programs h2,.page .cardBody h3,.page .programDetails h3,.page .locationCard h3{color:var(--ink)}
+.page .caption,.page .resultHeading h2 small,.page .stats svg,.page .place svg,.page .benefitCards>div>svg{color:var(--lime)}
+.page .program,.page .place,.page .stats,.page .sortRow,.page .resultHeading p,.page .sectionHeading>span,.page .sectionHeading>div>p{color:var(--muted)}
+.page .stats{background:transparent;border-color:var(--line)}
+.page .viewSwitch button:not(.activeView),.page .programFacts span{color:var(--ink)}
+.page .cardCta,:global(html.dark) .page .cardCta{background:var(--lime);color:#081622!important;min-height:44px;font-size:13px}
+.page .logoInitial{background:var(--panel2);border-color:var(--line);box-shadow:none}
+.page .sportBadge{background:#081622dd;color:#fff}
+.page .ownerCta{background:var(--panel2);border-color:var(--line);box-shadow:none}
+.page .ownerCta p{color:var(--muted)}
+.page .results{margin-top:24px}
+.page .cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.page .card:hover,.page .programCard:hover{border-color:var(--lime);transform:none}
+@media(max-width:1199px){.page .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.page .wrap{padding:12px 12px 0}.page .hero,:global(html:not(.dark)) .page .hero{min-height:200px;padding:18px 15px;gap:10px}.page .hero h1{font-size:29px}.page .heroCounter{padding:7px 10px}.page .heroCounter b{font-size:13px}.page .heroCounter small{display:none}.page .searchSection{grid-template-columns:minmax(0,1fr) minmax(0,.65fr);gap:7px}.page .searchBox{grid-column:1/-1}.page .cards,.page .programGrid{grid-template-columns:1fr;gap:12px}.page .cardImage{height:150px}.page .cardBody h3{font-size:18px}.page .program,.page .place,.page .stats{font-size:13px}.page .viewSwitch button{min-height:44px}.page .sportSection{margin:13px 0}.page .sports{flex-wrap:nowrap;overflow-x:auto}.page .sport{flex-shrink:0}}
