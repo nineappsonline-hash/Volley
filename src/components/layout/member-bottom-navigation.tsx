@@ -47,7 +47,7 @@ export function MemberBottomNavigation({ guest = false }: { guest?: boolean }) {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs",
-                active ? "bg-[#d4ff32] text-[#081622]" : "text-slate-200 hover:bg-[#203544] hover:text-white"
+                active ? "text-[#d4ff32]" : "text-slate-200 hover:bg-[#203544] hover:text-white"
               )}
             >
               <Icon className="h-[19px] w-[19px]" aria-hidden="true" />

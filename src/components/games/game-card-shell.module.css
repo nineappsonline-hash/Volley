@@ -504,3 +504,10 @@
 .cinematicCard .cinematicUtilities :global(a),.cinematicCard .cinematicUtilities :global(button){width:100%;min-height:46px!important;font-size:15px!important;font-weight:700!important;padding:9px 8px!important;border-radius:10px!important;line-height:1.25}
 .cinematicCard .cinematicTitleToggle:hover .cinematicTitle{text-decoration-color:#d4ff32}
 @media(min-width:1200px){.cinematicCard .cinematicUtilities :global(a),.cinematicCard .cinematicUtilities :global(button){font-size:14px!important}}
+
+@media (max-width:767px) {
+  :global(.playza-member-dashboard) .cinematicCard .cinematicPhoto {height:clamp(190px,56vw,280px);background-position:center 38%}
+  :global(.playza-member-dashboard) .cinematicCard .cinematicTint {background:linear-gradient(180deg,#06152212,#06152233 82px,#081622ed clamp(182px,53vw,265px),#081622)}
+  :global(.playza-member-dashboard) .cinematicTop {min-height:clamp(108px,30vw,155px)}
+  :global(.playza-member-dashboard) .cinematicPrice strong {color:#d4ff32;font-size:21px}
+}

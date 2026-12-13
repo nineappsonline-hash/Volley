@@ -971,3 +971,12 @@
 :global(html) :global(.playza-member-dashboard) .sports>button[aria-pressed="true"],:global(html) :global(.playza-member-dashboard) .sports>button:hover{background:#d4ff32!important;border-color:#d4ff32!important;color:#081622!important}
 :global(html) :global(.playza-member-dashboard) .sports>button{font-size:14px!important;min-height:44px}
 :global(html) :global(.playza-member-dashboard) .sportsHeader h2{color:#f4f7fa!important}
+
+@media (max-width:767px) {
+  .homeHeader .sportsHeader {display:none!important}
+  .homeHeader .sports {display:flex;max-width:100%;min-width:0;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 4% 6px}
+  .homeHeader .sports>button:nth-child(n) {order:0;display:flex;flex:0 0 auto;flex-direction:row;align-items:center;gap:7px;min-height:44px;height:auto;padding:8px 14px;border-radius:99px;border:1px solid #516879;background:#0b1c29;color:white;font-size:13px;white-space:nowrap}
+  .homeHeader .sports>button[aria-pressed=true]:nth-child(n) {background:#d4ff32;color:#081622;border-color:#d4ff32}
+  .homeHeader .sports>button :is(.sportIcon,svg) {width:20px;height:20px;background:none;color:inherit}
+  .homeHeader .sports>button span {white-space:nowrap;color:inherit}
+}
