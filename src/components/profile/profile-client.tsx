@@ -461,10 +461,10 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="arena-profile min-w-0 space-y-4">
       <AcademySuggestionOnboarding memberName={p.name} hasAcademy={!!p.academy_id} />
       <PageHeader title={t("profile_title")} subtitle={t("profile_subtitle")} />
-      <nav aria-label={lang === "ar" ? "أقسام الملف" : "Profile sections"} className="flex flex-wrap gap-2">
+      <nav aria-label={lang === "ar" ? "أقسام الملف" : "Profile sections"} className="flex flex-nowrap gap-2 overflow-x-auto pb-2 [&>a]:shrink-0 [&>a]:min-h-11">
         {[
           ["family", lang === "ar" ? "عيلتي" : "My family"],
           ["evaluations", lang === "ar" ? "التقييم والتطور" : "Feedback & progress"],
@@ -500,7 +500,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* Profile card */}
         <Card className="lg:col-span-1">
           <CardHeader className="pb-3">
@@ -605,7 +605,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
                 onChange={(e) => setBirthDate(e.target.value)}
               />
             </div>
-            <Button onClick={handleSave} disabled={saving} className="w-full">
+            <Button onClick={handleSave} disabled={saving} className="min-h-11 w-full rounded-xl">
               <Save className="h-4 w-4" />
               {saving ? t("common_saving") : t("profile_save")}
             </Button>
@@ -701,7 +701,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
         </Dialog>
 
         {/* Middle column: subscription + payments */}
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
 <section id="family" className="scroll-mt-24"><FamilyCard /></section>
 <section id="training-renewal" className="scroll-mt-24"><TrainingRenewal memberId={p.id} academyId={p.academy_id}/></section><TrainingGoals memberId={p.id} canEdit ownGoals/><section id="evaluations" className="scroll-mt-24"><EvaluationsCard memberId={p.id} isAdmin={false} /></section>
 {p.checkin_code && (
@@ -743,7 +743,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
                 <div className="rounded-lg bg-muted/50 p-2">
                   <p className="text-lg font-bold">{record?.played ?? "–"}</p>
                   <p className="text-[10px] text-muted-foreground">{t("record_played")}</p>
