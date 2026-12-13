@@ -204,3 +204,28 @@
   font-size:12px;font-weight:750;text-align:center;line-height:1.4;
 }
 @media(max-width:700px){.shopUnavailable{height:300px}}
+
+/* Arena consumer shop: scoped tokens keep administration unchanged. */
+.shop{--background:208 62% 8%;--card:205 44% 12%;--foreground:210 40% 98%;--muted:205 32% 20%;--muted-foreground:205 22% 80%;--border:205 27% 30%;--secondary:72 100% 60%;--primary:72 100% 60%;--primary-foreground:208 62% 8%;--accent:205 32% 20%;--accent-foreground:210 40% 98%;--ring:72 100% 60%;max-width:1600px;background:#081622;color:#f4f7fa;padding:18px 24px 90px;min-height:100dvh}
+.shop .hero{background:linear-gradient(115deg,#0c1c29,#203544);border:1px solid #344b5b;border-radius:16px;box-shadow:none;padding:22px;min-height:220px}
+.shop .heroImage{max-height:300px;border-radius:12px;box-shadow:none}
+.shop .heroPrimary,.shop .heroSecondary{min-height:44px;border-radius:10px}
+.shop .heroText,.shop .heroPerks{color:#c4d3de}
+.shop .toolbar,.shop .product,.shop .panel{border-color:#344b5b;border-radius:14px;background:#142635;box-shadow:none}
+.shop .toolbar{margin:16px 0;padding:12px}
+.shop .filterChip{min-height:44px}
+.shop .filterChip[aria-pressed=true]{background:#d4ff32;border-color:#d4ff32;color:#081622}
+.shop .filterChip[aria-pressed=true]>span{background:#081622;color:#fff}
+.shop .price{color:#d4ff32}
+.shop .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.shop .body{padding:14px;gap:12px}
+.shop .body h2{font-size:18px}
+.shop .photo{height:280px;background:#edf0f2;padding:8px}
+.shop .shopUnavailable{height:280px}
+.shop .sizes button[aria-pressed=true]{background:#d4ff32;color:#081622}
+.shop .fields :is(input,select,textarea){font-size:16px;min-height:44px}
+.teaser{background:#142635;border:1px solid #344b5b;box-shadow:none;max-width:1600px;min-height:210px;border-radius:16px}
+.teaserCopy,.teaserArtwork{min-height:210px}
+.teaser:before{display:none}
+@media(max-width:1000px){.shop .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.shop{padding:12px 12px 90px}.shop .hero{padding:14px;min-height:160px;gap:10px}.shop .heroTitle{font-size:25px}.shop .grid,.shop .checkout{grid-template-columns:1fr;gap:12px}.shop .photo,.shop .shopUnavailable{height:240px}.shop .filterChips{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.shop .filterChip{flex-shrink:0}.shop .panel{padding:14px}.shop .heroBadge{font-size:9px}.teaserCopy{min-height:0}.teaserArtwork{min-height:130px;height:130px}}
