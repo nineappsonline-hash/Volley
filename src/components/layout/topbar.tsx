@@ -68,8 +68,8 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
   };
 
   return (
-    <header className={`pwa-pad-top sticky top-0 z-40 border-b bg-card/95 backdrop-blur-md ${navigationRole === "member" ? dashboardStyles.mobileTopbar : ""}`}>
-      <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
+    <header className={`pwa-pad-top sticky top-0 z-40 border-b backdrop-blur-md ${navigationRole === "member" ? `${dashboardStyles.mobileTopbar} !bg-[#081622] !border-[#263947] !text-white` : "bg-card/95"}`}>
+      <div className="flex h-14 items-center gap-1.5 px-2 sm:gap-3 sm:px-6">
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetTrigger asChild>
           <Button variant="ghost" size="icon" className={navigationRole === "member" ? "lg:hidden" : "lg:hidden"} aria-label={lang === "ar" ? "افتح القائمة" : "Open navigation"}>
@@ -85,18 +85,24 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
       {/* Members have no persistent sidebar, so the wordmark doubles as their
           only always-visible way back to the dashboard. */}
       {navigationRole === "member" && (
-        <Link href="/dashboard" aria-label={lang === "ar" ? "الصفحة الرئيسية" : "Go to dashboard"} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <AppLogo className="h-10 w-auto sm:h-11" />
+        <Link href={guest ? "/" : "/dashboard"} aria-label={lang === "ar" ? "الصفحة الرئيسية" : "Go to dashboard"} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <AppLogo className="h-8 w-auto sm:h-10" />
         </Link>
       )}
 
-      {navigationRole === "member" && <nav className="mx-auto hidden items-center gap-2 lg:flex" aria-label={lang === "ar" ? "القائمة الرئيسية" : "Main navigation"}>{[
+      {navigationRole === "member" && <nav className="mx-auto hidden items-center gap-2 lg:flex" aria-label={lang === "ar" ? "القائمة الرئيسية" : "Main navigation"}>{(guest ? [
+        { href: "/games", icon: CalendarDays, en: "Games", ar: "الماتشات" },
+        { href: "/courts", icon: Home, en: "Courts", ar: "الملاعب" },
+        { href: "/academies", icon: GraduationCap, en: "Academies", ar: "الأكاديميات" },
+        { href: "/tournaments", icon: Trophy, en: "Tournaments", ar: "البطولات" },
+        { href: "/shop", icon: TrendingUp, en: "Shop", ar: "المتجر" },
+      ] : [
         { href: "/dashboard", icon: Home, en: "Discover", ar: "اكتشف" },
         { href: "/dashboard/games", icon: CalendarDays, en: "My Games", ar: "ماتشاتي" },
         { href: "/dashboard/academies", icon: GraduationCap, en: "Academies", ar: "الأكاديميات" },
         { href: "/dashboard/tournaments", icon: Trophy, en: "Tournaments", ar: "البطولات" },
         { href: "/profile#evaluations", icon: TrendingUp, en: "Player Development", ar: "تطور اللاعب" },
-      ].map(({ href, icon: Icon, en, ar }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors hover:bg-purple-100 ${pathname === href ? "bg-purple-100 text-purple-800" : ""}`}><Icon size={21} />{lang === "ar" ? ar : en}</Link>)}</nav>}
+      ]).map(({ href, icon: Icon, en, ar }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors hover:bg-[#203544] hover:text-[#d4ff32] ${pathname === href ? "bg-[#203544] text-[#d4ff32]" : "text-white"}`}>{!guest && <Icon size={19} />}{lang === "ar" ? ar : en}</Link>)}</nav>}
       <div className="ms-auto flex items-center gap-1">
         {role === "admin" && academy && (
           <span
@@ -112,7 +118,7 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
         )}
         {!guest && role !== "super_admin" && <Notifications />}
         <LanguageToggle />
-        {guest ? <Button asChild size="sm"><Link href={loginHref}>{lang === "ar" ? "دخول / حساب جديد" : "Sign in / Sign up"}</Link></Button> : <DropdownMenu>
+        {guest ? <Button asChild size="sm" className="min-h-10 whitespace-nowrap rounded-full !bg-[#d4ff32] !text-[#081622] px-3"><Link href={loginHref}>{lang === "ar" ? "دخول" : "Sign in"}</Link></Button> : <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
