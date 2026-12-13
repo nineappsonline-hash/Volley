@@ -68,7 +68,7 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
           <div className={styles.art} style={{ backgroundImage: `url("/images/match-cards/${artSport}.webp")` }} aria-hidden="true" />
           <div className={styles.heroShade} aria-hidden="true" />
           <div className={styles.heroContent}>
-            <div className={styles.badge}><span className={styles.statusDot} />{game.status === "open" ? (ar ? "الماتش متاح" : "OPEN GAME") : (game.status === "full" ? (ar ? "العدد مكتمل" : "FULL") : game.status === "completed" ? (ar ? "الماتش انتهى" : "COMPLETED") : game.status === "cancelled" ? (ar ? "الماتش اتلغى" : "CANCELLED") : (ar ? "ماتش ودي" : "FRIENDLY GAME"))} {spots > 0 && <span> · {ar ? `${spots} مكان متاح` : `${spots} SPOTS LEFT`}</span>}</div>
+            <div className={styles.badge}><span className={styles.statusDot} />{game.status === "open" ? (ar ? "الماتش متاح" : "OPEN GAME") : (game.status === "full" ? (ar ? "العدد مكتمل" : "FULL") : game.status === "completed" ? (ar ? "الماتش انتهى" : "COMPLETED") : game.status === "cancelled" ? (ar ? "الماتش اتلغى" : "CANCELLED") : (ar ? "ماتش ودي" : "FRIENDLY GAME"))} {gameIsJoinable(game) && spots > 0 && <span> · {ar ? `${spots} مكان متاح` : `${spots} SPOTS LEFT`}</span>}</div>
             <div className={styles.sport}>{game.sport} <span aria-hidden="true">/</span> {game.area || game.governorate || game.location || (ar ? "ماتش ودي" : "FRIENDLY GAME")}</div>
             <h1 className={styles.title} dir="auto">{game.title}</h1>
             <p className={styles.tagline}>{ar ? "كوّن فريقك واستمتع بالماتش." : "Good games. Great people. One court to bring everyone together."}</p>
@@ -84,6 +84,7 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
           <section className={styles.availability} aria-label={ar ? "السعر والحضور" : "Price and attendance"}>
             <div><p className={styles.price}>{price}{!game.host_pays && game.share_price != null && <small>{ar ? "للفرد" : "/ player"}</small>}</p>
               <p className={styles.playerCount}><Users size={16}/><strong>{confirmed} / {game.max_players}</strong> {ar ? "لاعب مؤكد" : "confirmed players"} <span>· {ar ? `${spots} مكان متاح` : `${spots} spots left`}</span></p>
+              <div className={styles.progress} role="progressbar" aria-label={ar ? "نسبة اكتمال الماتش" : "Game occupancy"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, Math.round(game.joined / Math.max(1, game.max_players) * 100)))}><span style={{ width: `${Math.min(100, Math.max(0, game.joined / Math.max(1, game.max_players) * 100))}%` }} /></div>
             </div>
           </section>
           <div className={styles.participants}>
