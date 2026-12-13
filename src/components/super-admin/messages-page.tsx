@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesAdminSearch } from "@/lib/admin-record-search";
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -41,10 +42,11 @@ import type { ContactMessage } from "@/lib/types";
 type Filter = "all" | "unread";
 
 export function MessagesPage() {
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const { data: messages, isLoading } = useContactMessages(200);
   const markRead = useMarkContactRead();
   useRealtime(["contact_messages"]);
+  const [query,setQuery]=useState("");
   const [filter, setFilter] = useState<Filter>("unread");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
@@ -72,9 +74,8 @@ export function MessagesPage() {
     [messages]
   );
   const filtered = useMemo(() => {
-    if (filter === "unread") return (messages ?? []).filter((m) => !m.is_read);
-    return messages ?? [];
-  }, [filter, messages]);
+    return (messages ?? []).filter(m=>(filter==="all" || !m.is_read) && matchesAdminSearch(query,[m.name,m.email,m.message,m.phone],[m.phone]));
+  }, [filter, messages, query]);
 
   const toggleExpanded = (id: string) =>
     setExpanded((prev) => {
@@ -94,6 +95,7 @@ export function MessagesPage() {
 
   const markAll = async () => {
     try {
+      if (!window.confirm(lang==="ar"?"تحديد كل الرسائل كمقروءة؟":"Mark every message as read?")) return;
       await markRead.mutateAsync(undefined);
     } catch {
       toast.error(t("common_error"));
@@ -108,7 +110,7 @@ export function MessagesPage() {
       />
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <Inbox className="h-4 w-4 text-primary" />
             {t("messages_title")}
@@ -116,7 +118,7 @@ export function MessagesPage() {
               <Badge variant="destructive">{unread} {t("messages_unread")}</Badge>
             )}
           </CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center rounded-lg border bg-muted/40 p-0.5">
               {(["all", "unread"] as Filter[]).map((f) => (
                 <button
@@ -140,7 +142,7 @@ export function MessagesPage() {
               variant="outline"
               size="sm"
               onClick={markAll}
-              disabled={unread === 0 || markRead.isPending}
+              disabled={!!query.trim() || unread === 0 || markRead.isPending}
               className="gap-1"
             >
               <CheckCheck className="h-3.5 w-3.5" />
@@ -149,12 +151,13 @@ export function MessagesPage() {
           </div>
         </CardHeader>
         <CardContent>
+          <input type="search" className="sa-search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={lang==="ar"?"بحث الرسائل":"Search messages"} placeholder={lang==="ar"?"الاسم، الموبايل، البريد أو نص الرسالة…":"Name, phone, email or message…"} />
           {isLoading ? (
             <div className="h-48 animate-pulse rounded bg-muted" />
           ) : filtered.length === 0 ? (
             <EmptyState
-              message={t("messages_empty")}
-              hint={t("messages_empty_hint")}
+              message={query ? (lang==="ar"?"لا توجد نتائج":"No matching messages") : t("messages_empty")}
+              hint={query ? "" : t("messages_empty_hint")}
               icon={Mail}
             />
           ) : (

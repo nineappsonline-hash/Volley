@@ -4,7 +4,7 @@ import { venueCardPhoto } from "@/lib/venue-media";
 import { GameCardBackground } from "@/components/games/game-card-background";
 import { SportIcon } from "@/components/marketing/sport-icons";
 import { sportToSlug } from "@/lib/sport-slugs";
-import { Users, Trophy, Sparkles, ShieldCheck, CalendarDays, CheckCircle2, MapPin } from "lucide-react";
+import { Users, ShieldCheck, CalendarDays, CheckCircle2, MapPin } from "lucide-react";
 import { MemberTrainingAssignment, ConfirmTrainingPayment, MemberAttendanceEdit } from "./member-training-assignment";
 import { MemberDetailsEditor } from "./member-details-editor";
 import { memberAge } from "@/lib/admin/member-details";
@@ -699,10 +699,11 @@ export function PlatformRecords() {
     if (!response.ok) throw new Error(result.error);
     return result;
   } });
-  const [tab, setTab] = useState<(typeof tabs)[number]["value"]>("Members");
+  const [tab, setTab] = useState<(typeof tabs)[number]["value"]>(()=>tabs.find(item=>item.value===searchParams.get("tab"))?.value ?? "Members");
   const [search, setSearch] = useState("");
+  const [gameFilter,setGameFilter]=useState("all");
   const [recordsPage, setRecordsPage] = useState(1);
-  useEffect(() => { setRecordsPage(1); }, [search, tab]);
+  useEffect(() => { setRecordsPage(1); }, [search, tab, gameFilter]);
   const [date, setDate] = useState(() => `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`);
   const [selected, setSelected] = useState<Row | null>(null);
   const [editingGame, setEditingGame] = useState<Row | null>(null);
@@ -830,9 +831,10 @@ export function PlatformRecords() {
     }
   }
   const rows = source.filter(row => {
+    if (tab === "Friendly games" && gameFilter !== "all" && row.status !== gameFilter) return false;
     const contacts = tab === "Academies" ? academyContacts.get(row.id) : undefined;
     return matchesAdminSearch(search,
-      [row.name, row.email, row.account_email, row.title, row.phone, row.id,
+      [row.name, row.email, row.account_email, row.title, row.phone, row.id, row.username, row.area, row.sport, row.game_date, row.location,
         ...(tab === "Academies" ? contacts?.fields ?? [] : [academy(row.academy_id)])],
       [row.phone, ...(contacts?.phones ?? [])]);
   });
@@ -871,20 +873,17 @@ export function PlatformRecords() {
   } : {}) : {};
   const colorful = tab === "Members" || tab === "Friendly games";
   const recordColor = tab === "Members" ? "from-brand to-brand-900" : "from-brand to-brand-900";
-  const RecordIcon = tab === "Members" ? Users : Trophy;
   return <Card className="overflow-hidden rounded-2xl">
-    {colorful && <div className={`relative isolate overflow-hidden bg-gradient-to-br ${recordColor} px-5 py-6 text-white sm:px-6`}>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10"><RecordIcon className="absolute -bottom-4 end-8 h-36 w-36 -rotate-12 text-white/15" strokeWidth={1} /><Sparkles className="absolute top-4 end-5 h-7 w-7 text-amber-200/50" /><div className="absolute -top-20 -end-12 h-64 w-64 rounded-full border-[24px] border-white/10" /></div>
-      <span aria-hidden="true" className="inline-flex rounded-xl border border-white/20 bg-white/10 p-2"><RecordIcon className="h-6 w-6" /></span>
-      <h2 className="mt-3 text-2xl font-extrabold">{tab === "Members" ? t("sa_records_members") : t("sa_records_games")}</h2>
-      <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/90">{tab === "Members" ? (lang === "ar" ? "تابع حسابات اللاعبين والأكاديميات والاشتراكات من مكان واحد." : "Manage player accounts, academy connections, and subscriptions in one place.") : (lang === "ar" ? "تابع الماتشات واللاعبين والحجوزات والمدفوعات." : "Keep track of games, players, bookings, and payments.")}</p>
-    </div>}
-    <CardHeader><CardTitle>{t("sa_records_title")}</CardTitle><p className="text-sm text-muted-foreground">{t("sa_records_counts").replace("{accounts}", String(data.profiles.length)).replace("{academies}", String(data.academies.length)).replace("{games}", String(data.friendly_games.length)).replace("{playgrounds}", String(data.venues.length))}</p></CardHeader>
-    <CardContent className="space-y-4">
+    <CardContent className="space-y-4 pt-4">
       {error && <p role="alert" className="text-sm text-destructive">{lang === "ar" ? "مقدرناش نحدّث البيانات. المعروض دلوقتي آخر بيانات اتحمّلت بنجاح. جرّب زر التحديث." : "Could not refresh. Showing the last successfully loaded records. Try the refresh button."}</p>}
       {dataUpdatedAt > 0 && <p className="text-xs text-muted-foreground">{lang === "ar" ? "آخر تحديث" : "Last updated"}: <time dateTime={new Date(dataUpdatedAt).toISOString()}>{new Date(dataUpdatedAt).toLocaleTimeString(lang === "ar" ? "ar-EG" : "en-GB")}</time></p>}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("sa_records_title")}>{tabs.map(item => <Button key={item.value} role="tab" aria-selected={tab === item.value} variant={tab === item.value ? "secondary" : "outline"} onClick={() => { router.push(`/admin?tab=${encodeURIComponent(item.value)}`, { scroll: false }); }}>{item.label}</Button>)}</div>
-      <div className="flex flex-wrap gap-2"><Input className="max-w-sm" type="search" aria-label={searchLabel} placeholder={`${searchLabel}…`} value={search} onChange={e => setSearch(e.target.value)} />{tab === "Playgrounds" && <Input className="w-auto" type="date" aria-label={t("sa_records_schedule_date")} value={date} onChange={e => setDate(e.target.value)} />}{tab === "Playgrounds" && <Button disabled={busy} onClick={() => setEditingVenue({ name: "", capacity: "", sport_id: null, school_name: "", rental_cost: "", rental_hours: "1", location_link: "", country: "", governorate: "", area: "", contact_person: "", contact_phone: "", lat: "", lng: "", photos: [], cover_url: null, academy_id: null, court_count: "1", unavailable_slots: [], working_hours: [] })}><Plus className="mr-1 h-4 w-4 rtl:ml-1 rtl:mr-0" />{t("sa_records_add_playground")}</Button>}{tab === "Tournaments" && <Button onClick={() => setTournamentFormOpen(true)}><Plus className="mr-1 h-4 w-4 rtl:ml-1 rtl:mr-0" />{t("sa_records_add_tournament")}</Button>}<Button variant="outline" disabled={isFetching} onClick={() => { setRecordsPage(1); void refetch(); }}>{isFetching && <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />}{t("sa_records_refresh")}</Button></div>
+      <div className="sa-tabs" role="tablist" aria-label={t("sa_records_title")}>{tabs.map(item => <Button key={item.value} role="tab" aria-selected={tab === item.value} variant={tab === item.value ? "secondary" : "outline"} onClick={() => { router.push(`/admin?tab=${encodeURIComponent(item.value)}`, { scroll: false }); }}>{item.label}</Button>)}</div>
+      <div className="flex flex-wrap gap-2"><Input className="min-w-0 flex-1 sm:max-w-sm" type="search" aria-label={searchLabel} placeholder={`${searchLabel}…`} value={search} onChange={e => setSearch(e.target.value)} />
+        {tab==="Friendly games" && <select className="sa-select" aria-label={lang==="ar"?"حالة الماتش":"Game status"} value={gameFilter} onChange={e=>setGameFilter(e.target.value)}>
+          {[["all","كل الحالات","All statuses"],["open","متاح","Open"],["full","مكتمل العدد","Full"],["completed","انتهى","Completed"],["cancelled","ملغي","Cancelled"]].map(([value,ar,en])=><option key={value} value={value}>{lang==="ar"?ar:en}</option>)}
+        </select>}
+        {(search || gameFilter!=="all") && <Button variant="outline" onClick={()=>{setSearch("");setGameFilter("all")}}>{lang==="ar"?"مسح الفلاتر":"Reset filters"}</Button>}
+        {tab === "Playgrounds" && <Input className="w-auto" type="date" aria-label={t("sa_records_schedule_date")} value={date} onChange={e => setDate(e.target.value)} />}{tab === "Playgrounds" && <Button disabled={busy} onClick={() => setEditingVenue({ name: "", capacity: "", sport_id: null, school_name: "", rental_cost: "", rental_hours: "1", location_link: "", country: "", governorate: "", area: "", contact_person: "", contact_phone: "", lat: "", lng: "", photos: [], cover_url: null, academy_id: null, court_count: "1", unavailable_slots: [], working_hours: [] })}><Plus className="mr-1 h-4 w-4 rtl:ml-1 rtl:mr-0" />{t("sa_records_add_playground")}</Button>}{tab === "Tournaments" && <Button onClick={() => setTournamentFormOpen(true)}><Plus className="mr-1 h-4 w-4 rtl:ml-1 rtl:mr-0" />{t("sa_records_add_tournament")}</Button>}<Button variant="outline" disabled={isFetching} onClick={() => { setRecordsPage(1); void refetch(); }}>{isFetching && <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />}{t("sa_records_refresh")}</Button></div>
       {tab === "Academies" && <CreateAcademyButton />}
       {tab === "Playgrounds" && <p className="text-sm text-muted-foreground">{t("sa_records_schedule_note")}</p>}
       <p className="text-xs text-muted-foreground">{t("sa_records_results").replace("{shown}", String(rows.length)).replace("{total}", String(source.length))}</p>

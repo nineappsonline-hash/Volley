@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesAdminSearch } from "@/lib/admin-record-search";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, ChevronDown, Eye, Receipt, XCircle } from "lucide-react";
@@ -108,6 +109,7 @@ export function PaymentApprovals() {
   const reviewShare = useReviewParticipantShare();
   const reviewRent = useReviewRentPayment();
   const reviewSub = useReviewSubscription();
+  const [paymentQuery,setPaymentQuery]=useState("");
   const [paymentTab, setPaymentTab] = useState<"approvals" | "kashier">("approvals");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | PayStatus>("all");
@@ -227,9 +229,10 @@ export function PaymentApprovals() {
       records.filter(
         (r) =>
           (typeFilter === "all" || r.kind === typeFilter) &&
-          (statusFilter === "all" || r.status === statusFilter),
+          (statusFilter === "all" || r.status === statusFilter) &&
+          matchesAdminSearch(paymentQuery,[r.label,r.detail,r.key,r.orderId,r.playerName,r.payerName,r.memberId && memberName(r.memberId),r.memberId && memberHandle(r.memberId),r.amount,...(r.guests??[]).map(g=>g.player_name)]),
       ),
-    [records, typeFilter, statusFilter],
+    [records, typeFilter, statusFilter, paymentQuery, members],
   );
 
 
@@ -237,7 +240,7 @@ export function PaymentApprovals() {
   const approvalPageCount = Math.max(1, Math.ceil(sortedFiltered.length / pageSize));
   const currentApprovalPage = Math.min(approvalPage, approvalPageCount);
   const visibleApprovals = sortedFiltered.slice((currentApprovalPage - 1) * pageSize, currentApprovalPage * pageSize);
-  const sortedKashier = useMemo(() => [...(cardOrders ?? [])].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()), [cardOrders]);
+  const sortedKashier = useMemo(() => (cardOrders ?? []).filter(o=>matchesAdminSearch(paymentQuery,[o.id,o.transaction_id,o.status,o.amount,o.kind,o.target_id])).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()), [cardOrders,paymentQuery]);
   const kashierPageCount = Math.max(1, Math.ceil(sortedKashier.length / pageSize));
   const currentKashierPage = Math.min(kashierPage, kashierPageCount);
   const visibleKashier = sortedKashier.slice((currentKashierPage - 1) * pageSize, currentKashierPage * pageSize);
@@ -376,13 +379,14 @@ export function PaymentApprovals() {
       </CardHeader>
       <CardContent id={contentId} hidden={!expanded} className="space-y-3">
         <div role="tablist" aria-label={lang === "ar" ? "أقسام المدفوعات" : "Payment sections"} className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted/40 p-1.5">
-          <button type="button" role="tab" aria-selected={paymentTab === "approvals"} onClick={() => setPaymentTab("approvals")} className={`min-w-0 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${paymentTab === "approvals" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}>
+          <button type="button" role="tab" aria-selected={paymentTab === "approvals"} onClick={() => {setPaymentQuery("");setPaymentTab("approvals")}} className={`min-w-0 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${paymentTab === "approvals" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}>
             {lang === "ar" ? "موافقات المدفوعات" : "Payment approvals"}
           </button>
-          <button type="button" role="tab" aria-selected={paymentTab === "kashier"} onClick={() => setPaymentTab("kashier")} className={`flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${paymentTab === "kashier" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}>
+          <button type="button" role="tab" aria-selected={paymentTab === "kashier"} onClick={() => {setPaymentQuery("");setPaymentTab("kashier")}} className={`flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${paymentTab === "kashier" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}>
             <span>Kashier</span><span className="rounded-full bg-background/20 px-2 py-0.5 text-xs">{cardOrders?.length ?? 0}</span>
           </button>
         </div>
+        <input type="search" className="sa-search" aria-label={lang==="ar"?"بحث المدفوعات":"Search payments"} placeholder={paymentTab==="kashier" ? (lang==="ar"?"رقم الطلب أو العملية أو المبلغ":"Order, transaction or amount") : (lang==="ar"?"اسم اللاعب أو الماتش أو مرجع الدفع":"Player, game or payment reference")} value={paymentQuery} onChange={e=>{setPaymentQuery(e.target.value);setApprovalPage(1);setKashierPage(1)}} />
         {paymentTab === "kashier" && (
         <section className="space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4" aria-label={lang === "ar" ? "سجل عمليات كاشير" : "Kashier order ledger"}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -390,14 +394,14 @@ export function PaymentApprovals() {
               <h3 className="text-sm font-bold text-foreground">{lang === "ar" ? "سجل عمليات Kashier" : "Kashier payment orders"}</h3>
               <p className="text-xs text-muted-foreground">{lang === "ar" ? "كل طلبات الدفع، حتى لو الحجز مش ظاهر في قائمة الموافقات. حالة Pending مش دليل على وصول المبلغ." : "All checkout orders, including those without a visible booking. Pending does not prove funds were received."}</p>
             </div>
-            <Badge variant="secondary">{cardOrders?.length ?? 0}</Badge>
+            <Badge variant="secondary">{sortedKashier.length}</Badge>
           </div>
           {cardOrdersQuery.isError ? (
             <p className="text-sm text-destructive">{lang === "ar" ? "تعذر تحميل سجل كاشير. راجع صلاحيات الحساب واتصال قاعدة البيانات." : "Could not load Kashier orders. Check account access and database connectivity."}</p>
           ) : cardOrdersQuery.isLoading ? (
             <p className="text-sm text-muted-foreground">{lang === "ar" ? "جار تحميل العمليات…" : "Loading orders…"}</p>
-          ) : !cardOrders?.length ? (
-            <p className="text-sm text-muted-foreground">{lang === "ar" ? "لا توجد طلبات كاشير في السجل المتاح." : "No Kashier orders in the available ledger."}</p>
+          ) : !sortedKashier.length ? (
+            <p className="text-sm text-muted-foreground">{paymentQuery ? (lang==="ar"?"لا توجد نتائج":"No matching orders") : lang === "ar" ? "لا توجد طلبات كاشير في السجل المتاح." : "No Kashier orders in the available ledger."}</p>
           ) : (
             <>
               <div className="space-y-2 md:hidden">

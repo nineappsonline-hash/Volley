@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Product photos use administrator-provided storage URLs. */
+import { matchesAdminSearch } from "@/lib/admin-record-search";
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,6 +25,7 @@ export function ShopAdmin() {
     const ar = lang === 'ar';
     const cache = useQueryClient();
     const params = useSearchParams();
+    const [shopQuery,setShopQuery]=useState("");
     const [tab, setTab] = useState(params.get('tab') === 'orders' ? 'orders' : 'products');
     const [product, setProduct] = useState<ShopProduct | null>(null);
     const editor = useRef<HTMLElement>(null);
@@ -141,11 +143,15 @@ export function ShopAdmin() {
             : method === 'kashier'
                 ? text('Card · Kashier', 'بطاقة · كاشير')
                 : text('No payment method', 'بدون طريقة دفع');
+    const productsShown = catalog.data?.filter(p=>matchesAdminSearch(shopQuery,[p.name,p.name_ar,p.id]));
+    const ordersShown = orders.data?.filter(o=>matchesAdminSearch(shopQuery,[o.product_name,o.id,o.customer_name,o.status,o.phone],[o.phone]));
     return <div className={styles.admin}>
         <header className={styles.heading}>
             <div><h1>{text('Playza Shop management', 'إدارة متجر بلايزا')}</h1><p>{text('Products, color photos, sizes, stock and customer orders. Delivery is EGP 90.', 'المنتجات وصور الألوان والمقاسات والمخزون والطلبات. التوصيل ٩٠ جنيه.')}</p></div>
-            <div className="flex gap-2"><Button variant={tab === 'products' ? 'default' : 'outline'} onClick={() => setTab('products')}>{text('Products', 'المنتجات')}</Button><Button variant={tab === 'orders' ? 'default' : 'outline'} onClick={() => setTab('orders')}>{text('Orders', 'الطلبات')}</Button></div>
+            <div className="flex gap-2"><Button variant={tab === 'products' ? 'default' : 'outline'} aria-pressed={tab==='products'} onClick={() => {setShopQuery("");setTab('products')}}>{text('Products', 'المنتجات')}</Button><Button variant={tab === 'orders' ? 'default' : 'outline'} aria-pressed={tab==='orders'} onClick={() => {setShopQuery("");setTab('orders')}}>{text('Orders', 'الطلبات')}</Button></div>
         </header>
+        <input className="sa-search" type="search" aria-label={text("Search shop","بحث المتجر")} value={shopQuery} onChange={e=>setShopQuery(e.target.value)} placeholder={tab==="products"?text("Product name or ID","اسم المنتج أو رقمه"):text("Customer, phone, product or order","العميل أو الموبايل أو المنتج أو رقم الطلب")} />
+        {shopQuery && (tab==="products"?productsShown:ordersShown)?.length===0 && <p role="status">{text("No results","لا توجد نتائج")}</p>}
         {tab === 'products' ? <>
             <div className="flex flex-wrap gap-3">
                 <Button onClick={() => { setProduct(blankProduct()); }}><Plus />{text('New product', 'منتج جديد')}</Button>
@@ -154,7 +160,7 @@ export function ShopAdmin() {
             {catalog.isError && <p role="alert">{text('Could not load catalog. Make sure the latest shop migrations are applied.', 'تعذر تحميل المنتجات. تأكد من تطبيق تحديث قاعدة البيانات.')}</p>}
             {catalog.isPending && <p role="status">{text('Loading products…', 'جاري تحميل المنتجات…')}</p>}
             <div className={styles.adminCatalog}>
-                {catalog.data?.map(entry => {
+                {productsShown?.map(entry => {
                     const images = productImages(entry);
                     const active = (entry.variants ?? []).filter(variant => variant.active);
                     const colors = new Set(active.map(variant => variant.color)).size;
@@ -183,7 +189,7 @@ export function ShopAdmin() {
         </> : <div className="space-y-4">
             {orders.isError && <p role="alert">{text('Could not load orders.', 'تعذر تحميل الطلبات.')}</p>}
             {!orders.isPending && !orders.data?.length && <p>{text('No orders yet.', 'لا توجد طلبات بعد.')}</p>}
-            {orders.data?.map(order => <article className={styles.order} key={order.id}>
+            {ordersShown?.map(order => <article className={styles.order} key={order.id}>
                 <div className={styles.orderTop}>
                     {order.product_image ? <img src={order.product_image} alt={`${order.product_name} — ${order.color}`} className={styles.orderPhoto} loading="lazy"/> : <div className={styles.orderPhotoPlaceholder}><Shirt size={28}/></div>}
                     <div className={styles.orderSummary}>

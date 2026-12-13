@@ -232,3 +232,11 @@
 
 /* Match all home promotional artwork to Arena navy. */
 .teaserProducts{filter:grayscale(1) brightness(.9)}.teaser .teaserCopy p{color:#dce7ef}.teaser a.teaserCta{color:#081622;background:#d4ff32;border-color:#d4ff32;font-size:16px;min-height:48px;border-radius:10px}.teaser .teaserCopy h2 em,.teaserStroke{color:#d4ff32}.teaserStroke{background:#d4ff32}.teaser{max-width:1360px}
+
+.admin{gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.admin .heading{margin:0;padding:16px;border:1px solid #294253;background:#102838;border-radius:14px;flex-wrap:wrap}
+.admin .heading p{font-size:13px;color:#b2cad9}
+.admin .heading button[aria-pressed=true]{background:#d4ff32;color:#081622}
+.admin .order{border:1px solid #294253;background:#102333;box-shadow:0 6px 18px #020c141a}
+.admin .orderTop{background:#142c3c}
+.admin .orderStatus{font-size:12px}

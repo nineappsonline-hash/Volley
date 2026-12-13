@@ -58,12 +58,12 @@ export function ApprovalsPage() {
   });
   return <div className="space-y-6">
     <PageHeader title={t("nav_approvals")} subtitle={t("approvals_description")} />
-    <div className="flex flex-wrap gap-2">
+    <div className="sa-tabs">
       <Button variant="outline" asChild><Link href="/admin/shop?tab=orders">{lang === "ar" ? "طلبات المتجر" : "Shop orders"}</Link></Button>
-      <Button variant={section === "payments" ? "default" : "outline"} onClick={() => setSection("payments")}>{t("approvals_payments")}</Button>
-      <Button variant={section === "playgrounds" ? "default" : "outline"} onClick={() => setSection("playgrounds")}>{t("nav_playgrounds")} {venues && <Badge variant="secondary" className="ms-2">{venues.length}</Badge>}</Button>
-      <Button variant={section === "owners" ? "default" : "outline"} onClick={() => setSection("owners")}>{t("approvals_owners")} {ownerApplications && <Badge variant="secondary" className="ms-2">{ownerApplications.length}</Badge>}</Button>
-      <Button variant={section === "payouts" ? "secondary" : "outline"} onClick={()=>setSection("payouts")}>{lang === "ar" ? "مستحقات الملاعب" : "Court payouts"}</Button>
+      <Button aria-pressed={section === "payments"} variant={section === "payments" ? "default" : "outline"} onClick={() => setSection("payments")}>{t("approvals_payments")}</Button>
+      <Button aria-pressed={section === "playgrounds"} variant={section === "playgrounds" ? "default" : "outline"} onClick={() => setSection("playgrounds")}>{t("nav_playgrounds")} {venues && <Badge variant="secondary" className="ms-2">{venues.length}</Badge>}</Button>
+      <Button aria-pressed={section === "owners"} variant={section === "owners" ? "default" : "outline"} onClick={() => setSection("owners")}>{t("approvals_owners")} {ownerApplications && <Badge variant="secondary" className="ms-2">{ownerApplications.length}</Badge>}</Button>
+      <Button aria-pressed={section === "payouts"} variant={section === "payouts" ? "secondary" : "outline"} onClick={()=>setSection("payouts")}>{lang === "ar" ? "مستحقات الملاعب" : "Court payouts"}</Button>
     </div>
     {section === "payouts" ? <CourtPayouts admin /> : section === "owners" ? (
       <OwnerApprovals />

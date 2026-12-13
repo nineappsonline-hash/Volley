@@ -7,7 +7,7 @@ import { AppLogo } from "@/components/shared/app-logo";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  BarChart3,
+  ShieldAlert, Megaphone, BarChart3,
   BrainCircuit,
   Building2,
   CalendarDays,
@@ -64,7 +64,14 @@ const ownerItems = [
   { href: "/playgrounds", key: "nav_playgrounds", icon: LandPlot },
 ] as const;
 
+const adminSectionNames: Record<string, string[]> = {"/admin?tab=Analytics":["التحليلات","Analytics"],"/admin?tab=Plans":["اشتراكات الأكاديميات","Academy plans"],"/admin?tab=Training":["مدفوعات التدريب","Training payments"],"/admin?tab=Reports":["البلاغات","Reports"],"/admin?tab=Broadcast":["إرسال جماعي","Broadcast"],"/admin?tab=Sports":["الرياضات","Sports"]};
 const superAdminItems = [
+  { href: "/admin?tab=Analytics", key: "super_admin_title", icon: BarChart3 },
+  { href: "/admin?tab=Plans", key: "super_admin_title", icon: CreditCard },
+  { href: "/admin?tab=Training", key: "super_admin_title", icon: HandCoins },
+  { href: "/admin?tab=Reports", key: "super_admin_title", icon: ShieldAlert },
+  { href: "/admin?tab=Broadcast", key: "super_admin_title", icon: Megaphone },
+  { href: "/admin?tab=Sports", key: "super_admin_title", icon: Gamepad2 },
   { href: "/admin/shop", key: "nav_shop", icon: Ticket },
   { href: "/admin?tab=Approvals", key: "nav_approvals", icon: ClipboardCheck },
   { href: "/admin", key: "super_admin_title", icon: Crown },
@@ -145,10 +152,10 @@ export function Sidebar({ guest = false, role, name, memberPlan, isCoach, hasAca
   });
   const groups = role === "super_admin"
     ? [
-      group("Overview", "نظرة عامة", ["/admin"]),
-      group("Operations", "العمليات", ["/admin?tab=Friendly%20games", "/admin?tab=Tournaments", "/admin?tab=Members"]),
-      group("Business", "إدارة الأعمال", ["/admin?tab=Academies", "/admin?tab=Playgrounds", "/admin/shop"]),
-      group("Reviews & support", "المراجعات والدعم", ["/admin?tab=Approvals", "/admin?tab=Messages"]),
+      group("Overview", "نظرة عامة", ["/admin", "/admin?tab=Analytics"]),
+      group("Operations", "العمليات", ["/admin?tab=Friendly%20games", "/admin?tab=Tournaments", "/admin?tab=Members", "/admin?tab=Sports"]),
+      group("Business", "إدارة الأعمال", ["/admin?tab=Academies", "/admin?tab=Playgrounds", "/admin/shop", "/admin?tab=Plans", "/admin?tab=Training"]),
+      group("Reviews & support", "المراجعات والدعم", ["/admin?tab=Approvals", "/admin?tab=Messages", "/admin?tab=Reports", "/admin?tab=Broadcast"]),
     ]
     : role === "playground_owner" ? [
       group("My playgrounds", "الملاعب بتاعتي", ["/playgrounds"]),
@@ -211,7 +218,7 @@ export function Sidebar({ guest = false, role, name, memberPlan, isCoach, hasAca
                 )}
               />
               <span className="min-w-0 flex-1 truncate">
-                {role === "member" && memberLabels[href] ? memberLabels[href][lang === "ar" ? 1 : 0] : href === "/academy" ? (lang === "ar" ? "إدارة الأكاديمية" : "Academy workspace") : href === "/academy-bookings" ? (lang === "ar" ? "حجوزات الأكاديميات" : "Academy bookings") : href === "/profile" && role === "member" ? (lang === "ar" ? "ملفي وعيلتي" : "My profile & family") : t(key)}
+                {role === "super_admin" && adminSectionNames[href] ? adminSectionNames[href][lang === "ar" ? 0 : 1] : role === "super_admin" && href === "/admin" ? (lang === "ar" ? "الرئيسية" : "Dashboard") : role === "member" && memberLabels[href] ? memberLabels[href][lang === "ar" ? 1 : 0] : href === "/academy" ? (lang === "ar" ? "إدارة الأكاديمية" : "Academy workspace") : href === "/academy-bookings" ? (lang === "ar" ? "حجوزات الأكاديميات" : "Academy bookings") : href === "/profile" && role === "member" ? (lang === "ar" ? "ملفي وعيلتي" : "My profile & family") : t(key)}
               </span>
               {href === "/admin?tab=Messages" && role === "super_admin" && <MessagesUnreadBadge />}
             </Link>

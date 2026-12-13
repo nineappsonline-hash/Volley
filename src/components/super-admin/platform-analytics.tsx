@@ -2,7 +2,7 @@
 
 import { CHART_COLORS } from "@/lib/brand";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import {
   Area,
@@ -76,7 +76,8 @@ export function PlatformAnalytics() {
   const { t, lang, locale } = useI18n();
   const { data: stats, isLoading } = useSuperAdminStats();
 
-  const months = useMemo(() => lastMonths(12), []);
+  const [period,setPeriod]=useState(12);
+  const months = useMemo(() => lastMonths(period), [period]);
 
   const membersChart = useMemo(
     () => toChartPoints(months, stats?.members.by_month ?? [], locale),
@@ -147,7 +148,7 @@ export function PlatformAnalytics() {
   if (isLoading) {
     return (
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-24 rounded-xl" />
           ))}
@@ -160,19 +161,22 @@ export function PlatformAnalytics() {
     );
   }
 
-  if (!stats) return null;
+  if (!stats) return <p role="alert">{lang==="ar"?"الإحصائيات غير متاحة حاليًا":"Statistics currently unavailable"}</p>;
 
   return (
     <div className="space-y-6">
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="sa-tabs">
+        <span>{lang==="ar"?"فترة الرسوم الشهرية":"Monthly chart range"}</span>
+        {[3,6,12].map(n=><button key={n} className="sa-filter" aria-pressed={period===n} onClick={()=>setPeriod(n)}>{n} {lang==="ar"?(n===12?"شهر":"شهور"):"months"}</button>)}
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Card>
           <CardContent className="p-4">
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Users className="h-3.5 w-3.5" />
               {t("sa_members")}
             </p>
-            <p className="mt-1 font-mono text-2xl font-extrabold">
+            <p className="mt-1 tabular-nums break-words text-xl font-extrabold">
               {stats.members.total}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -187,7 +191,7 @@ export function PlatformAnalytics() {
               <Gamepad2 className="h-3.5 w-3.5" />
               {t("sa_games")}
             </p>
-            <p className="mt-1 font-mono text-2xl font-extrabold">
+            <p className="mt-1 tabular-nums break-words text-xl font-extrabold">
               {stats.games.total}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -201,7 +205,7 @@ export function PlatformAnalytics() {
               <TrendingUp className="h-3.5 w-3.5" />
               {t("sa_memberships")}
             </p>
-            <p className="mt-1 font-mono text-2xl font-extrabold">
+            <p className="mt-1 tabular-nums break-words text-xl font-extrabold">
               {stats.academies.total}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -216,7 +220,7 @@ export function PlatformAnalytics() {
               <Wallet className="h-3.5 w-3.5" />
               {t("sa_fees_paid")}
             </p>
-            <p className="mt-1 truncate font-mono text-2xl font-extrabold">
+            <p className="mt-1 truncate tabular-nums break-words text-xl font-extrabold">
               {money(platformFees.total)}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -351,7 +355,7 @@ export function PlatformAnalytics() {
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="count" fill={CHART_COLORS.brand} radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="count" fill="#61c9f5" radius={[4, 4, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

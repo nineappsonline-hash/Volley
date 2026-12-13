@@ -860,3 +860,71 @@ html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top button:not
   background:radial-gradient(ellipse at 86% 0%,#3f707d44,transparent 58%),var(--pz-glass);
   border:var(--pz-edge);box-shadow:var(--pz-depth);
 }
+
+/* Platform administration and its portalled controls */
+body:has(.playza-super-admin),.playza-super-admin {
+  --background:208 54% 8%;--card:207 44% 12%;--surface:207 44% 12%;
+  --popover:207 43% 14%;--border:205 28% 23%;--input:205 26% 31%;
+  --foreground:207 45% 97%;--muted:206 34% 17%;--muted-foreground:205 22% 75%;
+  --accent:201 41% 22%;--secondary:201 44% 24%;--secondary-foreground:0 0% 100%;
+  --playza-navy:208 50% 12%;--playza-navy-900:208 54% 8%;
+  --playza-purple:201 49% 24%;--playza-purple-500:199 51% 49%;
+  --playza-purple-600:201 55% 29%;--playza-purple-700:204 56% 23%;
+  --playza-purple-800:208 50% 16%;--playza-purple-900:208 54% 10%;
+  --primary:73 100% 60%;--primary-foreground:208 54% 8%;
+}
+.playza-super-admin > aside{background:#0b1a26;border-color:#203544}
+body:has(.playza-super-admin) .playza-navigation{background:#0b1a26;gap:12px}
+body:has(.playza-super-admin) .playza-navigation nav{scrollbar-color:#365263 transparent}
+body:has(.playza-super-admin) .playza-navigation nav>div>p{font-size:12px;color:#91acbe;letter-spacing:.025em;margin:0 0 4px}
+body:has(.playza-super-admin) .playza-navigation nav a{min-height:38px;color:#d7e4ee;border-radius:9px}
+body:has(.playza-super-admin) .playza-navigation nav a:hover{background:#172f41;color:white}
+body:has(.playza-super-admin) .playza-navigation nav a[aria-current=page]{background:#d4ff3214;color:#d4ff32;box-shadow:none;border-inline-start:3px solid}
+.playza-super-admin main{max-width:1380px;padding:22px;min-width:0;font-variant-numeric:tabular-nums}
+.playza-super-admin main :is(h1,h2,h3){line-height:1.35;overflow-wrap:anywhere}
+.playza-super-admin main h1{font-size:clamp(21px,2vw,28px);font-weight:800}
+.playza-super-admin main :is(header.bg-gradient-to-br,.bg-gradient-to-br.from-brand){background:linear-gradient(115deg,#12384a,#102536);padding-block:14px}
+.playza-super-admin main :is(.bg-card,.border.bg-card){box-shadow:0 5px 18px #020b121f;border-color:#263c4c}
+.playza-super-admin main thead{background:#183244}
+.playza-super-admin main th{height:40px;font-size:12px;font-weight:700;color:#c6dce9;white-space:nowrap}
+.playza-super-admin main td{padding-block:11px;border-bottom:1px solid #243b4a}
+.playza-super-admin main tbody tr:hover{background-color:#75cef00c}
+.playza-super-admin main :is(input[type=search],select.sa-select){min-height:42px;border:1px solid #375263;background:#0a1a27;padding:8px 13px;border-radius:10px;color:#f7fbff}
+.playza-super-admin main input.sa-search{width:min(100%,510px);display:block;margin-bottom:12px;font-size:14px}
+.playza-super-admin main :is(a,button,input,select,textarea):focus-visible{outline:2px solid #d4ff32;outline-offset:2px}
+.sa-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.sa-stack>*{min-width:0}
+.sa-heading>a{font-size:13px;color:#a9c6d7;display:inline-block;margin-bottom:4px}
+.sa-heading>a:hover{color:#d4ff32;text-decoration:underline}
+.sa-metrics,.sa-directory nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sa-metrics a{display:grid;gap:6px;align-items:center;grid-template-columns:1fr auto;border:1px solid #294253;border-radius:15px;padding:16px;background:linear-gradient(120deg,#102334,#143043);color:#bfd5e2;font-size:14px}
+.sa-metrics svg{grid-column:2;grid-row:1;color:#7ccfea}
+.sa-metrics a:nth-child(3) svg,.sa-metrics a:nth-child(4) svg{color:#ffbe71}
+.sa-metrics strong{grid-column:1/-1;color:white;font-size:clamp(23px,3vw,32px);line-height:1.25}
+.sa-directory{padding:18px;border:1px solid #263c4c;background:#0e202e;border-radius:16px}
+.sa-directory nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.sa-directory a{display:flex;align-items:center;gap:12px;padding:14px;min-height:62px;border-radius:11px;background:#142b3b;border:1px solid #284252;font-size:14px;font-weight:650}
+.sa-directory a svg{flex:none;color:#92cbe6}
+.sa-directory a svg:last-child{margin-inline-start:auto;color:#86a3b5}
+.sa-directory a:first-child{background:#d4ff32;color:#0b1925;border-color:transparent}
+.sa-directory a:first-child svg{color:inherit}
+.sa-directory a:hover,.sa-metrics a:hover{border-color:#b4de44;box-shadow:0 4px 14px #0002}
+.sa-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px;background:#091925;border:1px solid #263e50;border-radius:13px}
+.sa-tabs>span{padding-inline:9px;color:#afc6d5;font-size:13px}
+.sa-filter{justify-self:start;font-size:14px;padding:8px 14px;border:1px solid #365064;border-radius:9px;background:#142b3b}
+.playza-super-admin main :is(.sa-filter[aria-pressed=true],.sa-tabs [aria-pressed=true],.sa-tabs [aria-selected=true]){background:#d4ff32;color:#081622;border-color:transparent}
+@media(max-width:1150px){.sa-directory nav,.sa-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){
+ .playza-super-admin main{padding:12px}
+ .sa-stack{gap:12px}
+ .sa-directory,.sa-metrics a{padding:11px}
+ .sa-directory nav,.sa-metrics{gap:7px}
+ .sa-directory a{font-size:13px;gap:8px;padding:10px;min-height:54px;overflow-wrap:anywhere}
+ .sa-directory a svg:last-child{display:none}
+ .sa-metrics a{font-size:12px}
+ .sa-tabs>*{flex:auto;justify-content:center}
+ .playza-super-admin main .sa-tabs button{min-height:40px}
+ .playza-super-admin main :is(.p-6,.p-5){padding:14px}
+ .playza-super-admin main input.sa-search{font-size:16px}
+}
+@media(max-width:380px){.sa-directory nav{grid-template-columns:1fr}}

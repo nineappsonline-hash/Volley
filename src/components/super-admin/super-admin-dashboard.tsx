@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Building2, Users, LandPlot, Trophy, Sparkles } from "lucide-react";
+import { ArrowUpRight, Building2, Users, LandPlot, Trophy, Sparkles, Volleyball, Ticket, BarChart3, Mail, CreditCard, HandCoins, Gamepad2 } from "lucide-react";
 import { PlatformRecords } from "./platform-records";
 import { PlatformAnalytics } from "./platform-analytics";
 import { AcademyEditDialog } from "./academy-edit-dialog";
@@ -9,7 +9,7 @@ import { AcademyLogo, AcademyLogoDialog } from "@/components/academies/academy-l
 import { ApprovalsPage } from "./approvals-page";
 import { AcademyTrainingPaymentApprovals } from "@/components/academies/training-booking";
 import { ShareIconButton, academyShareTarget } from "@/components/academies/academy-share";
-import { PaymentApprovals } from "./payment-approvals";
+import { matchesAdminSearch } from "@/lib/admin-record-search";
 import { MessagesPage } from "./messages-page";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -56,12 +56,12 @@ import {
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Reveal } from "@/components/shared/reveal";
-import { PageHeader } from "@/components/shared/page-header";
+
 import type { Academy } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
-import { formatMoneyShort } from "@/lib/constants";
+
 import {
-  useAllAcademies,
+  useSuperAdminStats, useAllAcademies,
   useCommunityMembers,
   useConvertToPaid,
   useExtendTrial,
@@ -76,10 +76,25 @@ type AcademyPlan = "starter" | "plus" | "elite";
 const PLAN_ORDER: AcademyPlan[] = ["starter", "plus", "elite"];
 
 export function SuperAdminDashboard() {
-  const { t, lang, locale } = useI18n();
-  const money = (v: number) => formatMoneyShort(v, lang);
+  const { t, lang } = useI18n();
+
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab");
+  const ar=lang==="ar";
+  if (tab === "Approvals") return <ApprovalsPage />;
+  if (tab === "Messages") return <MessagesPage />;
+  if (!tab || ["Plans","Broadcast","Reports"].includes(tab)) return <Management tab={tab} />;
+  const current=destinations.find(item=>item.id===tab);
+  return <div className="sa-stack">
+    <div className="sa-heading"><Link href="/admin">{ar?"الرئيسية":"Dashboard"}</Link>
+      <h1>{current ? ar ? current.ar : current.en : t("super_admin_title")}</h1>
+    </div>
+    {tab==="Analytics"? <PlatformAnalytics/> : tab==="Training"? <AcademyTrainingPaymentApprovals/> : <PlatformRecords key={tab}/>}
+  </div>;
+}
+
+function Management({tab}:{tab:string|null}) {
+  const { t, lang, locale } = useI18n();
   const { data: academies, isLoading } = useAllAcademies();
   const extendTrial = useExtendTrial();
   const convertToPaid = useConvertToPaid();
@@ -87,6 +102,8 @@ export function SuperAdminDashboard() {
   const { data: members } = useCommunityMembers();
   const resolve = useResolveReport();
   const setAcademyPlan = useSetAcademyPlan();
+  const [academySearch, setAcademySearch] = useState("");
+  const [onlyOpen, setOnlyOpen] = useState(false);
   const [editing, setEditing] = useState<Academy | null>(null);
   const [logoAcademy, setLogoAcademy] = useState<Academy | null>(null);
   const sendBroadcast = useSendBroadcast();
@@ -148,6 +165,7 @@ export function SuperAdminDashboard() {
       toast.error(t("super_admin_broadcast_title_required"));
       return;
     }
+    if (!window.confirm((lang === "ar" ? "إرسال الإشعار لكل المستخدمين؟" : "Send this notification to all users?") + "\n\n" + broadcastTitle.trim() + "\n" + broadcastBody.trim())) return;
     try {
       const n = await sendBroadcast.mutateAsync({
         title: broadcastTitle.trim(),
@@ -177,41 +195,16 @@ export function SuperAdminDashboard() {
     return Math.max(0, diff);
   };
 
-  // The record browser (Members / Academies / Friendly games / Playgrounds)
-  // is only shown on its dedicated tabbed routes (/admin?tab=...).
-  if (tab === "Approvals") return <ApprovalsPage />;
 
-  if (tab === "Messages") return <MessagesPage />;
-
-  if (tab) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title={t("super_admin_title")} subtitle={t("super_admin_subtitle")} />
-        <PlatformRecords />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <PageHeader title={t("super_admin_title")} subtitle={t("super_admin_subtitle")} />
-
-      <nav aria-label={lang === "ar" ? "إدارة المنصة" : "Platform management"} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {[
-          { tab: "Members", title: t("sa_records_members"), icon: Users, color: "from-brand to-brand-900" },
-          { tab: "Academies", title: t("sa_records_academies"), icon: Building2, color: "from-brand to-brand-900" },
-          { tab: "Friendly games", title: t("sa_records_games"), icon: LandPlot, color: "from-brand to-brand-900" },
-          { tab: "Tournaments", title: t("sa_records_tournaments"), icon: Trophy, color: "from-brand to-brand-900" },
-          { tab: "Approvals", title: t("nav_approvals"), icon: CheckCircle2, color: "from-brand to-brand-900" },
-          { tab: "Messages", title: lang === "ar" ? "الرسائل" : "Messages", icon: Megaphone, color: "from-brand to-brand-900" },
-        ].map(({ tab: destination, title, icon: Icon, color }) => <Link key={destination} href={`/admin?tab=${encodeURIComponent(destination)}`} className={`group relative isolate flex min-h-28 items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br ${color} p-5 text-white shadow-sm transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}>
-          <Icon aria-hidden="true" className="absolute -bottom-4 end-7 -z-10 h-24 w-24 -rotate-12 text-white/15" strokeWidth={1} />
-          <span className="rounded-xl border border-white/20 bg-white/10 p-3"><Icon aria-hidden="true" className="h-6 w-6" /></span>
-          <span className="flex-1 text-base font-bold">{title}</span>
-          <ArrowUpRight aria-hidden="true" className="h-5 w-5 rtl:-scale-x-100" />
-        </Link>)}
-      </nav>
-
+  const ar = lang === "ar";
+  const openCount = reports?.filter(r => r.status === "open").length;
+  if (!tab) return <Overview expired={academies ? stats.expiredTrials : undefined} open={openCount} />;
+  const current = destinations.find(item => item.id === tab);
+  const filteredAcademies = academies?.filter(a => matchesAdminSearch(academySearch,[a.name,a.id]));
+  return <div className="sa-stack">
+    <div className="sa-heading"><Link href="/admin">{ar ? "الرئيسية" : "Dashboard"}</Link>
+    <h1>{current ? ar ? current.ar : current.en : t("super_admin_title")}</h1></div>
+    {tab === "Plans" ? <>
       <Reveal>
         <div className="grid gap-4 min-[420px]:grid-cols-2 lg:grid-cols-4">
           {[
@@ -229,8 +222,6 @@ export function SuperAdminDashboard() {
           </Card>)}
         </div>
       </Reveal>
-
-      <PlatformAnalytics />
 
       {/* Academies table */}
       {isLoading ? (
@@ -252,6 +243,8 @@ export function SuperAdminDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
+            <input type="search" className="sa-search" aria-label={ar ? "بحث الأكاديميات" : "Search academies"} placeholder={ar ? "اسم الأكاديمية أو رقمها" : "Academy name or ID"} value={academySearch} onChange={e=>setAcademySearch(e.target.value)} />
+            {!filteredAcademies?.length && <p role="status">{ar ? "لا توجد نتائج" : "No matching academies"}</p>}
             <div className="rounded-xl border">
               <Table>
                 <TableHeader>
@@ -265,7 +258,7 @@ export function SuperAdminDashboard() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {academies.map((academy) => {
+                  {(filteredAcademies ?? []).map((academy) => {
                     const status = getAcademyStatus(academy);
                     const daysLeft = getTrialDaysLeft(academy);
                     return (
@@ -412,13 +405,22 @@ export function SuperAdminDashboard() {
         </Reveal>
       )}
 
-      {/* Payment approvals */}
-      <Reveal index={2}>
-      <PaymentApprovals />
-      <AcademyTrainingPaymentApprovals />
-      </Reveal>
+      <AcademyEditDialog
+        academy={editing}
+        onClose={() => setEditing(null)}
+        onDeleted={() => setEditing(null)}
+      />
 
+      {logoAcademy && (
+        <AcademyLogoDialog
+          academyId={logoAcademy.id}
+          name={logoAcademy.name}
+          open
+          onOpenChange={(open) => !open && setLogoAcademy(null)}
+        />
+      )}
 
+     </> : tab === "Broadcast" ? <>
       {/* Broadcast to all users */}
       <Reveal index={5}>
       <Card className="overflow-hidden rounded-2xl">
@@ -478,6 +480,9 @@ export function SuperAdminDashboard() {
       </Card>
       </Reveal>
 
+
+     </> : tab === "Reports" ? <>
+      <button className="sa-filter" aria-pressed={onlyOpen} onClick={()=>setOnlyOpen(!onlyOpen)}>{ar ? "المفتوحة فقط" : "Open only"} · {openCount ?? "—"}</button>
       {/* Community moderation */}
       <Reveal index={6}>
       <Card className="overflow-hidden rounded-2xl">
@@ -494,7 +499,7 @@ export function SuperAdminDashboard() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {!reports || reports.length === 0 ? (
+          {!reports || reports.length === 0 || (onlyOpen && !openCount) ? (
             <EmptyState
               message={t("moderation_empty")}
               hint={t("moderation_empty_hint")}
@@ -513,7 +518,7 @@ export function SuperAdminDashboard() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(reports ?? []).map((r) => (
+                  {(reports ?? []).filter(r=>!onlyOpen || r.status==="open").map((r) => (
                     <TableRow key={r.id}>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -596,20 +601,52 @@ export function SuperAdminDashboard() {
       </Card>
       </Reveal>
 
-      <AcademyEditDialog
-        academy={editing}
-        onClose={() => setEditing(null)}
-        onDeleted={() => setEditing(null)}
-      />
 
-      {logoAcademy && (
-        <AcademyLogoDialog
-          academyId={logoAcademy.id}
-          name={logoAcademy.name}
-          open
-          onOpenChange={(open) => !open && setLogoAcademy(null)}
-        />
-      )}
+     </> : null}
+  </div>;
+}
+
+const destinations = [
+  {id:"Approvals", icon:CheckCircle2, ar:"الموافقات والمدفوعات", en:"Approvals & payments"},
+  {id:"Messages", icon:Mail, ar:"الرسائل", en:"Inbox"},
+  {id:"Friendly games", icon:Volleyball, ar:"الماتشات", en:"Games"},
+  {id:"Members", icon:Users, ar:"الأعضاء", en:"Members"},
+  {id:"Academies", icon:Building2, ar:"الأكاديميات", en:"Academies"},
+  {id:"Tournaments", icon:Trophy, ar:"البطولات", en:"Tournaments"},
+  {id:"Playgrounds", icon:LandPlot, ar:"الملاعب", en:"Courts"},
+  {id:"Shop", icon:Ticket, ar:"المتجر", en:"Shop"},
+  {id:"Analytics", icon:BarChart3, ar:"التحليلات", en:"Analytics"},
+  {id:"Plans", icon:CreditCard, ar:"اشتراكات الأكاديميات", en:"Academy plans"},
+  {id:"Training", icon:HandCoins, ar:"مدفوعات التدريب", en:"Training payments"},
+  {id:"Reports", icon:ShieldAlert, ar:"البلاغات", en:"Reports"},
+  {id:"Broadcast", icon:Megaphone, ar:"إرسال جماعي", en:"Broadcast"},
+  {id:"Sports", icon:Gamepad2, ar:"الرياضات", en:"Sports"},
+];
+function Overview({expired,open}:{expired?:number;open?:number}) {
+  const {lang}=useI18n();
+  const ar=lang==="ar";
+  const {data,isLoading,error,refetch,isFetching}=useSuperAdminStats();
+  const [query,setQuery]=useState("");
+  const links=destinations.filter(item=>matchesAdminSearch(query,[item.ar,item.en,item.id]));
+  return <div className="sa-stack">
+    <div className="sa-heading">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h1>{ar?"إدارة المنصة":"Platform overview"}</h1>
+      <Button variant="outline" size="sm" disabled={isFetching} onClick={()=>void refetch()}>{ar?"تحديث الإحصائيات":"Refresh stats"}</Button></div>
     </div>
-  );
+    {error && <p role="alert">{ar?"تعذر تحديث الإحصائيات":"Could not refresh statistics"}</p>}
+    <div className="sa-metrics" aria-busy={isLoading}>
+      {[
+        {id:"Members",label:ar?"الأعضاء":"Members",value:data?.members.total,icon:Users},
+        {id:"Friendly games",label:ar?"إجمالي الماتشات":"Total games",value:data?.games.total,icon:Volleyball},
+        {id:"Reports",label:ar?"بلاغات مفتوحة":"Open reports",value:open,icon:Flag},
+        {id:"Plans",label:ar?"تجارب منتهية":"Expired trials",value:expired,icon:CalendarClock}
+      ].map(({id,label,value,icon:Icon})=><Link key={id} href={"/admin?tab="+encodeURIComponent(id)}><Icon size={19}/><span>{label}</span><strong>{value?.toLocaleString("en-US") ?? "—"}</strong></Link>)}
+    </div>
+    <div className="sa-directory">
+      <input type="search" className="sa-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={ar?"ابحث عن قسم…":"Find a section…"} aria-label={ar?"بحث الأقسام":"Search sections"} />
+      <nav aria-label={ar?"أقسام الإدارة":"Admin sections"}>{links.map(({id,icon:Icon,ar:arabic,en})=>
+        <Link key={id} href={id==="Shop"?"/admin/shop":"/admin?tab="+encodeURIComponent(id)}><Icon size={19}/><span>{ar?arabic:en}</span><ArrowUpRight size={15} className="rtl:-scale-x-100"/></Link>)}</nav>
+      {!links.length && <p role="status">{ar?"لا يوجد قسم بهذا الاسم":"No matching section"}</p>}
+    </div>
+  </div>;
 }
