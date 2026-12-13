@@ -204,7 +204,7 @@ export default async function GamesPage({ searchParams }: { searchParams: SP }) 
 
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdStringify({ "@graph": jsonLd }) }} />
-    <div className="min-h-screen bg-background pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div className="arena-player min-h-screen bg-background pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0">
       {profile ? <Topbar role={profile.role} name={profile.name} username={profile.username} avatarUrl={profile.avatar_url} avatarId={profile.avatar_id} memberPlan={profile.member_plan} /> : <Topbar role="member" name="" username="" guest />}
       <main className="mx-auto w-full max-w-[1600px] p-4 pb-0 sm:p-6 sm:pb-0 lg:p-8 lg:pb-0">
         <GamesDiscoverPage games={allGames.map(guestGameCard)} selectedSport={sport ?? "all"} profile={profile?.role === "member" ? profile : undefined} />
