@@ -47,10 +47,10 @@ export function MemberBottomNavigation({ guest = false }: { guest?: boolean }) {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs",
-                active ? "bg-[#d4ff32] text-[#081622]" : "text-slate-200 hover:bg-[#203544] hover:text-white"
+                active ? "text-[#d4ff32]" : "text-slate-200 hover:bg-[#203544] hover:text-white"
               )}
             >
-              <Icon className="h-5 w-5" aria-hidden="true" />
+              <Icon className="h-6 w-6" aria-hidden="true" />
               <span className="max-w-full truncate">{lang === "ar" ? ar : en}</span>
             </Link>
           );

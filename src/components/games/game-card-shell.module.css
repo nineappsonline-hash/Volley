@@ -494,3 +494,10 @@
 .cinematicCard :is(button,a):focus-visible{outline:2px solid #d4ff32;outline-offset:2px}
 @media(min-width:1200px){.cinematicBody{padding:12px;gap:7px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicWhen,.cinematicWhere{font-size:12px}.cinematicProgressText{font-size:11px}.cinematicPrice strong{font-size:19px}}
 @media(max-width:360px){.cinematicBody{padding:11px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicPrice strong{font-size:18px}.cinematicProgressText{font-size:11px}}
+
+@media (max-width:767px) {
+  :global(.playza-member-dashboard) .cinematicCard .cinematicPhoto {height:clamp(190px,56vw,280px);background-position:center 38%}
+  :global(.playza-member-dashboard) .cinematicCard .cinematicTint {background:linear-gradient(180deg,#06152212,#06152233 82px,#081622ed clamp(182px,53vw,265px),#081622)}
+  :global(.playza-member-dashboard) .cinematicTop {min-height:clamp(108px,30vw,155px)}
+  :global(.playza-member-dashboard) .cinematicPrice strong {color:#d4ff32;font-size:21px}
+}
