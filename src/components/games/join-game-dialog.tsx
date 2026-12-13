@@ -229,9 +229,9 @@ export function JoinGameDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto overflow-x-hidden sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
+      <DialogContent className="max-h-[calc(100dvh-24px)] w-[calc(100%-20px)] gap-3 overflow-y-auto overflow-x-hidden rounded-2xl border-[#344b5b] !bg-[#0c1c29] !text-white p-4 sm:max-w-md sm:p-5 [--background:208_44%_12%] [--card:208_44%_12%] [--foreground:210_40%_98%] [--card-foreground:210_40%_98%] [--muted:205_32%_20%] [--muted-foreground:205_22%_80%] [--border:205_27%_30%] [--input:205_27%_30%] [--primary:72_100%_60%] [--primary-foreground:208_44%_8%] [--accent:205_32%_20%] [--accent-foreground:210_40%_98%] [&_input]:text-base [&_select]:text-base" closeButtonClassName="!bg-[#203544] !text-white p-2">
+        <DialogHeader className="pe-9 text-start">
+          <DialogTitle className="text-xl font-bold leading-tight">
             {isPay
               ? t("games_share_pay_title")
               : isRent
@@ -250,7 +250,7 @@ export function JoinGameDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          {mode === "join" && <section aria-label={lang === "ar" ? "ملخص الحجز" : "Booking summary"} className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+          {mode === "join" && <section aria-label={lang === "ar" ? "ملخص الحجز" : "Booking summary"} className="space-y-2 rounded-xl border border-[#344b5b] bg-[#142635] p-3">
             <h3 className="text-base font-bold">{game.title}</h3>
             <div className="space-y-2 text-sm text-muted-foreground">
               {game.game_date && <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 shrink-0" />{game.game_date}{game.start_time ? ` · ${formatTime12h(game.start_time, lang)}` : ""}</p>}
@@ -265,7 +265,7 @@ export function JoinGameDialog({
             <p className="text-xs leading-relaxed text-muted-foreground">{t("community_leave_confirm_desc")}</p>
             {!isFree && <p className="text-xs leading-relaxed text-muted-foreground">{lang === "ar" ? "الدفع بالتحويل يحتاج إيصالًا ومراجعة. يتم تأكيد المكان عند إتمام الانضمام حسب التوفر." : "Bank and wallet transfers need a receipt and review. Your place is confirmed when joining completes, subject to availability."}</p>}
           </section>}
-          {mode === "join" && <section className="space-y-3 rounded-lg border p-3">
+          {mode === "join" && <section className="space-y-3 rounded-xl border border-[#344b5b] bg-[#142635] p-3">
             <h3 className="font-semibold">{lang === "ar" ? "ضيوفك" : "Bring guests"}</h3>
             <p className="text-xs text-muted-foreground">{isFree ? (lang === "ar" ? "المنظّم متكفّل بالتكلفة. كل ضيف بيتحسب مكان في الماتش." : "The host covers the cost. Each guest takes one player place.") : (lang === "ar" ? "إنت بتدفع عن نفسك وضيوفك. كل ضيف بيتحسب مكان في الماتش." : "You pay for yourself and your guests. Each guest takes one player place.")}</p>
             {guests.map((guest,index)=><div key={index} className="space-y-2 rounded border p-3">
@@ -309,7 +309,7 @@ export function JoinGameDialog({
 
           {!isFree && (
             <>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label={lang === "ar" ? "طرق الدفع" : "Payment methods"}>
             {PAY_METHODS.map(({ value, icon: Icon, disabled }) => {
               const selected = payMethod === value;
               return (
@@ -317,14 +317,15 @@ export function JoinGameDialog({
                   key={value}
                   type="button"
                   disabled={disabled || busy || uploading}
+                  aria-pressed={selected}
                   onClick={() => setPayMethod(value)}
-                  className={`flex flex-col items-center gap-1.5 rounded-lg border-2 px-2 py-3 text-center transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
+                  className={`flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-xl border px-2 py-3 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                     selected
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/40"
+                      ? "border-[#d4ff32] bg-[#d4ff32]/10"
+                      : "border-[#344b5b] bg-[#142635] hover:border-primary/40"
                   }`}
                 >
-                  <Icon className="h-4 w-4 text-primary" />
+                  <Icon className="h-6 w-6 text-[#d4ff32]" />
                   <span className="text-xs font-medium">
                     {t(`game_fee_method_${value}`)}
                   </span>
@@ -409,7 +410,7 @@ export function JoinGameDialog({
               <Label>{t("game_fee_receipt")}</Label>
               <label
                 className={cn(
-                  "flex h-10 w-full items-center justify-center gap-2 rounded-md border bg-card px-3 text-sm font-medium transition-colors",
+                  "flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-dashed bg-card px-3 text-sm font-medium transition-colors",
                   uploading
                     ? "cursor-wait border-input text-muted-foreground"
                     : receiptUrl
@@ -452,11 +453,11 @@ export function JoinGameDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-3 sm:gap-2">
+        <DialogFooter className="sticky bottom-0 z-10 -mx-1 gap-2 border-t border-[#344b5b] bg-[#0c1c29] px-1 pt-3 pb-[env(safe-area-inset-bottom)] sm:gap-2">
           <Button variant="outline" size="lg" className="h-12 w-full text-base sm:w-auto" onClick={() => onOpenChange(false)}>
             {t("common_cancel")}
           </Button>
-          <Button size="lg" onClick={submit} disabled={!canSubmit} className="h-12 w-full gap-1 text-base sm:w-auto">
+          <Button size="lg" onClick={submit} disabled={!canSubmit} className="h-12 w-full gap-1 rounded-xl !bg-[#d4ff32] !text-[#081622] text-base font-bold sm:w-auto">
             <Wallet className="h-4 w-4" />
             {busy
               ? t("common_saving")
