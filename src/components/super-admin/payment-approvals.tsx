@@ -3,7 +3,7 @@
 import { matchesAdminSearch } from "@/lib/admin-record-search";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, ChevronDown, Eye, Receipt, XCircle } from "lucide-react";
+import { Search, RefreshCw, CheckCircle2, ChevronDown, Eye, Receipt, XCircle } from "lucide-react";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -326,45 +326,68 @@ export function PaymentApprovals() {
   };
   const cardNote = (r: PaymentRecord) => r.method === "kashier" ? <span className="text-xs text-muted-foreground">{lang === "ar" ? "قرار الإدارة لا يخصم أو يُعيد أي مبلغ من كاشير." : "Admin review does not charge or refund Kashier payments."}</span> : null;
   const actions = (r: PaymentRecord) => (r.method === "kashier" ? !!r.orderId && (r.status === "review_required" || r.status === "awaiting_payment") : r.status === "pending") && <>
-    {r.status !== "approved" && <Button variant="outline" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, true)}><CheckCircle2 className="me-1 h-3 w-3" />{t("super_admin_fee_approve")}</Button>}
-    {r.status !== "rejected" && <Button variant="outline" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, false)}><XCircle className="me-1 h-3 w-3" />{t("super_admin_fee_reject")}</Button>}
+    {r.status !== "approved" && <Button className="bg-primary text-primary-foreground hover:bg-primary/90" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, true)}><CheckCircle2 className="me-1 h-3 w-3" />{t("super_admin_fee_approve")}</Button>}
+    {r.status !== "rejected" && <Button variant="outline" className="hover:border-red-400 hover:text-red-400" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, false)}><XCircle className="me-1 h-3 w-3" />{t("super_admin_fee_reject")}</Button>}
   </>;
 
+  const ar = lang === "ar";
+  const [query, setQuery] = useState("");
+  const normalize = (value: string) => value.trim().toLowerCase().replace(/[٠-٩]/g, d => String(d.charCodeAt(0)-1632));
+  const needle = normalize(query);
+  const payer = (r: PaymentRecord) => (r.memberId ? memberName(r.memberId) : undefined) || r.playerName || r.payerName || "—";
+  const visible = needle ? priorityRecords.filter(r => normalize([
+    payer(r), r.label, r.detail, r.key, r.orderId, r.amount, r.method,
+    ...(r.guests ?? []).map(g => g.player_name), ...r.context.map(field => field.value)
+  ].join(" ")).includes(needle)) : priorityRecords;
+  const queries = [sharesQuery, rentsQuery, subscriptionsQuery, cardOrdersQuery];
+  const refreshing = queries.some(q => q.isFetching);
+  const hint = ar ? "بحث بالاسم أو الحجز أو المبلغ" : "Search by name, booking or amount";
+
   return (
-    <div className="space-y-4">
-      <section aria-label={lang === "ar" ? "مدفوعات تحتاج موافقة" : "Payments needing approval"} className="rounded-2xl border border-primary/35 bg-card p-3 shadow-sm sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Receipt className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-bold text-foreground">{lang === "ar" ? "مدفوعات تحتاج موافقة" : "Needs approval"}</h2>
-            <span className="inline-flex min-w-7 items-center justify-center rounded-full border px-2 py-1 text-xs font-bold leading-none" style={{ color: "#FFFFFF", backgroundColor: "#1D4ED8", borderColor: "#60A5FA" }}>{pendingCount}</span>
-          </div>
-          <Button type="button" variant="outline" size="sm" disabled={cardBusy} onClick={() => void reloadPayments()}>{lang === "ar" ? "تحديث" : "Refresh"}</Button>
+    <div className="min-w-0 space-y-5">
+      <section aria-labelledby={contentId+"-queue"} className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="flex flex-wrap items-center gap-3 border-b p-4 sm:px-5">
+          <h2 id={contentId+"-queue"} className="me-auto flex items-center gap-2 text-base font-bold">
+            {ar ? "بانتظار المراجعة" : "Awaiting review"}
+            <span aria-live="polite" className="text-sm font-medium tabular-nums text-muted-foreground">{needle ? visible.length+" / " : ""}{pendingCount}</span>
+          </h2>
+          <label className="order-last flex min-h-11 w-full items-center gap-2 rounded-lg border bg-background px-3 focus-within:ring-2 focus-within:ring-ring sm:order-none sm:w-72">
+            <Search aria-hidden className="size-4 shrink-0 text-muted-foreground"/>
+            <input type="search" aria-label={hint} placeholder={hint} value={query} onChange={e=>setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none sm:text-sm"/>
+          </label>
+          <Button variant="outline" className="min-h-11 gap-2" disabled={cardBusy || refreshing} onClick={() => void reloadPayments()}>
+            <RefreshCw className={refreshing ? "size-4 motion-safe:animate-spin" : "size-4"}/>{ar ? "تحديث" : "Refresh"}
+          </Button>
         </div>
-        <p className="mb-3 text-xs text-muted-foreground">{lang === "ar" ? "المعاملات التي تحتاج قرارًا من الإدارة تظهر هنا تلقائيًا. معاملات كاشير غير المؤكدة لا يمكن اعتمادها من هذه القائمة." : "Payments needing an admin decision appear here automatically. Unverified Kashier checkouts cannot be approved here."}</p>
-        {sharesQuery.isLoading || rentsQuery.isLoading || subscriptionsQuery.isLoading || cardOrdersQuery.isLoading ? (
-          <p className="py-4 text-sm text-muted-foreground">{lang === "ar" ? "جارٍ تحميل المدفوعات…" : "Loading payments…"}</p>
-        ) : priorityRecords.length === 0 ? (
-          <p className="rounded-xl border border-border bg-muted/30 px-4 py-5 text-sm text-muted-foreground">{lang === "ar" ? "مفيش مدفوعات محتاجة موافقة حاليًا." : "No payments need approval right now."}</p>
-        ) : (
-          <div className="space-y-2">
-            {priorityRecords.map(r => (
-              <article key={r.key} className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-foreground">{r.detail}</span>{statusBadge(r.status)}</div>
-                  <p className="text-sm text-muted-foreground">{r.label} · {(r.memberId ? memberName(r.memberId) : undefined) ?? r.playerName ?? "—"}</p>
-                  <PaymentGuestSummary record={r} language={lang} />
-                  <p className="text-xs text-muted-foreground">{format(new Date(r.createdAt), "MMM d, yyyy · h:mm a", { locale })}{r.method && <> · {r.method}</>}</p>
-                  {r.receiptUrl && <Button type="button" variant="ghost" size="sm" disabled={openingReceipt !== null} onClick={() => void handleViewReceipt(r)}><Eye className="me-1 h-4 w-4" />{t("super_admin_fee_view_receipt")}</Button>}
+        <QueryState queries={[sharesQuery, rentsQuery, subscriptionsQuery, cardOrdersQuery]}>
+          {!visible.length ? <div role="status" className="flex flex-col items-center gap-3 px-4 py-10 text-center text-sm text-muted-foreground">
+            {needle ? <>{ar ? "مفيش نتائج مطابقة" : "No matching payments"}<Button variant="outline" onClick={()=>setQuery("")}>{ar ? "مسح البحث" : "Clear search"}</Button></> :
+              <><CheckCircle2 className="size-7"/>{ar ? "تمت مراجعة كل المدفوعات المتاحة" : "No payments awaiting review"}</>}
+          </div> :
+          <div className="divide-y">
+            {visible.map(r => (
+              <article key={r.key} className="grid min-w-0 gap-3 p-4 transition-colors hover:bg-muted/20 sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
+                <div className="min-w-0 space-y-1.5 [overflow-wrap:anywhere]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="text-base font-bold"><bdi>{payer(r)}</bdi></h3>
+                    <strong className="whitespace-nowrap text-lg tabular-nums">{money(r.amount)}</strong>
+                  </div>
+                  <p className="text-sm">{r.label}{!!r.guests?.length && <span className="ms-2 text-muted-foreground">+{r.guests.length} {ar ? "ضيوف" : "guests"}</span>}</p>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    {r.method && <>{t(`game_fee_method_${r.method}` as any)} · </>}
+                    <time dateTime={r.createdAt}>{format(new Date(r.createdAt), "MMM d, yyyy · h:mm a", {locale})}</time>
+                  </p>
+                  {r.status === "review_required" && <div>{statusBadge(r.status)} {cardNote(r)}</div>}
+                  <PaymentPurpose record={r} language={lang} compact />
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <strong className="me-auto text-base text-foreground sm:me-3">{money(r.amount)}</strong>
+                <div className="flex flex-wrap items-center gap-2 xl:ms-5 [&_button]:min-h-11 [&_button]:grow [&_button]:rounded-lg [&_button]:px-3 [&_button]:text-sm">
+                  {r.receiptUrl && <Button type="button" variant="outline" disabled={openingReceipt !== null} onClick={() => void handleViewReceipt(r)}><Eye className="me-1 size-4"/>{ar ? "الإيصال" : "Receipt"}</Button>}
                   {actions(r)}
                 </div>
               </article>
             ))}
-          </div>
-        )}
+          </div>}
+        </QueryState>
       </section>
     <Card>
       <CardHeader className="pb-3">
@@ -372,7 +395,6 @@ export function PaymentApprovals() {
           <button type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(!expanded)} className="flex w-full items-center gap-2 rounded text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Receipt className="h-4 w-4 text-primary" />
           {t("super_admin_payments_title")}
-          {pendingCount > 0 && <span className="inline-flex min-w-7 items-center justify-center rounded-full border px-2 py-1 text-xs font-bold leading-none" style={{ color: "#FFFFFF", backgroundColor: "#1D4ED8", borderColor: "#60A5FA" }}>{pendingCount}</span>}
           <ChevronDown className={`ms-auto h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
         </CardTitle>
@@ -626,14 +648,14 @@ export function PaymentApprovals() {
   );
 }
 
-function PaymentPurpose({ record, language }: { record: PaymentRecord; language: string }) {
+function PaymentPurpose({ record, language, compact }: { compact?: boolean; record: PaymentRecord; language: string }) {
   const ar = language === "ar";
   const money = (amount: number) => formatMoneyShort(amount, language as "en" | "ar");
   return <div className="mt-2 min-w-0 space-y-2 text-xs">
     <p className="whitespace-normal break-words text-sm font-semibold leading-relaxed">{record.detail}</p>
-    <PaymentGuestSummary record={record} language={language} />
-    <details className="group/purpose rounded-xl border bg-muted/20">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3 py-2.5 font-semibold text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">{ar ? "تفاصيل الدفع" : "Payment details"}<ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open/purpose:rotate-180 motion-reduce:transition-none" aria-hidden="true" /></summary>
+    {!compact && <PaymentGuestSummary record={record} language={language} />}
+    <details className={compact ? "group/purpose" : "group/purpose rounded-xl border bg-muted/20"}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-2 py-2.5 font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">{ar ? "تفاصيل الدفع" : "Payment details"}<ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open/purpose:rotate-180 motion-reduce:transition-none" aria-hidden="true" /></summary>
       <div className="space-y-4 border-t p-3 text-start">
         <section className="space-y-2">
           <h4 className="text-xs font-bold">{ar ? "تفاصيل الحجز" : "Booking details"}</h4>
