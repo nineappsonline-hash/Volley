@@ -12,9 +12,7 @@ import type { Venue } from "@/lib/types";
 import { PaymentApprovals } from "./payment-approvals";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { PageHeader } from "@/components/shared/page-header";
 import { createClient } from "@/lib/supabase/client";
 import { useAllAcademies, usePlaygroundOwnerApprovals } from "@/lib/queries";
 import { useI18n } from "@/lib/i18n";
@@ -56,15 +54,27 @@ export function ApprovalsPage() {
     },
     onError: error => toast.error(errorMessage(error, t("common_error"))),
   });
-  return <div className="space-y-6">
-    <PageHeader title={t("nav_approvals")} subtitle={t("approvals_description")} />
-    <div className="sa-tabs">
-      <Button variant="outline" asChild><Link href="/admin/shop?tab=orders">{lang === "ar" ? "طلبات المتجر" : "Shop orders"}</Link></Button>
-      <Button aria-pressed={section === "payments"} variant={section === "payments" ? "default" : "outline"} onClick={() => setSection("payments")}>{t("approvals_payments")}</Button>
-      <Button aria-pressed={section === "playgrounds"} variant={section === "playgrounds" ? "default" : "outline"} onClick={() => setSection("playgrounds")}>{t("nav_playgrounds")} {venues && <Badge variant="secondary" className="ms-2">{venues.length}</Badge>}</Button>
-      <Button aria-pressed={section === "owners"} variant={section === "owners" ? "default" : "outline"} onClick={() => setSection("owners")}>{t("approvals_owners")} {ownerApplications && <Badge variant="secondary" className="ms-2">{ownerApplications.length}</Badge>}</Button>
-      <Button aria-pressed={section === "payouts"} variant={section === "payouts" ? "secondary" : "outline"} onClick={()=>setSection("payouts")}>{lang === "ar" ? "مستحقات الملاعب" : "Court payouts"}</Button>
+  const ar = lang === "ar";
+  return <div className="min-w-0 space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-bold">{t("nav_approvals")}</h1>
+      <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground" href="/admin/shop?tab=orders">
+        {ar ? "طلبات المتجر" : "Shop orders"} <span aria-hidden>{ar ? "←" : "→"}</span>
+      </Link>
     </div>
+    <nav aria-label={t("nav_approvals")} className="grid grid-cols-2 gap-x-3 border-b sm:flex sm:flex-wrap sm:gap-x-6">
+      {([
+        ["payments", t("approvals_payments"), undefined],
+        ["playgrounds", t("nav_playgrounds"), venues?.length],
+        ["owners", t("approvals_owners"), ownerApplications?.length],
+        ["payouts", ar ? "مستحقات الملاعب" : "Court payouts", undefined],
+      ] as const).map(([key,label,count]) => (
+        <button key={key} type="button" aria-pressed={section === key} onClick={() => setSection(key)}
+          className="flex min-h-12 items-center justify-center gap-2 border-b-2 border-transparent py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground">
+          {label}{!!count && <span className="text-xs tabular-nums">{count}</span>}
+        </button>
+      ))}
+    </nav>
     {section === "payouts" ? <CourtPayouts admin /> : section === "owners" ? (
       <OwnerApprovals />
     ) : section === "payments" ? <PaymentApprovals /> : <div className="space-y-4">
