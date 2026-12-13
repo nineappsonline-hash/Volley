@@ -101,3 +101,28 @@
 .section .booking{background:#d4ff32;border-color:#d4ff32;color:#081622!important}.section .actions .directions,.section .share :global(button){background:#142635!important;border-color:#516675!important;color:#f4f7fa!important}.section .actions .directions:hover,.section .share :global(button:hover){background:#233a49!important}
 .section .empty{background:#142635;border-color:#425766;border-radius:16px}.section .empty p{color:#c4d3de}.section .empty a{background:#d4ff32;color:#081622;font-size:15px;min-height:44px;border-radius:10px}
 @media(max-width:650px){.section .actions{grid-template-columns:repeat(2,minmax(0,1fr))}.section .booking{grid-column:1/-1}.section .share{grid-column:auto}.section .body{padding:14px}.section .title{font-size:25px}.section .playerText{font-size:13px}.section .meta{display:flex;gap:8px 12px;font-size:14px}.section .eyebrow{font-size:20px}}
+
+@keyframes revealPanel {from{opacity:.35;translate:0 10px}to{opacity:1;translate:0 0}}
+.section .card {box-shadow:0 18px 38px -15px #000b,0 4px 10px #010c1555,inset 0 1px #ffffff14;border-color:#a1cfea38;border-radius:20px}
+.section .booking {box-shadow:inset 0 1px #ffffff42,0 5px 14px #0003}
+@media(prefers-reduced-motion:no-preference){
+  .section .card {animation:revealPanel .42s cubic-bezier(.2,.7,.25,1);transition:transform .28s ease,border-color .24s,box-shadow .28s}
+  .section .booking {transition:transform .16s,box-shadow .22s,background-color .2s}
+  .section .booking:active {transform:scale(.965)}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .section .card:hover {transform:translateY(-4px);border-color:#b9ed7977;box-shadow:0 22px 42px -14px #000d,0 0 22px #bbff3012}
+  .section .booking:hover {transform:translateY(-2px);box-shadow:0 6px 18px #caff3029,inset 0 1px #fffa}
+}
+
+:global(.playza-member-dashboard) .section .card[data-sport] {box-shadow:0 18px 38px -15px #000b,0 4px 10px #010c1555,inset 0 1px #ffffff14;border-radius:22px;border:1px solid #7499ae55}
+.section .card .photo {opacity:1;filter:none;background-size:cover;background-position:center 31%}
+:global(.playza-member-dashboard) .section .card .shade {background:linear-gradient(90deg,#061522 0%,#061522e8 30%,#06152222 82%),linear-gradient(0deg,#061522e8,transparent 53%)}
+.section .card .body {padding:clamp(18px,2.3vw,36px);gap:14px}
+.section .card .title {font-size:clamp(25px,2.6vw,42px);text-shadow:0 2px 12px #0008;line-height:1.18}
+.section .card .eyebrow {color:#dcff6a;font-size:16px}
+@media(max-width:760px){
+ .section .card .photo {height:200px;background-position:center top}
+ :global(.playza-member-dashboard) .section .card .shade {background:linear-gradient(180deg,#06152280,transparent 50px,#081622ee 164px,#081622 200px)}
+ .section .card .eyebrow {margin-bottom:80px;text-shadow:0 2px 4px #000}
+}
