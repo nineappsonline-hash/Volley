@@ -1,29 +1,18 @@
 "use client";
 import Link from "next/link";
-import Image from "next/image";
+import { ArrowUpRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import styles from "./academies-home-banner.module.css";
 
-/** Home discovery promotion using the approved sports academies artwork. */
 export function AcademiesHomeBanner() {
   const { lang } = useI18n();
-  return (
-    <section className={styles.section} aria-label={lang === "ar" ? "اكتشف أكاديميات الكرة الطائرة وكرة السلة والتنس" : "Explore volleyball, basketball and tennis academies"}>
-      <Link
-        href="/academies"
-        className={styles.link}
-        aria-label={lang === "ar" ? "تصفح الأكاديميات الرياضية وبرامج التدريب" : "Explore sports academies and training programs"}
-      >
-        <Image
-          src="/images/academies/home-academies-banner.webp"
-          width={2172}
-          height={724}
-          alt={lang === "ar" ? "أكاديميات وتدريب الكرة الطائرة وكرة السلة والتنس" : "Academies and training for volleyball, basketball and tennis"}
-          className={styles.image}
-          sizes="(max-width: 640px) 100vw, (max-width: 1600px) 90vw, 1400px"
-          quality={90}
-        />
-      </Link>
-    </section>
-  );
+  const ar = lang === "ar";
+  return <section className={styles.section} dir={ar ? "rtl" : "ltr"} aria-labelledby="academy-home-banner-title">
+    <div className={styles.copy}>
+      <h2 id="academy-home-banner-title">{ar ? <>أكاديميات <em>وتدريب</em></> : <>Academies <em>&amp; Training</em></>}</h2>
+      <p>{ar ? "انضم لأفضل أكاديميات الكرة الطائرة وكرة السلة والتنس." : "Join top academies for volleyball, basketball and tennis."}</p>
+      <Link href="/academies" className={styles.cta}>{ar ? "اكتشف الأكاديميات" : "Explore Academies"}<ArrowUpRight size={20} aria-hidden="true"/></Link>
+    </div>
+    <div className={styles.art} aria-hidden="true"><span/><span/><span/></div>
+  </section>;
 }

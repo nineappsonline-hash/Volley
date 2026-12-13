@@ -229,3 +229,6 @@
 .teaser:before{display:none}
 @media(max-width:1000px){.shop .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.shop{padding:12px 12px 90px}.shop .hero{padding:14px;min-height:160px;gap:10px}.shop .heroTitle{font-size:25px}.shop .grid,.shop .checkout{grid-template-columns:1fr;gap:12px}.shop .photo,.shop .shopUnavailable{height:240px}.shop .filterChips{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.shop .filterChip{flex-shrink:0}.shop .panel{padding:14px}.shop .heroBadge{font-size:9px}.teaserCopy{min-height:0}.teaserArtwork{min-height:130px;height:130px}}
+
+/* Match all home promotional artwork to Arena navy. */
+.teaserProducts{filter:grayscale(1) brightness(.9)}.teaser .teaserCopy p{color:#dce7ef}.teaser a.teaserCta{color:#081622;background:#d4ff32;border-color:#d4ff32;font-size:16px;min-height:48px;border-radius:10px}.teaser .teaserCopy h2 em,.teaserStroke{color:#d4ff32}.teaserStroke{background:#d4ff32}.teaser{max-width:1360px}
