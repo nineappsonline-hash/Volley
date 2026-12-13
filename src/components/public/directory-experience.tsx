@@ -7,7 +7,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, Clock3, MapPin, Search, Trophy, Volleyball, LandPlot, GraduationCap, UsersRound, Plus } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { AppLogo } from "@/components/shared/app-logo";
+import { Topbar } from "@/components/layout/topbar";
+import { MemberBottomNavigation } from "@/components/layout/member-bottom-navigation";
+import { PlayzaFooter } from "@/components/shared/playza-footer";
 import { publicGamePath } from "@/lib/game-discovery";
 import { sportToSlug } from "@/lib/sport-slugs";
 import { formatTime12h } from "@/lib/constants";
@@ -64,7 +66,7 @@ export function DirectoryExperience(props: Props) {
     ? [...new Set(props.teams.map(t => t.sport?.name).filter((x):x is string => !!x))]
     : [...new Set(props.availableSports ?? (kind === "games" ? props.games.map(g => g.sport) : kind === "tournaments" ? props.tournaments.map(t => t.sport).filter((x):x is string => !!x) : props.courts.map(c => c.sport?.name).filter((x):x is string => !!x)))];
   const chosen = kind === "academies" ? academySport : props.selectedSport ?? "";
-  const filterHref = (sport: string) => sport ? `/${kind}?sport=${encodeURIComponent(sportToSlug(sport))}` : `/${kind}`;
+  const filterHref = (sport: string) => sport ? `${kind === "courts" && ar ? "/ar" : ""}/${kind}?sport=${encodeURIComponent(sportToSlug(sport))}` : `${kind === "courts" && ar ? "/ar" : ""}/${kind}`;
 
   const games = props.kind !== "games" ? [] : props.games.filter(g => matches([g.title,g.sport,g.location,g.area,g.playground?.name,g.playground?.area].join(" ")));
   const courts = props.kind !== "courts" ? [] : props.courts.filter(c => matches([c.name,c.address,c.area,c.governorate,c.sport?.name].join(" ")));
@@ -72,14 +74,8 @@ export function DirectoryExperience(props: Props) {
   const tournaments = props.kind !== "tournaments" ? [] : props.tournaments.filter(t => matches([t.name,t.sport,t.venue?.name,t.academy?.name,t.academy?.area].join(" ")));
   const count = kind === "games" ? games.length : kind === "courts" ? courts.length : kind === "academies" ? teams.length : tournaments.length;
 
-  return <main className={styles.page} lang={lang} dir={ar ? "rtl" : "ltr"}>
-    <header className={styles.header}><div className={styles.headerInner}>
-      <Link href="/" className={styles.logo} aria-label="Playza"><AppLogo className="w-28" /></Link>
-      <nav className={styles.navigation} aria-label={copy("Main navigation", "القائمة الرئيسية")}>
-        {nav.map(item => <Link href={item.href} key={item.href} aria-current={item.href === `/${kind}` ? "page" : undefined}>{item[lang]}</Link>)}
-      </nav>
-      <Link href="/games" className={styles.book}><Plus size={17}/>{copy("Book a game", "حجز مباراة")}</Link>
-    </div></header>
+  return <main className={styles.page} data-kind={kind} lang={lang} dir={ar ? "rtl" : "ltr"}>
+    <Topbar role="member" name="" username="" guest />
     <div className={styles.shell}>
       <section className={styles.hero} aria-labelledby="directory-title">
         <div className={styles.heroText}>
@@ -113,7 +109,7 @@ export function DirectoryExperience(props: Props) {
         <div className={kind === "games" ? styles.gameGrid : styles.grid}>
           {props.kind === "games" && games.map(g => <GameCardShell key={g.id} game={guestGameCard(g)} joined={false} layout="cinematic" detailsHref={publicGamePath(g.id)} deferPhotoLoading />)}
           {props.kind === "courts" && courts.map(c => <article key={c.id} className={styles.card}>
-            <div className={styles.cardTop}><span className={styles.badge}>{sportLabel(c.sport?.name ?? "Sports",ar)}</span><span className={styles.status}>{copy("Court", "ملعب")}</span></div>
+            <div className={styles.cardPhoto} style={{backgroundImage:`url("/images/match-cards/${["volleyball","basketball","tennis","padel","beach-volleyball"].includes(sportToSlug(c.sport?.name ?? "Volleyball")) ? sportToSlug(c.sport?.name ?? "Volleyball") : "volleyball"}.webp")`}} aria-hidden="true"/><div className={styles.cardTop}><span className={styles.badge}>{sportLabel(c.sport?.name ?? "Sports",ar)}</span><span className={styles.status}>{copy("Court", "ملعب")}</span></div>
             <h2>{c.name}</h2><p className={styles.meta}><MapPin size={14} style={{display:"inline",verticalAlign:"middle"}}/> {shortenPlace([c.area,c.governorate])}</p>
             {c.address && <p className={styles.meta}>{c.address}</p>}
             <div className={styles.cardBottom}><strong className={styles.price}>{c.booking_price?.full_court != null ? copy(`EGP ${c.booking_price.full_court} / hour`,`${c.booking_price.full_court} جنيه / ساعة`) : copy("See prices", "شوف الأسعار")}</strong><Link href={`/p/${encodeURIComponent(c.id)}`} className={styles.action}>{copy("Court details", "تفاصيل الملعب")}<ArrowUpRight size={16}/></Link></div>
@@ -124,10 +120,10 @@ export function DirectoryExperience(props: Props) {
             <div className={styles.cardBottom}><strong className={styles.price}>{copy("Training", "تدريبات")}</strong><Link href={`/a/${t.academy.slug}`} className={styles.action}>{copy("Academy details", "تفاصيل الأكاديمية")}<ArrowUpRight size={16}/></Link></div>
           </article>)}
           {props.kind === "tournaments" && tournaments.map(t => <article key={t.id} className={styles.card}>
-            <div className={styles.cardTop}><span className={styles.badge}>{sportLabel(t.sport ?? "Sports",ar)}</span><span className={styles.status}>{t.status === "upcoming" ? copy("Upcoming", "قادمة") : t.status === "in_progress" ? copy("In progress", "جارية") : t.status === "completed" ? copy("Completed", "انتهت") : copy("Canceled", "ملغاة")}</span></div>
+            <div className={styles.cardPhoto} style={{backgroundImage:`url("/images/match-cards/${["volleyball","basketball","tennis","padel","beach-volleyball"].includes(sportToSlug(t.sport ?? "Volleyball")) ? sportToSlug(t.sport ?? "Volleyball") : "volleyball"}.webp")`}} aria-hidden="true"/><div className={styles.cardTop}><span className={styles.badge}>{sportLabel(t.sport ?? "Sports",ar)}</span><span className={styles.status}>{t.status === "upcoming" ? copy("Upcoming", "قادمة") : t.status === "in_progress" ? copy("In progress", "جارية") : t.status === "completed" ? copy("Completed", "انتهت") : copy("Canceled", "ملغاة")}</span></div>
             <h2>{t.name}</h2><p className={styles.meta}><MapPin size={14} style={{display:"inline",verticalAlign:"middle"}}/> {shortenPlace([t.venue?.name,t.academy?.area,t.academy?.governorate])}</p>
             <div className={styles.details}><span><CalendarDays size={14}/>{dateLabel(t.start_date,ar)}</span>{t.max_participants != null && <span><UsersRound size={14}/>{t.participant_count}/{t.max_participants}</span>}</div>
-            <div className={styles.cardBottom}><strong className={styles.price}>{Number(t.participant_fee ?? 0) > 0 ? copy(`EGP ${t.participant_fee}`,`${t.participant_fee} جنيه`) : copy("Free entry", "دخول مجاني")}</strong><Link href={t.academy?.slug ? `/a/${t.academy.slug}` : "/academies"} className={styles.action}>{copy("Details", "التفاصيل")}<ArrowUpRight size={16}/></Link></div>
+            <div className={styles.cardBottom}><strong className={styles.price}>{t.participant_fee == null ? copy("See entry fee", "استفسر عن الرسوم") : Number(t.participant_fee) > 0 ? copy(`EGP ${t.participant_fee} / player`,`${t.participant_fee} جنيه / لاعب`) : copy("Free entry", "دخول مجاني")}</strong><Link href={t.academy?.slug ? `/a/${t.academy.slug}` : "/academies"} className={styles.action}>{copy("Details", "التفاصيل")}<ArrowUpRight size={16}/></Link></div>
           </article>)}
         </div>}
       </section>
@@ -135,5 +131,7 @@ export function DirectoryExperience(props: Props) {
         {nav.filter(item => item.href !== `/${kind}` && item.href !== "/").map(item => <Link key={item.href} href={item.href}>{item[lang]}</Link>)}
       </nav>
     </div>
+    <PlayzaFooter />
+    <MemberBottomNavigation guest />
   </main>;
 }
