@@ -965,3 +965,9 @@
 :global(.playza-member-dashboard) .premiumCategoryDescription{color:#dce7ef}
 :global(.playza-member-dashboard) .premiumCategoryArrow{background:#d4ff32;color:#081622;width:44px;height:44px;border-radius:10px}
 @media(max-width:600px){:global(.playza-member-dashboard) .premiumCategory{min-height:190px;padding:14px}:global(.playza-member-dashboard) .premiumCategoryContent strong{font-size:20px}}
+
+/* Arena sport selectors: neutral navy, not legacy violet. */
+:global(html) :global(.playza-member-dashboard) .sports>button:not([aria-pressed="true"]){background:#142635!important;border-color:#425766!important;color:#f4f7fa!important}
+:global(html) :global(.playza-member-dashboard) .sports>button[aria-pressed="true"],:global(html) :global(.playza-member-dashboard) .sports>button:hover{background:#d4ff32!important;border-color:#d4ff32!important;color:#081622!important}
+:global(html) :global(.playza-member-dashboard) .sports>button{font-size:14px!important;min-height:44px}
+:global(html) :global(.playza-member-dashboard) .sportsHeader h2{color:#f4f7fa!important}

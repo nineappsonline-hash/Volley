@@ -26,23 +26,23 @@ export function AndroidAppHomeBanner() {
     <section
       aria-labelledby="playza-android-heading"
       dir={ar ? "rtl" : "ltr"}
-      className="relative isolate my-5 overflow-hidden rounded-[20px] border border-[#7644a1]/50 bg-[#32105d] text-white shadow-[0_8px_28px_rgba(36,10,65,0.16)] sm:my-7"
+      className="relative isolate my-5 overflow-hidden rounded-[20px] border border-[#425766]/50 bg-[#142635] text-white shadow-[0_8px_28px_rgba(36,10,65,0.16)] sm:my-3"
     >
-      <div aria-hidden="true" className="pointer-events-none absolute -end-12 -top-28 h-64 w-64 rounded-full border-[42px] border-[#793aaf]/25" />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-1/3 w-1/3 bg-gradient-to-r from-transparent via-[#581c88]/35 to-transparent" />
-      <div className="relative flex min-h-[148px] flex-col justify-center gap-4 px-5 py-5 sm:min-h-[124px] sm:flex-row sm:items-center sm:gap-6 sm:px-8 sm:py-4 lg:min-h-[126px] lg:px-10">
+      <div aria-hidden="true" className="pointer-events-none absolute -end-12 -top-28 h-64 w-64 rounded-full border-[42px] border-[#344b5b]/25" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-1/3 w-1/3 bg-gradient-to-r from-transparent via-[#203544]/35 to-transparent" />
+      <div className="relative flex min-h-[100px] flex-col justify-center gap-4 px-5 py-5 sm:min-h-[82px] sm:flex-row sm:items-center sm:gap-6 sm:px-8 sm:py-4 lg:min-h-[82px] lg:px-10">
         <div className="flex min-w-0 flex-1 items-center gap-3.5 sm:gap-5">
           <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[15px] bg-white p-2 shadow-[0_3px_14px_rgba(0,0,0,.18)] sm:h-[64px] sm:w-[64px] sm:rounded-[18px] sm:p-2.5" aria-hidden="true">
             <GooglePlayMark className="h-full w-full" />
           </span>
           <div className="min-w-0">
-            <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[.13em] text-[#caff32] sm:text-[11px]">
+            <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[.13em] text-[#d4ff32] sm:text-[11px]">
               {ar ? "تطبيق Playza للأندرويد" : "PLAYZA FOR ANDROID"}
             </p>
             <h2 id="playza-android-heading" className="text-[clamp(19px,2.25vw,29px)] font-extrabold leading-tight tracking-tight text-white">
-              {ar ? <>ماتشك الجاي <span className="text-[#caff32]">في جيبك!</span></> : <>Your next game. <span className="text-[#caff32]">In your pocket.</span></>}
+              {ar ? <>ماتشك الجاي <span className="text-[#d4ff32]">في جيبك!</span></> : <>Your next game. <span className="text-[#d4ff32]">In your pocket.</span></>}
             </h2>
-            <p className="mt-1 text-[12px] leading-5 text-[#e7d7fb] sm:text-sm">
+            <p className="mt-1 text-[12px] leading-5 text-[#c4d3de] sm:text-sm">
               {ar ? "اكتشف الماتشات واحجز مكانك بسهولة من التطبيق." : "Find games, book your spot and play more."}
             </p>
           </div>
@@ -52,7 +52,7 @@ export function AndroidAppHomeBanner() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={ar ? "حمّل تطبيق Playza من Google Play، يفتح في نافذة جديدة" : "Download Playza from Google Play, opens in a new tab"}
-          className="inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-3 rounded-xl bg-[#caff32] px-5 py-3 text-sm font-extrabold text-[#281044] transition-colors hover:bg-[#ddff73] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto sm:min-w-[208px]"
+          className="inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-3 rounded-xl bg-[#d4ff32] px-5 py-3 text-base font-extrabold text-[#081622] transition-colors hover:bg-[#ddff73] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto sm:min-w-[208px]"
         >
           <GooglePlayMark className="h-[22px] w-[22px]" />
           <span>{ar ? "حمّل من Google Play" : "Get it on Google Play"}</span>
