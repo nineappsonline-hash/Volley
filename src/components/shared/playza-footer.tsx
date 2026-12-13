@@ -34,10 +34,8 @@ export function PlayzaFooter({ fullBleed = false }: { fullBleed?: boolean } = {}
       data-playza-footer
       dir={dir}
       className={`min-w-0 max-w-none border-t border-[#344b5b]/50 bg-[#081622] pb-[calc(6rem+env(safe-area-inset-bottom))] text-[#f4f7fa] lg:pb-0 ${fullBleed
-        // On phones the parent page has 16px horizontal padding. Expand by that
-        // padding on both sides instead of using w-screen + left/translate
-        // (which overflows RTL pages and leaves white space on the right).
-        ? "-mx-4 w-[calc(100%+2rem)] sm:-mx-6 sm:w-[calc(100%+3rem)] lg:relative lg:left-1/2 lg:mx-0 lg:w-screen lg:-translate-x-1/2"
+        // Extend the paint without making the footer wider than its container in RTL.
+        ? "w-full shadow-[0_0_0_100vmax_#081622] [clip-path:inset(0_-100vmax)]"
         : "mt-12 w-full"}`}
     >
       <div className="mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-x-4 gap-y-4 px-4 pb-4 pt-5 sm:grid-cols-[1.6fr_1fr_1fr] sm:gap-8 sm:px-8 sm:pb-8 sm:pt-7">
