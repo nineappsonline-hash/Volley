@@ -188,3 +188,6 @@
  .directions{flex-basis:100%}
  .availability{padding:9px 0;margin-top:9px}
 }
+
+.art{filter:grayscale(1);mix-blend-mode:luminosity}
+.hero{background:linear-gradient(120deg,#0f4259,#081622)}

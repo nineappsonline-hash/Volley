@@ -24,7 +24,7 @@ const GET = () => modules['@/lib/social-image'].createSocialImage(game);
   assert.equal(website.readUInt32BE(16), 1200);
   assert.equal(website.readUInt32BE(20), 630);
   assert.ok(fs.readFileSync('src/lib/seo.ts', 'utf8').includes('/og-playza-v2.png'));
-  for (const file of ['src/app/games/page.tsx', 'src/app/games/[id]/page.tsx']) assert.ok(fs.readFileSync(file, 'utf8').includes('&v=7'));
+  for (const file of ['src/app/games/page.tsx', 'src/app/games/[id]/page.tsx']) assert.ok(fs.readFileSync(file, 'utf8').includes('&v=8'));
   const sports = Object.values(modules['@/lib/sport-slugs'].SPORT_SLUGS);
   const images = new Map();
   for (const sport of [null, ...sports, 'Unknown Sport']) {

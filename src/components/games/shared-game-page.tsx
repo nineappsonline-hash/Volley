@@ -78,7 +78,7 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
         <div className={styles.body}>
           <div className={styles.details}>
             <div className={styles.detail}><span className={styles.detailIcon}><CalendarDays size={18}/></span><div><span className={styles.detailLabel}>{ar ? "التاريخ" : "DATE"}</span><strong>{labelDate}</strong></div></div>
-            <div className={styles.detail}><span className={styles.detailIcon}><Clock3 size={18}/></span><div><span className={styles.detailLabel}>{ar ? "الوقت" : "TIME"}</span><strong dir="ltr">{formatTime12h(game.start_time, lang)} – {formatTime12h(endTime, lang)}{nextDay && " (+1)"}</strong></div></div>
+            <div className={styles.detail}><span className={styles.detailIcon}><Clock3 size={18}/></span><div><span className={styles.detailLabel}>{ar ? "الوقت" : "TIME"}</span><strong dir="ltr"><bdi dir="ltr">{formatTime12h(game.start_time, lang)}</bdi> – <bdi dir="ltr">{formatTime12h(endTime, lang)}</bdi>{nextDay && " (+1)"}</strong></div></div>
             <div className={styles.detail}><span className={styles.detailIcon}><MapPin size={18}/></span><div><span className={styles.detailLabel}>{ar ? "المكان" : "LOCATION"}</span><strong dir="auto">{game.map_label}</strong></div></div>
           </div>
           <section className={styles.availability} aria-label={ar ? "السعر والحضور" : "Price and attendance"}>

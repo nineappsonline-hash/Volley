@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props) {
   const game = await getPublicGame((await params).id);
   if (!game) notFound();
   const metadata = publicGameMetadata(game);
-  const preview = `${SITE_URL}/og/game?code=${game.id}&v=7`;
+  const preview = `${SITE_URL}/og/game?code=${game.id}&v=8`;
   return {
     ...metadata,
     openGraph: { ...metadata.openGraph, siteName: "Playza", locale: "en_US", images: [{ url: preview, width: 1200, height: 630, alt: game.title }] },

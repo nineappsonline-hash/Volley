@@ -50,9 +50,9 @@ export async function createSocialImage(game: PreviewGame | null) {
             <span style={{ color: "#D4E7EF", fontSize: 16, letterSpacing: 2 }}>PLAYZA.LIFE</span>
           </div>
           <div style={{ display: "flex", marginTop: 28, color: PLAYZA.lime, fontSize: 20, fontWeight: 700, letterSpacing: 2 }}>{shorten(game.sport.toUpperCase(), 28)} · {game.is_public ? "PUBLIC GAME" : "PRIVATE INVITE"}</div>
-          <div style={{ display: "flex", fontSize: arabic(title) ? 46 : title.length > 36 ? 44 : 60, fontWeight: 700, lineHeight: 1.1, marginTop: 14, height: 140, overflow: "hidden", width: 750, flexDirection: arabic(title) ? "row-reverse" : "row", flexWrap: "wrap", alignContent: "flex-start", columnGap: 10 }}>{words(title)}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 14 }}>
-            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke={PLAYZA.lime} strokeWidth="1.8"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
+          <div style={{ display: "flex", fontSize: arabic(title) ? 46 : title.length > 36 ? 44 : 60, fontWeight: 700, lineHeight: 1.1, marginTop: 14, maxHeight: 140, overflow: "hidden", width: 750, flexDirection: arabic(title) ? "row-reverse" : "row", flexWrap: "wrap", alignContent: "flex-start", columnGap: 10 }}>{words(title)}</div>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginTop: 26 }}>
+            <svg style={{marginTop:6}} width="25" height="25" viewBox="0 0 24 24" fill="none" stroke={PLAYZA.lime} strokeWidth="1.8"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
             <div style={{ display: "flex", width: 695, height: 88, fontSize: 29, color: "#D4E7EF", lineHeight: 1.25, flexDirection: arabic(game.map_label) ? "row-reverse" : "row", flexWrap: "wrap", columnGap: 7, overflow: "hidden" }}>{words(shorten(game.map_label || "Location in game details", 52))}</div>
           </div>
         </div>
