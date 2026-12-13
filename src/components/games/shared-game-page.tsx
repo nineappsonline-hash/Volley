@@ -42,7 +42,7 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
   const inviteUrl = `${SITE_URL}${invitePath}`;
   const labelDate = game ? new Intl.DateTimeFormat(ar ? AR_NUMERIC_LOCALE : "en-GB", { dateStyle: "medium", timeZone: "Africa/Cairo" }).format(new Date(`${game.game_date}T12:00:00Z`)) : "";
   const sportSlug = game?.sport.toLowerCase().replace(/\s+/g, "-") ?? "volleyball";
-  const artSport = ["volleyball", "beach-volleyball", "basketball", "tennis", "padel"].includes(sportSlug) ? sportSlug : "volleyball";
+  const artSport = ["volleyball", "beach-volleyball", "basketball", "tennis", "padel"].includes(sportSlug) ? sportSlug : "";
 
   async function copyInvite() {
     setCopyFailed(false);
@@ -65,14 +65,12 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
     {!game ? <section className={styles.empty}>{t("games_invite_invalid")}</section> : <>
       <article className={styles.card}>
         <div className={styles.hero}>
-          <div className={styles.art} style={{ backgroundImage: `url("/images/match-cards/${artSport}.webp")` }} aria-hidden="true" />
+          <div className={styles.art} style={{ backgroundImage: artSport ? `url("/images/match-cards/${artSport}.webp")` : "none" }} aria-hidden="true" />
           <div className={styles.heroShade} aria-hidden="true" />
           <div className={styles.heroContent}>
             <div className={styles.badge}><span className={styles.statusDot} />{game.status === "open" ? (ar ? "الماتش متاح" : "OPEN GAME") : (game.status === "full" ? (ar ? "العدد مكتمل" : "FULL") : game.status === "completed" ? (ar ? "الماتش انتهى" : "COMPLETED") : game.status === "cancelled" ? (ar ? "الماتش اتلغى" : "CANCELLED") : (ar ? "ماتش ودي" : "FRIENDLY GAME"))} {gameIsJoinable(game) && spots > 0 && <span> · {ar ? `${spots} مكان متاح` : `${spots} SPOTS LEFT`}</span>}</div>
-            <div className={styles.sport}>{game.sport} <span aria-hidden="true">/</span> {game.area || game.governorate || game.location || (ar ? "ماتش ودي" : "FRIENDLY GAME")}</div>
+            <div className={styles.sport}>{game.sport} · {t(`games_gender_${game.gender}`)} <span aria-hidden="true">/</span> {game.area || game.governorate || game.location || (ar ? "ماتش ودي" : "FRIENDLY GAME")}</div>
             <h1 className={styles.title} dir="auto">{game.title}</h1>
-            <p className={styles.tagline}>{ar ? "كوّن فريقك واستمتع بالماتش." : "Good games. Great people. One court to bring everyone together."}</p>
-            <div className={styles.chips}><span>{t(`games_gender_${game.gender}`)}</span><span>{ar ? "ماتش ودي" : "Friendly game"}</span></div>
           </div>
         </div>
         <div className={styles.body}>
@@ -83,27 +81,23 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
           </div>
           <section className={styles.availability} aria-label={ar ? "السعر والحضور" : "Price and attendance"}>
             <div><p className={styles.price}>{price}{!game.host_pays && game.share_price != null && <small>{ar ? "للفرد" : "/ player"}</small>}</p>
-              <p className={styles.playerCount}><Users size={16}/><strong>{confirmed} / {game.max_players}</strong> {ar ? "لاعب مؤكد" : "confirmed players"} <span>· {ar ? `${spots} مكان متاح` : `${spots} spots left`}</span></p>
+              <p className={styles.playerCount}><Users size={16}/><strong dir="ltr">{confirmed} / {game.max_players}</strong> {ar ? "لاعب مؤكد" : "confirmed players"}</p>
               <div className={styles.progress} role="progressbar" aria-label={ar ? "نسبة اكتمال الماتش" : "Game occupancy"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, Math.round(game.joined / Math.max(1, game.max_players) * 100)))}><span style={{ width: `${Math.min(100, Math.max(0, game.joined / Math.max(1, game.max_players) * 100))}%` }} /></div>
             </div>
           </section>
-          <div className={styles.participants}>
-            {roster ? <GameParticipantNames participants={roster} defaultOpen premium /> : <SignedInGameParticipantNames gameId={game.id} publicCount={game.joined} defaultOpen premium />}
-          </div>
           <div className={styles.actions}>
             {gameIsJoinable(game)
               ? <div className={styles.join}><PublicGameJoin game={game} inviteCode={inviteCode} returnTo={inviteCode ? undefined : publicGamePath(game.id)} /></div>
               : <p role="status" className={styles.closed}>{game.status === "cancelled" ? (ar ? "الماتش اتلغى" : "Cancelled") : (ar ? "الماتش انتهى أو بدأ بالفعل" : "This game has started or ended")}</p>}
             <div className={styles.share}><GameShareActions compact game={{ ...game, invite_code: inviteCode, place: game.map_label }} /></div>
-            <DirectionsLinks className={styles.directions} locationLink={game.location_link} lat={game.lat} lng={game.lng} query={game.map_label} />
-          </div>
-          <section className={styles.invite}>
-            <div className={styles.inviteText}><h2>{ar ? "ادعي صحابك وكوّن فريق" : "Bring a friend, make a team"}</h2>
-              <span dir="ltr" className={styles.inviteUrl} title={inviteUrl}>{inviteUrl.replace(/^https?:\/\//, "")}</span>
-            </div>
             <button className={styles.copyButton} type="button" onClick={() => void copyInvite()}><span>{copied ? <Check size={16}/> : <Copy size={16}/>}</span>{copied ? (ar ? "اتنسخ!" : "Copied!") : (ar ? "انسخ الدعوة" : "Copy invite")}</button>
             {copyFailed && <p role="status" className={styles.copyFallback} dir="ltr">{inviteUrl}</p>}
-          </section>
+            <DirectionsLinks className={styles.directions} locationLink={game.location_link} lat={game.lat} lng={game.lng} query={game.map_label} />
+          </div>
+          <div className={styles.participants}>
+            {roster ? <GameParticipantNames participants={roster} premium /> : <SignedInGameParticipantNames gameId={game.id} publicCount={game.joined} premium />}
+          </div>
+
         </div>
       </article>
     </>}
