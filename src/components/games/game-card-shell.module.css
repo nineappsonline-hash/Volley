@@ -3,7 +3,7 @@
   isolation: isolate;
   overflow: hidden;
   color: #fff;
-  background: radial-gradient(ellipse at 90% 0%, #793bba 0%, transparent 55%), linear-gradient(115deg, #35116b, #54218c);
+  background: radial-gradient(ellipse at 90% 0%, #793bba 0%, transparent 55%), linear-gradient(115deg, #06574a, #428479);
 }
 .surface::before {
   content: "";
@@ -11,7 +11,7 @@
   inset-block: 0;
   inset-inline-start: 0;
   width: 3px;
-  background: #d4ff00;
+  background: #e4e526;
   pointer-events: none;
 }
 .content { position: relative; z-index: 1; }
@@ -27,29 +27,29 @@
   position: absolute;
   width: 190px;
   height: 190px;
-  border: 1px solid #d4ff0026;
+  border: 1px solid #e4e52626;
   border-radius: 50%;
   inset-inline-end: -85px;
   bottom: -140px;
-  box-shadow: 0 0 0 22px #d4ff0008, 0 0 0 44px #d4ff0005;
+  box-shadow: 0 0 0 22px #e4e52608, 0 0 0 44px #e4e52605;
 }
 .surface :global(.text-muted-foreground) { color: #e4d5f6; }
 .surface :global(.bg-muted) { background: var(--game-muted-background, #ffffff1a); }
 .surface :global(.bg-primary\/15),
-.surface :global(.bg-primary\/10) { background: var(--game-badge-background, #d4ff0026); color: var(--game-accent-ink, #e4ff63); }
-.price { color: #d4ff00; }
+.surface :global(.bg-primary\/10) { background: var(--game-badge-background, #e4e52626); color: var(--game-accent-ink, #e4e526); }
+.price { color: #e4e526; }
 .actions :global(button), .actions :global(a) {
-  border-color: var(--game-action-border, #d4ff0066);
+  border-color: var(--game-action-border, #e4e52666);
   background: var(--game-action-background, #ffffff0d);
-  color: var(--game-accent-ink, #e4ff63);
+  color: var(--game-accent-ink, #e4e526);
   box-shadow: none;
 }
 .actions :global(button:hover), .actions :global(a:hover) {
-  background: #d4ff00;
-  color: #35116b;
-  border-color: #d4ff00;
+  background: #e4e526;
+  color: #06574a;
+  border-color: #e4e526;
 }
-.actions :global(input) { color: #241033; }
+.actions :global(input) { color: #003c33; }
 .actions :global(a span) { color: inherit; }
 
 .desktopCta { display: none; }
@@ -57,29 +57,29 @@
 .mobileStatus { display: none; }
 
 /* Expanded participation details always sit on the card's light background. */
-.details :global(.text-primary) { color: #55159a; }
+.details :global(.text-primary) { color: #428479; }
 .details :global(.bg-primary\/10),
-.details :global(.bg-primary\/15) { color: #55159a; background: #f1e8ff; }
+.details :global(.bg-primary\/15) { color: #428479; background: #f1e8ff; }
 :global(html.dark) .details :global(.text-primary) { color: #d8b4fe; }
 :global(html.dark) .details :global(.bg-primary\/10),
-:global(html.dark) .details :global(.bg-primary\/15) { color: #d8b4fe; background: #382549; }
+:global(html.dark) .details :global(.bg-primary\/15) { color: #d8b4fe; background: #004b40; }
 
 /* Premium cinematic Playza match cards — sport imagery and accessible foreground. */
-.cinematicCard{position:relative;isolation:isolate;min-width:0;overflow:hidden;border:1.5px solid var(--match-border,#ba4aff);border-radius:23px;color:#fff;background:#15091f;box-shadow:0 9px 35px #0c041b48;transition:transform .2s,border-color .2s,box-shadow .2s}
-.cinematicCard[data-sport="volleyball"]{--match-border:#b540f4;--match-tint:#421354}
+.cinematicCard{position:relative;isolation:isolate;min-width:0;overflow:hidden;border:1.5px solid var(--match-border,#ba4aff);border-radius:23px;color:#fff;background:#003c33;box-shadow:0 9px 35px #001e1948;transition:transform .2s,border-color .2s,box-shadow .2s}
+.cinematicCard[data-sport="volleyball"]{--match-border:#b540f4;--match-tint:#06574a}
 .cinematicCard[data-sport="beach-volleyball"]{--match-border:#ffc52a;--match-tint:#6b3618}
 .cinematicCard[data-sport="basketball"]{--match-border:#f77727;--match-tint:#45201b}
-.cinematicCard[data-sport="padel"]{--match-border:#15baff;--match-tint:#093057}
+.cinematicCard[data-sport="padel"]{--match-border:#15baff;--match-tint:#06574a}
 .cinematicCard[data-sport="tennis"]{--match-border:#8af719;--match-tint:#15402b}
-.cinematicCard:hover{transform:translateY(-3px);box-shadow:0 16px 44px #08031880}
+.cinematicCard:hover{transform:translateY(-3px);box-shadow:0 16px 44px #001e1980}
 .cinematicScene{position:relative;min-height:410px;overflow:hidden}
 .cinematicPhoto{position:absolute;inset:0;background-size:cover;background-position:60% center;transform:scale(1.005);pointer-events:none}
 .cinematicTint{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,7,29,.94) 0%,rgba(15,7,29,.76) 43%,rgba(15,7,29,.26) 100%),linear-gradient(0deg,rgba(15,7,29,.98) 0%,rgba(15,7,29,.40) 30%,transparent 76%);pointer-events:none}
 .cinematicBody{position:relative;z-index:1;display:flex;flex-direction:column;min-height:410px;padding:23px 24px 19px;gap:10px}
 .cinematicTop{display:flex;align-items:center;justify-content:space-between;gap:9px}
-.cinematicSport{display:inline-flex;max-width:68%;min-height:36px;align-items:center;gap:8px;overflow:hidden;border:1px solid var(--match-border);border-radius:999px;padding:6px 13px;background:#170a29cd;font-size:13px;font-weight:850;line-height:1.35;white-space:nowrap;text-overflow:ellipsis}
+.cinematicSport{display:inline-flex;max-width:68%;min-height:36px;align-items:center;gap:8px;overflow:hidden;border:1px solid var(--match-border);border-radius:999px;padding:6px 13px;background:#003c33cd;font-size:13px;font-weight:850;line-height:1.35;white-space:nowrap;text-overflow:ellipsis}
 .cinematicSport svg{width:19px;height:19px;flex-shrink:0}
-.cinematicStatus{padding:6px 12px;border:1px solid #c6ff00;border-radius:999px;background:#100a1ddc;color:#d1ff00;font-size:11px;font-weight:850;white-space:nowrap}
+.cinematicStatus{padding:6px 12px;border:1px solid #e4e526;border-radius:999px;background:#003c33dc;color:#e4e526;font-size:11px;font-weight:850;white-space:nowrap}
 .cinematicCard[data-sport="beach-volleyball"] .cinematicStatus{border-color:#fbbf24;color:#fbbf24}
 .cinematicTitle{margin:15px 0 0;min-height:34px;max-width:85%;font-size:clamp(19px,2vw,26px);font-weight:900;line-height:1.35;letter-spacing:-.015em;overflow-wrap:anywhere;text-shadow:0 2px 12px #0007}
 .cinematicWhen{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:2px;font-size:12px;font-weight:700}
@@ -89,21 +89,21 @@
 .cinematicWhen svg,.cinematicWhere svg{color:#e9c1ff;flex-shrink:0}
 .cinematicBottom{margin-top:auto;padding-top:22px}
 .cinematicMetrics{display:flex;align-items:center;gap:16px;min-width:0;margin-bottom:18px}
-.cinematicPrice{display:flex;flex-direction:column;justify-content:center;min-width:111px;min-height:68px;padding:9px 12px;border:1px solid var(--match-border);border-radius:14px;background:#13091eb8}
+.cinematicPrice{display:flex;flex-direction:column;justify-content:center;min-width:111px;min-height:68px;padding:9px 12px;border:1px solid var(--match-border);border-radius:14px;background:#003c33b8}
 .cinematicPrice strong{font-size:18px;line-height:1.4;font-weight:900;color:#ffcf31;white-space:nowrap}
 .cinematicPrice small{color:#fff;font-size:10px}
 .cinematicProgress{flex:1;min-width:0}
 .cinematicProgressText{display:flex;align-items:center;justify-content:space-between;gap:9px;font-size:11px;font-weight:700}
 .cinematicProgressText>span:first-child{display:flex;gap:5px;align-items:center}
 .cinematicProgressText>span:last-child{white-space:nowrap;color:#eee7f4}
-.cinematicTrack{height:9px;border-radius:999px;background:#88839062;overflow:hidden;margin-top:9px}
-.cinematicTrack>div{height:100%;border-radius:999px;background:#caff00;transition:width .25s}
+.cinematicTrack{height:9px;border-radius:999px;background:#42847962;overflow:hidden;margin-top:9px}
+.cinematicTrack>div{height:100%;border-radius:999px;background:#e4e526;transition:width .25s}
 .cinematicActions{display:flex;align-items:center;gap:11px}
-.cinematicJoin{display:inline-flex;min-height:51px;align-items:center;justify-content:center;gap:14px;flex:1;min-width:0;border:0;border-radius:999px;background:#ccff00;color:#160a25!important;font-size:14px;font-weight:900;padding:11px 15px;cursor:pointer;text-decoration:none;transition:background .18s,transform .18s}
-.cinematicJoin:hover{background:#e1ff64;color:#160a25!important}
+.cinematicJoin{display:inline-flex;min-height:51px;align-items:center;justify-content:center;gap:14px;flex:1;min-width:0;border:0;border-radius:999px;background:#e4e526;color:#003c33!important;font-size:14px;font-weight:900;padding:11px 15px;cursor:pointer;text-decoration:none;transition:background .18s,transform .18s}
+.cinematicJoin:hover{background:#e4e526;color:#003c33!important}
 .cinematicUtilities{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
-.cinematicUtilities :global(button),.cinematicUtilities :global(a){border:1px solid #8e649eaa!important;border-radius:12px!important;background:#1a1032d4!important;color:#f7efff!important;min-height:39px!important;padding:8px 10px!important;font-size:11px!important}
-.cinematicUtilities :global(button:hover),.cinematicUtilities :global(a:hover){background:#5c2980!important}
+.cinematicUtilities :global(button),.cinematicUtilities :global(a){border:1px solid #428479aa!important;border-radius:12px!important;background:#003c33d4!important;color:#f7efff!important;min-height:39px!important;padding:8px 10px!important;font-size:11px!important}
+.cinematicUtilities :global(button:hover),.cinematicUtilities :global(a:hover){background:#20695d!important}
 .cinematicCard :global(.text-muted-foreground){color:#d8cbe4}
 @media(max-width:740px){.cinematicScene,.cinematicBody{min-height:390px}.cinematicBody{padding:18px 17px}.cinematicTitle{font-size:22px}.cinematicPhoto{background-position:60% center}.cinematicMetrics{gap:10px}.cinematicPrice{min-width:94px}.cinematicPrice strong{font-size:15px}.cinematicJoin{font-size:13px;min-height:45px}.cinematicUtilities{gap:4px}.cinematicUtilities :global(button),.cinematicUtilities :global(a){font-size:10px!important;padding:6px 8px!important}}
 @media(max-width:390px){.cinematicActions{flex-wrap:wrap}.cinematicJoin{flex-basis:100%}.cinematicUtilities{width:100%;justify-content:flex-end}.cinematicMetrics{gap:8px}.cinematicPrice{min-width:87px;padding:8px}.cinematicProgressText{font-size:10px}}
@@ -182,7 +182,7 @@
 /* Compact readable match card: four across without shrinking its key labels. */
 .cinematicHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
 .cinematicHeading .cinematicTitle{flex:1;min-width:0;max-width:none;margin:3px 0 0}
-.cinematicGender{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;max-width:42%;padding:5px 8px;border:1px solid #e9c8ff96;border-radius:999px;background:#331549d9;color:#f3dcff;font-size:11px;font-weight:850;line-height:1.2;white-space:nowrap}
+.cinematicGender{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;max-width:42%;padding:5px 8px;border:1px solid #e9c8ff96;border-radius:999px;background:#004b40d9;color:#f3dcff;font-size:11px;font-weight:850;line-height:1.2;white-space:nowrap}
 @media(min-width:1200px){
   .cinematicScene,.cinematicBody{min-height:305px}
   .cinematicBody{padding:12px;gap:5px}
@@ -322,7 +322,7 @@
 
 
 /* No legacy light gutter when opening cinematic card details. */
-.cinematicExpanded{border-top:1px solid #694184;background:#1d102b;color:#f5edff}
+.cinematicExpanded{border-top:1px solid #20695d;background:#003c33;color:#f5edff}
 .cinematicExpanded :global(.text-muted-foreground){color:#d9cbe6}
 .cinematicExpanded :global(.text-card-foreground){color:#f5edff}
 
@@ -331,7 +331,7 @@
 .cinematicBadges .cinematicLevel{
   display:inline-flex;align-items:center;justify-content:center;
   min-height:33px;padding:6px 10px;border:1px solid #75bffb;
-  border-radius:999px;background:#112741d9;color:#c1e8ff;
+  border-radius:999px;background:#004b40d9;color:#c1e8ff;
   font-size:14px;font-weight:900;line-height:1.15;
   white-space:nowrap;flex-shrink:0;
 }
@@ -369,11 +369,11 @@
 
 
 /* The compact expanded section inherits a dark-readable roster, not legacy card colours. */
-.cinematicExpanded :global(section){border-color:#694184;background:#2c1a40;color:#fff}
+.cinematicExpanded :global(section){border-color:#20695d;background:#004b40;color:#fff}
 .cinematicExpanded :global(section button){color:#fff}
-.cinematicExpanded :global(section ul li){background:#3c2355;color:#fff}
+.cinematicExpanded :global(section ul li){background:#06574a;color:#fff}
 .cinematicExpanded :global(section .text-muted-foreground){color:#e2d4ed}
-.cinematicExpanded :global(section button:focus-visible){outline:2px solid #caff00;outline-offset:2px}
+.cinematicExpanded :global(section button:focus-visible){outline:2px solid #e4e526;outline-offset:2px}
 
 
 /* Separate, accessible details trigger; keep the booking / directions / share
@@ -381,7 +381,7 @@
 .cinematicBody{position:relative}
 .cinematicTitleToggle{display:block;min-width:0;max-width:100%;width:100%;border:0;padding:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
 .cinematicTitleToggle:hover .cinematicTitle{text-decoration:underline;text-decoration-color:#bb84eb;text-decoration-thickness:1px;text-underline-offset:4px}
-.cinematicTitleToggle:focus-visible{outline:2px solid #d3ff00;outline-offset:3px;border-radius:4px}
+.cinematicTitleToggle:focus-visible{outline:2px solid #e4e526;outline-offset:3px;border-radius:4px}
 
 
 /* Compact price badge in cinematic game cards: preserve price typography,
@@ -430,8 +430,8 @@
 .cinematicCard .cinematicBadges .cinematicLevel,
 .cinematicCard .cinematicBadges .cinematicAge,
 .cinematicCard[data-sport="beach-volleyball"] .cinematicBadges .cinematicStatus {
-  color:#caff00;
-  border-color:#caff00;
+  color:#e4e526;
+  border-color:#e4e526;
   background:rgba(19,9,30,.86);
   font-weight:600;
 }
@@ -455,65 +455,65 @@
 }
 
 /* Arena identity: shared visitor/member match cards, mobile first. */
-.cinematicCard{--match-border:#344b5b!important;background:#0c1c29;border:1px solid #344b5b;border-radius:16px;box-shadow:0 5px 18px #0003}
+.cinematicCard{--match-border:#06574a!important;background:#003c33;border:1px solid #06574a;border-radius:16px;box-shadow:0 5px 18px #0003}
 .cinematicCard:hover{border-color:#a3c43b;box-shadow:0 8px 22px #0005;transform:none}
 .cinematicScene,.cinematicBody{min-height:0}
 .cinematicPhoto{inset:0 0 auto;height:150px;transform:none;background-position:center 40%}
-.cinematicCard .cinematicTint{background:linear-gradient(180deg,#08162226 0,#08162255 65px,#0c1c29 150px,#0c1c29 100%)}
+.cinematicCard .cinematicTint{background:linear-gradient(180deg,#003c3326 0,#003c3355 65px,#003c33 150px,#003c33 100%)}
 .cinematicBody{padding:14px;gap:9px}
 .cinematicTop{min-height:99px;gap:8px;justify-content:space-between}
-.cinematicTop .cinematicSport{background:#081622db;border-color:#617685;color:white;font-size:13px;min-height:30px;padding:5px 9px}
+.cinematicTop .cinematicSport{background:#003c33db;border-color:#20695d;color:white;font-size:13px;min-height:30px;padding:5px 9px}
 .cinematicCard .cinematicBadges{gap:5px;white-space:normal;flex-wrap:wrap}
-.cinematicCard .cinematicBadges :is(.cinematicStatus,.cinematicGender,.cinematicLevel,.cinematicAge){background:#142635eF;color:#e5edf3;border:1px solid #516675;font-size:11px;min-height:25px;padding:4px 7px}
-.cinematicCard .cinematicBadges .cinematicStatus{background:#d4ff32;color:#101a10;border-color:#d4ff32}
+.cinematicCard .cinematicBadges :is(.cinematicStatus,.cinematicGender,.cinematicLevel,.cinematicAge){background:#003c33eF;color:#e5edf3;border:1px solid #20695d;font-size:11px;min-height:25px;padding:4px 7px}
+.cinematicCard .cinematicBadges .cinematicStatus{background:#e4e526;color:#101a10;border-color:#e4e526}
 .cinematicHeading .cinematicTitle{font-size:21px;line-height:1.3;margin:0;min-height:0;display:block;overflow-wrap:anywhere}
 .cinematicWhen,.cinematicWhere{font-size:13px;color:#dce7ef;gap:6px}
-.cinematicWhen svg,.cinematicWhere svg{color:#d4ff32}
+.cinematicWhen svg,.cinematicWhere svg{color:#e4e526}
 .cinematicWhere{max-width:100%}
 .cinematicWhere span{white-space:normal;overflow-wrap:anywhere}
 .cinematicBottom{padding-top:4px;margin-top:auto}
 .cinematicMetrics{gap:10px;margin-bottom:10px}
-.cinematicPrice{background:#142635;border-color:#344b5b;border-radius:10px;padding:8px;min-width:80px}
-.cinematicPrice strong{font-size:21px;color:#d4ff32;line-height:1.2}
+.cinematicPrice{background:#003c33;border-color:#06574a;border-radius:10px;padding:8px;min-width:80px}
+.cinematicPrice strong{font-size:21px;color:#e4e526;line-height:1.2}
 .cinematicPrice small{margin:2px 0 0;color:#dce7ef;font-size:11px;line-height:1.2}
 .cinematicProgressText{font-size:12px;gap:3px 8px;color:#e5edf3}
-.cinematicProgressText>span:last-child{white-space:normal;color:#d4ff32}
-.cinematicTrack{height:6px;background:#344b5b}
-.cinematicTrack>div{background:#d4ff32}
+.cinematicProgressText>span:last-child{white-space:normal;color:#e4e526}
+.cinematicTrack{height:6px;background:#06574a}
+.cinematicTrack>div{background:#e4e526}
 .cinematicActions{display:flex;flex-wrap:wrap;gap:7px}
-.cinematicActions .cinematicJoin{flex:1 0 100%;min-height:44px;border-radius:10px;background:#d4ff32;color:#101a10!important;font-size:15px;white-space:normal;line-height:1.3}
-.cinematicActions .cinematicBooked{background:#233a49;color:white!important}
+.cinematicActions .cinematicJoin{flex:1 0 100%;min-height:44px;border-radius:10px;background:#e4e526;color:#101a10!important;font-size:15px;white-space:normal;line-height:1.3}
+.cinematicActions .cinematicBooked{background:#004b40;color:white!important}
 .cinematicUtilities{display:flex;width:100%;justify-content:space-between;gap:6px}
 .cinematicUtilities>div{width:auto;flex:1;min-width:0}
-.cinematicUtilities :global(a),.cinematicUtilities :global(button){min-height:42px!important;background:#142635!important;color:#e5edf3!important;border-color:#344b5b!important;border-radius:9px!important;font-size:12px!important;white-space:normal}
-.cinematicUtilities :global(button:hover),.cinematicUtilities :global(a:hover){background:#233a49!important}
-.cinematicExpanded{border-color:#344b5b;background:#0c1c29;color:white}
-.cinematicExpanded :global(section){background:#142635;border-color:#344b5b;color:white}
-.cinematicExpanded :global(section ul li){background:#203544;color:white}
+.cinematicUtilities :global(a),.cinematicUtilities :global(button){min-height:42px!important;background:#003c33!important;color:#e5edf3!important;border-color:#06574a!important;border-radius:9px!important;font-size:12px!important;white-space:normal}
+.cinematicUtilities :global(button:hover),.cinematicUtilities :global(a:hover){background:#004b40!important}
+.cinematicExpanded{border-color:#06574a;background:#003c33;color:white}
+.cinematicExpanded :global(section){background:#003c33;border-color:#06574a;color:white}
+.cinematicExpanded :global(section ul li){background:#004b40;color:white}
 .cinematicCard :global(.text-muted-foreground),.cinematicExpanded :global(.text-muted-foreground){color:#c4d3de}
-.cinematicCard :is(button,a):focus-visible{outline:2px solid #d4ff32;outline-offset:2px}
+.cinematicCard :is(button,a):focus-visible{outline:2px solid #e4e526;outline-offset:2px}
 @media(min-width:1200px){.cinematicBody{padding:12px;gap:7px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicWhen,.cinematicWhere{font-size:12px}.cinematicProgressText{font-size:11px}.cinematicPrice strong{font-size:19px}}
 @media(max-width:360px){.cinematicBody{padding:11px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicPrice strong{font-size:18px}.cinematicProgressText{font-size:11px}}
 
 /* Remove purple cast from legacy sports artwork; consistent readable actions. */
 .cinematicCard .cinematicPhoto{filter:grayscale(1) brightness(.8);opacity:.85}
-.cinematicCard .cinematicTint{background:linear-gradient(180deg,#08162222,#08162255 60px,#0c1c29 150px,#0c1c29 100%)}
-.cinematicCard .cinematicActions .cinematicJoin,.cinematicCard .cinematicActions .cinematicBooked{flex:1 0 100%;width:100%;min-height:48px;border:1px solid #d4ff32;border-radius:10px;font-size:16px!important;font-weight:750!important;line-height:1.3;padding:10px 12px;white-space:normal;text-align:center;justify-content:center;gap:7px}
-.cinematicCard .cinematicActions .cinematicBooked{background:#142635;color:#d4ff32!important;border-color:#516675}
+.cinematicCard .cinematicTint{background:linear-gradient(180deg,#003c3322,#003c3355 60px,#003c33 150px,#003c33 100%)}
+.cinematicCard .cinematicActions .cinematicJoin,.cinematicCard .cinematicActions .cinematicBooked{flex:1 0 100%;width:100%;min-height:48px;border:1px solid #e4e526;border-radius:10px;font-size:16px!important;font-weight:750!important;line-height:1.3;padding:10px 12px;white-space:normal;text-align:center;justify-content:center;gap:7px}
+.cinematicCard .cinematicActions .cinematicBooked{background:#003c33;color:#e4e526!important;border-color:#20695d}
 .cinematicCard .cinematicUtilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cinematicCard .cinematicUtilities :global(a),.cinematicCard .cinematicUtilities :global(button){width:100%;min-height:46px!important;font-size:15px!important;font-weight:700!important;padding:9px 8px!important;border-radius:10px!important;line-height:1.25}
-.cinematicCard .cinematicTitleToggle:hover .cinematicTitle{text-decoration-color:#d4ff32}
+.cinematicCard .cinematicTitleToggle:hover .cinematicTitle{text-decoration-color:#e4e526}
 @media(min-width:1200px){.cinematicCard .cinematicUtilities :global(a),.cinematicCard .cinematicUtilities :global(button){font-size:14px!important}}
 
 @media (max-width:767px) {
   :global(.playza-member-dashboard) .cinematicCard .cinematicPhoto {height:clamp(190px,56vw,280px);background-position:center 38%}
-  :global(.playza-member-dashboard) .cinematicCard .cinematicTint {background:linear-gradient(180deg,#06152212,#06152233 82px,#081622ed clamp(182px,53vw,265px),#081622)}
+  :global(.playza-member-dashboard) .cinematicCard .cinematicTint {background:linear-gradient(180deg,#003c3312,#003c3333 82px,#003c33ed clamp(182px,53vw,265px),#003c33)}
   :global(.playza-member-dashboard) .cinematicTop {min-height:clamp(108px,30vw,155px)}
-  :global(.playza-member-dashboard) .cinematicPrice strong {color:#d4ff32;font-size:21px}
+  :global(.playza-member-dashboard) .cinematicPrice strong {color:#e4e526;font-size:21px}
 }
 
 @keyframes revealPanel {from{opacity:.35;translate:0 10px}to{opacity:1;translate:0 0}}
-.cinematicCard {box-shadow:0 18px 38px -15px #000b,0 4px 10px #010c1555,inset 0 1px #ffffff14;border-color:#a1cfea38;border-radius:20px}
+.cinematicCard {box-shadow:0 18px 38px -15px #000b,0 4px 10px #001e1955,inset 0 1px #ffffff14;border-color:#a1cfea38;border-radius:20px}
 .cinematicActions .cinematicJoin {box-shadow:inset 0 1px #ffffff42,0 5px 14px #0003}
 @media(prefers-reduced-motion:no-preference){
   .cinematicCard {animation:revealPanel .42s cubic-bezier(.2,.7,.25,1);transition:transform .28s ease,border-color .24s,box-shadow .28s}
@@ -521,22 +521,22 @@
   .cinematicActions .cinematicJoin:active {transform:scale(.965)}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
-  .cinematicCard:hover {transform:translateY(-4px);border-color:#b9ed7977;box-shadow:0 22px 42px -14px #000d,0 0 22px #bbff3012}
-  .cinematicActions .cinematicJoin:hover {transform:translateY(-2px);box-shadow:0 6px 18px #caff3029,inset 0 1px #fffa}
+  .cinematicCard:hover {transform:translateY(-4px);border-color:#e4e52677;box-shadow:0 22px 42px -14px #000d,0 0 22px #e4e52612}
+  .cinematicActions .cinematicJoin:hover {transform:translateY(-2px);box-shadow:0 6px 18px #e4e52629,inset 0 1px #fffa}
 }
 
-.cinematicCard {--art-height:clamp(180px,16vw,248px);background:#0b1b29;overflow:hidden}
+.cinematicCard {--art-height:clamp(180px,16vw,248px);background:#003c33;overflow:hidden}
 .cinematicCard .cinematicScene .cinematicPhoto {height:var(--art-height);opacity:1;filter:none;background-position:center 32%;background-size:cover}
-.cinematicCard .cinematicScene .cinematicTint {background:linear-gradient(180deg,#03111c55,transparent 60px,#0b1b29e8 calc(var(--art-height) - 18px),#0b1b29 var(--art-height))}
+.cinematicCard .cinematicScene .cinematicTint {background:linear-gradient(180deg,#003c3355,transparent 60px,#003c33e8 calc(var(--art-height) - 18px),#003c33 var(--art-height))}
 .cinematicCard .cinematicBody .cinematicTop {min-height:calc(var(--art-height) - 63px);align-items:flex-start}
 .cinematicCard .cinematicBody {padding:16px;gap:10px}
 .cinematicCard .cinematicHeading .cinematicTitle {font-size:clamp(20px,1.45vw,25px);line-height:1.22;text-shadow:0 2px 7px #0009}
-.cinematicCard .cinematicPrice strong {color:#d4ff32;font-size:21px;font-variant-numeric:tabular-nums}
+.cinematicCard .cinematicPrice strong {color:#e4e526;font-size:21px;font-variant-numeric:tabular-nums}
 .cinematicCard .cinematicProgress {border-top:1px solid #ffffff17;padding-top:10px}
-.cinematicCard .cinematicTrack {height:5px;border-radius:8px;background:#294051}
-.cinematicCard .cinematicTrack>div {background:linear-gradient(90deg,#96e659,#d4ff32)}
-.cinematicCard .cinematicActions .cinematicJoin:not(.cinematicBooked){background:linear-gradient(115deg,#e2ff71,#c8fb27);box-shadow:0 5px 16px #c9ff301a,inset 0 1px #fff9}
-.cinematicCard .cinematicUtilities :is(a,button){background:#102534!important;border:1px solid #ffffff1a!important}
+.cinematicCard .cinematicTrack {height:5px;border-radius:8px;background:#004b40}
+.cinematicCard .cinematicTrack>div {background:linear-gradient(90deg,#e4e526,#e4e526)}
+.cinematicCard .cinematicActions .cinematicJoin:not(.cinematicBooked){background:linear-gradient(115deg,#e4e526,#e4e526);box-shadow:0 5px 16px #e4e5261a,inset 0 1px #fff9}
+.cinematicCard .cinematicUtilities :is(a,button){background:#003c33!important;border:1px solid #ffffff1a!important}
 @media(max-width:767px){.cinematicCard {--art-height:clamp(190px,55vw,290px)}}
 @keyframes capacity {from{transform:scaleX(0)}}
 @media(prefers-reduced-motion:no-preference){
@@ -551,13 +551,13 @@
 
 .cinematicCard[data-game-overview] {
   border:var(--pz-edge);box-shadow:var(--pz-depth);
-  background:linear-gradient(145deg,#19374a,#0b1c2b 76%);
+  background:linear-gradient(145deg,#004b40,#003c33 76%);
 }
 .cinematicCard[data-game-overview] .cinematicScene .cinematicPhoto {
   height:calc(var(--art-height) + 38px);background-position:55% 28%;
 }
 .cinematicCard[data-game-overview] .cinematicScene .cinematicTint {
-  background:linear-gradient(#04142355,transparent 72px,#09192824 calc(var(--art-height) - 48px),#0e2334 calc(var(--art-height) + 38px),#091925);
+  background:linear-gradient(#003c3355,transparent 72px,#003c3324 calc(var(--art-height) - 48px),#003c33 calc(var(--art-height) + 38px),#003c33);
 }
 .cinematicCard .cinematicScene .cinematicBody {padding:12px;gap:10px}
 .cinematicCard .matchSummary {
@@ -575,8 +575,8 @@
   background:linear-gradient(#ffffff0c,#ffffff03)!important;
   border-color:#b8dcf52b!important;box-shadow:inset 0 1px #ffffff0f;
 }
-.cinematicCard:focus-within {border-color:#d4ff3299}
+.cinematicCard:focus-within {border-color:#e4e52699}
 @media (hover:hover) and (pointer:fine) {
  .cinematicCard[data-game-overview]:hover {border-color:#bce7fc75;box-shadow:0 24px 46px -14px #000c,0 0 24px #5fc8ff14,var(--pz-reflection)}
- .cinematicCard .cinematicActions .cinematicUtilities :is(a,button):hover {background:#284255!important}
+ .cinematicCard .cinematicActions .cinematicUtilities :is(a,button):hover {background:#06574a!important}
 }

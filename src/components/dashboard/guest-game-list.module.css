@@ -4,9 +4,9 @@
   flex-direction:column;
   gap:12px;
   padding:15px;
-  background:linear-gradient(145deg,#261637,#1b102a);
+  background:linear-gradient(145deg,#003c33,#003c33);
   color:#f5edff;
-  border-top:1px solid #7a509b;
+  border-top:1px solid #428479;
   text-align:left;
   direction:ltr;
 }
@@ -14,8 +14,8 @@
 .tag{
   display:inline-flex;align-items:center;
   min-height:27px;padding:6px 9px;
-  border:1px solid #735188;border-radius:9px;
-  background:#3a234b;color:#fff;
+  border:1px solid #20695d;border-radius:9px;
+  background:#004b40;color:#fff;
   font-size:11px;font-weight:750;line-height:1.2;
 }
 .description{margin:0;color:#e3d6f0;line-height:1.65;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
@@ -30,27 +30,27 @@
   transition:background .15s,border-color .15s;
 }
 .buttons .directions{
-  color:#1a0d28!important;
+  color:#003c33!important;
   background:#fff!important;
   border:1px solid #fff!important;
   box-shadow:none;
 }
 .buttons .directions:hover{background:#e8dcf4!important;border-color:#e8dcf4!important}
 .buttons .join{
-  color:#160a24!important;
-  background:#ccff00;border:1px solid #ccff00;
+  color:#003c33!important;
+  background:#e4e526;border:1px solid #e4e526;
 }
-.buttons .join:hover{background:#ddff60;border-color:#ddff60}
+.buttons .join:hover{background:#e4e526;border-color:#e4e526}
 .buttons .directions:focus-visible,.buttons .join:focus-visible{outline:2px solid #be88ff;outline-offset:2px}
 @media(max-width:350px){.panel{padding:12px}.buttons{gap:7px}.buttons .directions,.buttons .join{font-size:11px;padding:8px 5px}}
 @media(prefers-reduced-motion:reduce){.buttons .directions,.buttons .join{transition:none}}
 
 /* The preview has no second directions/join row: only roster + report. */
 .panel{padding:12px;gap:10px}
-.panel :global(section){border-color:#654080!important;background:#2a1940!important;color:#f5edff!important}
+.panel :global(section){border-color:#20695d!important;background:#004b40!important;color:#f5edff!important}
 .panel :global(section button){color:#fff!important}
-.panel :global(section li){background:#39214e!important;color:#fff!important}
+.panel :global(section li){background:#004b40!important;color:#fff!important}
 .buttons{display:flex;justify-content:flex-start}
-.report{display:inline-flex;min-height:38px;align-items:center;justify-content:center;gap:8px;padding:8px 16px;border-radius:10px;border:1px solid #9267af;background:#39224f;color:#fff!important;font-size:13px;font-weight:800;text-decoration:none}
-.report:hover{background:#52336a}
-.report:focus-visible{outline:2px solid #d6ff00;outline-offset:2px}
+.report{display:inline-flex;min-height:38px;align-items:center;justify-content:center;gap:8px;padding:8px 16px;border-radius:10px;border:1px solid #60a596;background:#004b40;color:#fff!important;font-size:13px;font-weight:800;text-decoration:none}
+.report:hover{background:#06574a}
+.report:focus-visible{outline:2px solid #e4e526;outline-offset:2px}
