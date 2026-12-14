@@ -433,21 +433,21 @@ input[type="checkbox"], input[type="radio"] { accent-color: hsl(var(--playza-pur
 /* Automatic evening palette. Brand imagery and lime calls to action retain their identity. */
 html.dark {
   color-scheme: dark;
-  --background: 260 28% 8%;
-  --surface: 260 24% 13%;
-  --foreground: 260 25% 95%;
+  --background: 171 28% 8%;
+  --surface: 171 24% 13%;
+  --foreground: 171 25% 95%;
   --body-text: var(--foreground);
-  --text-secondary: 260 14% 73%;
-  --primary-foreground: 260 40% 12%;
-  --secondary: 270 85% 78%;
-  --secondary-hover: 270 90% 85%;
-  --secondary-foreground: 260 40% 12%;
-  --muted: 260 20% 19%;
-  --muted-foreground: 260 14% 73%;
-  --accent: 268 30% 24%;
-  --accent-foreground: 270 90% 88%;
-  --border: 260 18% 27%;
-  --ring: 270 85% 78%;
+  --text-secondary: 171 14% 73%;
+  --primary-foreground: 171 40% 12%;
+  --secondary: 171 85% 78%;
+  --secondary-hover: 171 90% 85%;
+  --secondary-foreground: 171 40% 12%;
+  --muted: 171 20% 19%;
+  --muted-foreground: 171 14% 73%;
+  --accent: 171 30% 24%;
+  --accent-foreground: 171 90% 88%;
+  --border: 171 18% 27%;
+  --ring: 171 85% 78%;
   --success-ink: 145 65% 73%;
   --warning-ink: 40 95% 75%;
   --info-ink: 210 90% 78%;
@@ -463,7 +463,7 @@ html.dark {
   --color-purple-tint: hsl(var(--accent));
   --color-soft-lime: hsl(var(--muted));
 }
-html.dark body { background-image: radial-gradient(ellipse at top, #50287622, transparent 65%); }
+html.dark body { background-image: radial-gradient(ellipse at top, #20695d22, transparent 65%); }
 html.dark .text-primary { color: hsl(var(--secondary)); }
 /* Older screens still use fixed light utility surfaces rather than semantic tokens. */
 html.dark :is(.bg-white, .bg-slate-50, .bg-gray-50) { background-color: hsl(var(--card)); }
@@ -478,12 +478,12 @@ html.dark [data-sonner-toaster] {
   --info-bg: hsl(var(--card));
 }
 
-html.dark .bg-primary { color: #241033; }
+html.dark .bg-primary { color: #004b40; }
 
 /* Semantic badges need dark tints when their ink switches to pastel at night. */
 html.dark .bg-warning-light { background-color: #3d2b14; }
 html.dark .bg-success-light { background-color: #143b2a; }
-html.dark .bg-info-light { background-color: #172f49; }
+html.dark .bg-info-light { background-color: #07594c; }
 html.dark .bg-error-light { background-color: #442127; }
 
 
@@ -491,23 +491,23 @@ html.dark .bg-error-light { background-color: #442127; }
    :has() also themes Radix portals mounted directly under body. */
 body:has(.playza-super-admin) {
   color-scheme: dark;
-  --background: 255 28% 7%;
-  --surface: 254 24% 12%;
-  --foreground: 250 25% 96%;
-  --body-text: 250 25% 96%;
-  --text-primary: 250 25% 96%;
-  --text-secondary: 250 13% 73%;
-  --card: 254 24% 12%;
-  --card-foreground: 250 25% 96%;
-  --popover: 254 24% 14%;
-  --popover-foreground: 250 25% 96%;
-  --muted: 254 20% 19%;
-  --muted-foreground: 250 13% 73%;
-  --accent: 262 44% 26%;
-  --accent-foreground: 250 25% 98%;
-  --border: 255 17% 29%;
-  --input: 255 17% 29%;
-  --primary-foreground: 255 28% 7%;
+  --background: 171 28% 7%;
+  --surface: 171 24% 12%;
+  --foreground: 171 25% 96%;
+  --body-text: 171 25% 96%;
+  --text-primary: 171 25% 96%;
+  --text-secondary: 171 13% 73%;
+  --card: 171 24% 12%;
+  --card-foreground: 171 25% 96%;
+  --popover: 171 24% 14%;
+  --popover-foreground: 171 25% 96%;
+  --muted: 171 20% 19%;
+  --muted-foreground: 171 13% 73%;
+  --accent: 171 44% 26%;
+  --accent-foreground: 171 25% 98%;
+  --border: 171 17% 29%;
+  --input: 171 17% 29%;
+  --primary-foreground: 171 28% 7%;
   --secondary-foreground: 0 0% 100%;
   --success-ink: 155 68% 70%;
   --warning-ink: 38 90% 75%;
@@ -568,25 +568,25 @@ body:has(.playza-super-admin) :is(input, textarea, select)::placeholder {
 /* Playza Super Admin — premium dark surfaces inspired by the approved Figma
    desktop/mobile frames. Scoped to this role to protect the player UI. */
 body:has(.playza-super-admin) {
-  --background: 260 29% 6%;
-  --surface: 257 25% 11%;
-  --card: 257 25% 11%;
-  --popover: 257 24% 13%;
-  --muted: 260 20% 17%;
-  --accent: 268 37% 23%;
-  --border: 264 19% 24%;
-  --input: 264 19% 26%;
-  --foreground: 255 40% 97%;
-  --muted-foreground: 254 15% 72%;
+  --background: 171 29% 6%;
+  --surface: 171 25% 11%;
+  --card: 171 25% 11%;
+  --popover: 171 24% 13%;
+  --muted: 171 20% 17%;
+  --accent: 171 37% 23%;
+  --border: 171 19% 24%;
+  --input: 171 19% 26%;
+  --foreground: 171 40% 97%;
+  --muted-foreground: 171 15% 72%;
   --radius: 0.875rem;
 }
 .playza-super-admin {
-  background: #0d0b14;
+  background: #00261f;
   min-height: 100vh;
 }
 .playza-super-admin > aside {
-  background: #181027;
-  border-color: #332548;
+  background: #003c33;
+  border-color: #07594c;
   box-shadow: 12px 0 48px rgba(0, 0, 0, .12);
 }
 .playza-super-admin .playza-navigation {
@@ -594,14 +594,14 @@ body:has(.playza-super-admin) {
 }
 .playza-super-admin .playza-navigation nav {
   scrollbar-width: thin;
-  scrollbar-color: #443356 transparent;
+  scrollbar-color: #20695d transparent;
 }
 .playza-super-admin .playza-navigation nav > div {
   padding-bottom: .55rem;
   border-bottom: 1px solid rgba(200, 175, 230, .09);
 }
 .playza-super-admin .playza-navigation nav > div > p {
-  color: #a99bbd;
+  color: #b6d5cd;
   font-size: .66rem;
   font-weight: 800;
   letter-spacing: .095em;
@@ -612,16 +612,16 @@ body:has(.playza-super-admin) {
   border-radius: .75rem;
   min-height: 42px;
   border-inline-start-width: 0;
-  color: #d8d1e5;
+  color: #dcece8;
   transition: background-color .18s ease, color .18s ease, transform .18s ease;
 }
 .playza-super-admin .playza-navigation nav a:hover {
-  background: #302143;
+  background: #07594c;
   color: #fff;
 }
 .playza-super-admin .playza-navigation nav a[aria-current="page"] {
   color: hsl(var(--playza-lime));
-  background: linear-gradient(100deg, #4b2679, #342047);
+  background: linear-gradient(100deg, #20695d, #07594c);
   box-shadow: inset 3px 0 0 hsl(var(--playza-lime) / .9);
 }
 .playza-super-admin main {
@@ -661,7 +661,7 @@ body:has(.playza-super-admin) {
   border-spacing: 0;
 }
 .playza-super-admin main thead {
-  background: #292239;
+  background: #07594c;
 }
 .playza-super-admin main tbody tr {
   border-color: hsl(var(--border));
@@ -670,7 +670,7 @@ body:has(.playza-super-admin) {
   background-color: rgba(141, 85, 200, .09);
 }
 .playza-super-admin main :is(.bg-primary, button.bg-primary) {
-  color: #100d19;
+  color: #00261f;
 }
 .playza-super-admin main :is(.text-brand, .text-brand-600, .text-brand-700) {
   color: hsl(var(--playza-lime));
@@ -696,28 +696,28 @@ body:has(.playza-super-admin) {
 
 
 /* Super Admin violet: matched to approved /admin screenshot (not neon).
-   Image reference samples: sidebar #4c1d95; cards #461a8a.
+   Image reference samples: sidebar #408477; cards #20695d.
    Scoped to the admin role so player match-card sport colors stay untouched. */
 .playza-super-admin {
-  --playza-navy: 261 68% 35%;
-  --playza-navy-900: 261 68% 32%;
-  --playza-purple: 261 68% 35%;
-  --playza-purple-600: 261 68% 35%;
-  --playza-purple-700: 261 66% 30%;
-  --playza-purple-800: 261 55% 24%;
-  --playza-purple-900: 261 50% 19%;
+  --playza-navy: 171 68% 35%;
+  --playza-navy-900: 171 68% 32%;
+  --playza-purple: 171 68% 35%;
+  --playza-purple-600: 171 78% 35%;
+  --playza-purple-700: 171 78% 30%;
+  --playza-purple-800: 171 78% 24%;
+  --playza-purple-900: 171 78% 19%;
 }
 .playza-super-admin > aside {
-  background-color: #4c1d95;
-  border-color: #643a9e;
+  background-color: #408477;
+  border-color: #408477;
   box-shadow: none;
 }
 .playza-super-admin main :is(header.bg-gradient-to-br, nav a.bg-gradient-to-br) {
-  background-image: linear-gradient(120deg,#4c1d95 0%,#461a8a 100%);
+  background-image: linear-gradient(120deg,#408477 0%,#20695d 100%);
   box-shadow: none;
 }
 .playza-super-admin main nav a.bg-gradient-to-br:hover {
-  background-image: linear-gradient(120deg,#53239a 0%,#49208b 100%);
+  background-image: linear-gradient(120deg,#408477 0%,#408477 100%);
   box-shadow: none;
 }
 .playza-super-admin :is(.shadow-lg,.shadow-xl,.shadow-2xl) {
@@ -732,7 +732,7 @@ body:has(.playza-super-admin) {
 /* Signed-in member dashboard: same quiet violet as Super Admin, no neon glow.
    Sport-specific gold/blue/green/orange identities stay intact. */
 body:has(.playza-member-dashboard){
-  background-color:#110c1b;
+  background-color:#00261f;
   background-image:none;
 }
 .playza-member-dashboard{
@@ -746,7 +746,7 @@ body:has(.playza-member-dashboard){
   --ring:var(--playza-lime);
 }
 .playza-member-dashboard [data-game-overview][data-sport="volleyball"]{
-  --match-border:#765194;
+  --match-border:#65a397;
   box-shadow:0 8px 24px rgba(0,0,0,.20);
 }
 .playza-member-dashboard [data-game-overview][data-sport="volleyball"]:hover{
@@ -754,7 +754,7 @@ body:has(.playza-member-dashboard){
 }
 .playza-member-dashboard [data-game-overview][data-sport="volleyball"] [class*="cinematicStatus"],
 .playza-member-dashboard [data-game-overview][data-sport="volleyball"] [class*="cinematicSport"]{
-  border-color:#765194;
+  border-color:#65a397;
 }
 .playza-member-dashboard :is(button,a):focus-visible{
   outline-color:hsl(var(--playza-lime));
@@ -764,19 +764,19 @@ body:has(.playza-member-dashboard){
 /* Academy discovery: the reference has a dark header even if member prefers light mode. */
 body:has([data-academy-directory]) > div header.pwa-pad-top,
 body:has([data-academy-directory]) header.pwa-pad-top{
-  background-color:#180e23 !important;
-  border-bottom-color:#58316d !important;
+  background-color:#003c33 !important;
+  border-bottom-color:#20695d !important;
   color:#fdf8ff !important;
 }
 body:has([data-academy-directory]) header.pwa-pad-top nav a{
   color:#fdf8ff !important;
 }
 body:has([data-academy-directory]) header.pwa-pad-top nav a:hover{
-  background-color:#43205b !important;
+  background-color:#07594c !important;
   color:#fff !important;
 }
 body:has([data-academy-directory]) header.pwa-pad-top nav a[aria-current="page"]{
-  background-color:#582482 !important;
+  background-color:#20695d !important;
   color:#fff !important;
 }
 body:has([data-academy-directory]) header.pwa-pad-top button:not(.bg-primary){
@@ -787,38 +787,38 @@ body:has([data-academy-directory]) header.pwa-pad-top button:not(.bg-primary){
 /* Academy discovery: coherent premium navigation in daylight theme. */
 html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top{
   background-color:#ffffff !important;
-  border-bottom:1px solid #e5deeb !important;
-  color:#24182f !important;
-  box-shadow:0 3px 18px rgba(28,15,48,.055);
+  border-bottom:1px solid #dcece8 !important;
+  color:#004b40 !important;
+  box-shadow:0 3px 18px rgba(0,60,51,.055);
 }
 html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top nav a{
-  color:#271a32 !important;
+  color:#004b40 !important;
 }
 html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top nav a:hover{
-  background-color:#f2eafa !important;
-  color:#542481 !important;
+  background-color:#f3faf8 !important;
+  color:#20695d !important;
 }
 html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top nav a[aria-current="page"]{
-  background-color:#eee4f9 !important;
-  color:#542481 !important;
+  background-color:#f3faf8 !important;
+  color:#20695d !important;
 }
 html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top button:not(.bg-primary){
-  color:#281833 !important;
+  color:#004b40 !important;
 }
 
 /* Arena tokens scoped to player-facing screens; admin roles keep their existing theme. */
 .arena-player,.arena-auth{
- --background:208 62% 8%;--surface:205 44% 12%;--foreground:210 40% 98%;--body-text:var(--foreground);--card:var(--surface);--card-foreground:var(--foreground);--popover:var(--surface);--popover-foreground:var(--foreground);
- --muted:205 32% 20%;--muted-foreground:205 22% 80%;--border:205 27% 30%;--input:var(--border);--primary:72 100% 60%;--primary-foreground:208 62% 8%;--secondary:72 100% 60%;--secondary-foreground:208 62% 8%;--accent:205 32% 20%;--accent-foreground:var(--foreground);--ring:72 100% 60%;
+ --background:171 100% 12%;--surface:171 100% 15%;--foreground:210 40% 98%;--body-text:var(--foreground);--card:var(--surface);--card-foreground:var(--foreground);--popover:var(--surface);--popover-foreground:var(--foreground);
+ --muted:170 75% 20%;--muted-foreground:166 30% 80%;--border:170 35% 36%;--input:var(--border);--primary:60 79% 52%;--primary-foreground:171 100% 12%;--secondary:60 79% 52%;--secondary-foreground:171 100% 12%;--accent:170 75% 20%;--accent-foreground:var(--foreground);--ring:60 79% 52%;
  --success-ink:145 65% 70%;--warning-ink:42 95% 72%;--info-ink:199 90% 75%;--error-ink:0 85% 75%;
- background-color:#081622;color:#f4f7fa;color-scheme:dark;
+ background-color:#003c33;color:#f4f7fa;color-scheme:dark;
 }
-.arena-auth{background-image:radial-gradient(ellipse at 85% 0%,#203544 0%,transparent 55%);}
+.arena-auth{background-image:radial-gradient(ellipse at 85% 0%,#07594c 0%,transparent 55%);}
 .arena-auth .bg-grid{opacity:.12}
 .arena-auth :is(input,select,textarea),.arena-player :is(input,select,textarea){font-size:16px}
 .arena-auth input:not([type="checkbox"]):not([type="radio"]){min-height:44px}
-.arena-auth .text-brand-950,.arena-auth .text-brand-700{color:#dce7ef}
-.arena-auth .bg-interactive-50{background:#203544}
+.arena-auth .text-brand-950,.arena-auth .text-brand-700{color:#dcece8}
+.arena-auth .bg-interactive-50{background:#07594c}
 .arena-auth button[type="submit"]{min-height:46px;border-radius:10px}
-.arena-auth a:focus-visible,.arena-player a:focus-visible{outline:2px solid #d4ff32;outline-offset:3px}
+.arena-auth a:focus-visible,.arena-player a:focus-visible{outline:2px solid #e4e526;outline-offset:3px}
 @media(max-width:640px){.arena-auth{padding-inline:12px}.arena-auth .max-w-md{min-width:0}.arena-auth .max-w-md .p-6{padding:16px}}

@@ -31,7 +31,7 @@ export function MemberBottomNavigation({ guest = false }: { guest?: boolean }) {
     <nav
       data-member-navigation
       aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main destinations"}
-      className="fixed inset-x-3 bottom-3 z-40 rounded-2xl border border-[#344756] bg-[#081622]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_8px_35px_hsl(var(--playza-purple-dark)/0.1255)] backdrop-blur-lg lg:hidden sm:inset-x-auto sm:start-1/2 sm:w-[min(560px,calc(100%_-_24px))] sm:-translate-x-1/2 sm:rtl:translate-x-1/2"
+      className="fixed inset-x-3 bottom-3 z-40 rounded-2xl border border-[#20695d] bg-[#003c33]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_8px_35px_hsl(var(--playza-purple-dark)/0.1255)] backdrop-blur-lg lg:hidden sm:inset-x-auto sm:start-1/2 sm:w-[min(560px,calc(100%_-_24px))] sm:-translate-x-1/2 sm:rtl:translate-x-1/2"
     >
       <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-1.5 py-1.5">
         {(guest ? guestDestinations : destinations).map(({ href, en, ar, icon: Icon, ...rest }) => {
@@ -47,7 +47,7 @@ export function MemberBottomNavigation({ guest = false }: { guest?: boolean }) {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs",
-                active ? "text-[#d4ff32]" : "text-slate-200 hover:bg-[#203544] hover:text-white"
+                active ? "text-[#e4e526]" : "text-slate-200 hover:bg-[#07594c] hover:text-white"
               )}
             >
               <Icon className="h-6 w-6" aria-hidden="true" />

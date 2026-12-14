@@ -1,7 +1,6 @@
 import { automaticThemeScript } from "@/lib/automatic-theme";
 import { BusinessAnalytics } from "@/components/analytics/business-analytics";
 import { LANDING_TITLE, LANDING_DESCRIPTION, LANDING_KEYWORDS } from "@/lib/landing-content";
-import { PLAYZA } from "@/lib/brand";
 import { OG_IMAGE, SITE_URL } from "@/lib/seo";
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
@@ -70,7 +69,7 @@ export const metadata: Metadata = {
     // would leak onto every child page.
   },
   other: {
-    "theme-color": PLAYZA.navy,
+    "theme-color": "#003c33",
     "apple-mobile-web-app-capable": "yes",
     "apple-mobile-web-app-status-bar-style": "black-translucent",
     "apple-mobile-web-app-title": "Playza",
@@ -82,7 +81,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: PLAYZA.navy,
+  themeColor: "#003c33",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

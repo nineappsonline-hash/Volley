@@ -1,16 +1,16 @@
 /* Canonical light-only Playza palette. Channels support Tailwind opacity modifiers. */
 :root {
-  --playza-purple-50: 270.000000 100.000000% 98.039216%;
-  --playza-purple-100: 268.695652 100.000000% 95.490196%;
-  --playza-purple-200: 268.571429 100.000000% 91.764706%;
-  --playza-purple-300: 269.189189 97.368421% 85.098039%;
-  --playza-purple-400: 270.740741 91.011236% 65.098039%;
-  --playza-purple-500: 271.475410 81.333333% 55.882353%;
-  --playza-purple-600: 272.244898 62.553191% 46.078431%;
-  --playza-purple-700: 272.307692 65.000000% 39.215686%;
-  --playza-purple-800: 263.500000 67.415730% 34.901961%;
-  --playza-purple-900: 263.750000 69.565217% 27.058824%;
-  --playza-purple-950: 263.389831 69.411765% 16.666667%;
+  --playza-purple-50: 171 78% 98.039216%;
+  --playza-purple-100: 171 78% 95.490196%;
+  --playza-purple-200: 171 78% 91.764706%;
+  --playza-purple-300: 171 78% 85.098039%;
+  --playza-purple-400: 171 78% 65.098039%;
+  --playza-purple-500: 171 78% 55.882353%;
+  --playza-purple-600: 171 78% 46.078431%;
+  --playza-purple-700: 171 78% 39.215686%;
+  --playza-purple-800: 171 78% 34.901961%;
+  --playza-purple-900: 171 78% 27.058824%;
+  --playza-purple-950: 171 78% 16.666667%;
   --playza-green-50: 138.461538 76.470588% 96.666667%;
   --playza-green-100: 140.625000 84.210526% 92.549020%;
   --playza-green-200: 141.000000 78.947368% 85.098039%;
@@ -66,8 +66,8 @@
   --playza-slate-800: 240.000000 15.217391% 18.039216%;
   --playza-slate-900: 240.000000 23.333333% 11.764706%;
   --playza-slate-950: 240.000000 20.000000% 7.843137%;
-  --playza-lime: 73.411765 100.000000% 50.000000%;
-  --playza-lime-hover: 73.043478 100.000000% 45.098039%;
+  --playza-lime: 60 79% 52%;
+  --playza-lime-hover: 60 80% 46%;
   --playza-purple: var(--playza-purple-600);
   --playza-purple-dark: var(--playza-purple-800);
   --playza-soft-lime: 74 100% 94%;
@@ -96,7 +96,7 @@
   --color-purple-dark: hsl(var(--playza-purple-dark));
   --color-purple-light: hsl(var(--playza-purple-400));
   --color-background: hsl(var(--playza-slate-50));
-  --color-surface: #FFFFFF;
+  --color-surface: #ffffff;
   --color-text-primary: hsl(var(--playza-slate-900));
   --color-text-secondary: hsl(var(--playza-slate-500));
   --color-border: hsl(var(--playza-slate-200));
@@ -115,6 +115,6 @@
   --color-soft-lime: hsl(var(--playza-soft-lime));
   --color-purple-tint: hsl(var(--playza-purple-100));
   --color-warning-tint: hsl(var(--playza-orange-100));
-  --color-on-brand: #FFFFFF;
+  --color-on-brand: #ffffff;
   --color-shadow: hsl(var(--playza-purple-dark) / .12);
 }
