@@ -351,9 +351,11 @@ export function PaymentApprovals() {
             {ar ? "بانتظار المراجعة" : "Awaiting review"}
             <span aria-live="polite" className="text-sm font-medium tabular-nums text-muted-foreground">{needle ? visible.length+" / " : ""}{pendingCount}</span>
           </h2>
-          <label className="order-last flex min-h-11 w-full items-center gap-2 rounded-lg border bg-background px-3 focus-within:ring-2 focus-within:ring-ring sm:order-none sm:w-72">
-            <Search aria-hidden className="size-4 shrink-0 text-muted-foreground"/>
-            <input type="search" aria-label={hint} placeholder={hint} value={query} onChange={e=>setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none sm:text-sm"/>
+          <label className="relative order-last block w-full max-w-full sm:order-none sm:w-96">
+            <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"/>
+            <input type="search" aria-label={hint} placeholder={ar ? "الاسم أو الحجز أو المبلغ" : "Name, booking or amount"} value={query} onChange={e=>setQuery(e.target.value)}
+              style={{ paddingInlineStart: "2.5rem" }}
+              className="block min-h-11 w-full min-w-0 rounded-lg border bg-background pe-3 text-base focus:ring-0 sm:text-sm"/>
           </label>
           <Button variant="outline" className="min-h-11 gap-2" disabled={cardBusy || refreshing} onClick={() => void reloadPayments()}>
             <RefreshCw className={refreshing ? "size-4 motion-safe:animate-spin" : "size-4"}/>{ar ? "تحديث" : "Refresh"}
