@@ -822,10 +822,12 @@ html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top button:not
 
 /* Arena tokens scoped to player-facing screens; admin roles keep their existing theme. */
 .arena-player,.arena-auth{
- --background:171 100% 12%;--surface:171 100% 15%;--foreground:210 40% 98%;--body-text:var(--foreground);--card:var(--surface);--card-foreground:var(--foreground);--popover:var(--surface);--popover-foreground:var(--foreground);
+ --background:170 99% 13%;--surface:171 100% 15%;--foreground:210 40% 98%;--body-text:var(--foreground);--card:var(--surface);--card-foreground:var(--foreground);--popover:var(--surface);--popover-foreground:var(--foreground);
  --muted:170 75% 20%;--muted-foreground:166 30% 80%;--border:170 35% 36%;--input:var(--border);--primary:60 79% 52%;--primary-foreground:171 100% 12%;--secondary:60 79% 52%;--secondary-foreground:171 100% 12%;--accent:170 75% 20%;--accent-foreground:var(--foreground);--ring:60 79% 52%;
  --success-ink:145 65% 70%;--warning-ink:42 95% 72%;--info-ink:199 90% 75%;--error-ink:0 85% 75%;
- background-color:#003c33;color:#f4f7fa;color-scheme:dark;
+ background-color:#004338;color:#f4f7fa;color-scheme:dark;
+ --playza-field:linear-gradient(90deg,#024a3f,#004338 50%,#00382e);
+ background-image:linear-gradient(180deg,transparent,#001f1933 min(100vh,900px)),var(--playza-field);
 }
 .arena-auth{background-image:radial-gradient(ellipse at 85% 0%,#07594c 0%,transparent 55%);}
 .arena-auth .bg-grid{opacity:.12}
@@ -853,8 +855,9 @@ html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top button:not
     }
   }
 }
-.playza-member-dashboard {
-  background:radial-gradient(ellipse 58% 480px at 68% 320px,#28766726,transparent 98%);
+.arena-player header.pwa-pad-top {
+  background-image:var(--playza-field);
+
 }
 .playza-member-dashboard .pz-download {
   background:radial-gradient(ellipse at 86% 0%,#28766744,transparent 58%),var(--pz-glass);

@@ -68,7 +68,7 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
   };
 
   return (
-    <header className={`pwa-pad-top sticky top-0 z-40 border-b backdrop-blur-md ${navigationRole === "member" ? `${dashboardStyles.mobileTopbar} !bg-[#003c33] !border-[#07594c] !text-white` : "bg-card/95"}`}>
+    <header className={`pwa-pad-top sticky top-0 z-40 border-b backdrop-blur-md ${navigationRole === "member" ? `${dashboardStyles.mobileTopbar} !bg-[#004338] !border-[#07594c] !text-white` : "bg-card/95"}`}>
       <div className="flex h-14 items-center gap-1.5 px-2 sm:gap-3 sm:px-6">
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetTrigger asChild>
