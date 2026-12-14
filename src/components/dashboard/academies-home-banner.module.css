@@ -1,14 +1,14 @@
-.section{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;width:100%;max-width:1360px;min-width:0;margin:24px auto 0;overflow:hidden;border:1px solid #425766;border-radius:16px;background:#142635;color:#f4f7fa}
+.section{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;width:100%;max-width:1360px;min-width:0;margin:24px auto 0;overflow:hidden;border:1px solid #0c5d50;border-radius:16px;background:#004b40;color:#f4f7fa}
 .copy{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:clamp(20px,3vw,40px);gap:14px}
 .copy h2{font-size:clamp(28px,3.3vw,46px);font-weight:900;line-height:1.15;color:#f4f7fa;letter-spacing:-.025em;margin:0}
-.copy h2 em{color:#d4ff32;font-style:normal}.copy p{font-size:16px;line-height:1.6;color:#dce7ef;margin:0;max-width:420px}
-.cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 18px;min-height:48px;border-radius:10px;background:#d4ff32;color:#081622!important;font-size:16px;font-weight:800;text-decoration:none}
+.copy h2 em{color:#e4e526;font-style:normal}.copy p{font-size:16px;line-height:1.6;color:#dcece8;margin:0;max-width:420px}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 18px;min-height:48px;border-radius:10px;background:#e4e526;color:#003c33!important;font-size:16px;font-weight:800;text-decoration:none}
 .cta:focus-visible{outline:3px solid #fff;outline-offset:3px}.cta:hover{background:#e4ff77}
-.art{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-height:245px;overflow:hidden;background:#081622}
-.art span{display:block;background-size:cover;background-position:center;background-color:#183246;background-blend-mode:luminosity}
+.art{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-height:245px;overflow:hidden;background:#003c33}
+.art span{display:block;background-size:cover;background-position:center;background-color:#004b40;background-blend-mode:luminosity}
 .art span:nth-child(1){background-image:url('/images/volley-dig.webp');background-position:61% center}
 .art span:nth-child(2){background-image:url('/images/match-cards/basketball.webp')}
 .art span:nth-child(3){background-image:url('/images/match-cards/tennis.webp')}
-.art:after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#142635 0%,transparent 35%),linear-gradient(0deg,#08162280,transparent 60%);pointer-events:none}
-.section:dir(rtl) .art:after{background:linear-gradient(270deg,#142635 0%,transparent 35%),linear-gradient(0deg,#08162280,transparent 60%)}
-@media(max-width:680px){.section{grid-template-columns:1fr;margin-top:18px}.art{grid-row:1;min-height:130px;height:130px}.art:after,.section:dir(rtl) .art:after{background:linear-gradient(0deg,#142635,transparent 55%)}.copy{padding:16px;gap:10px}.copy h2{font-size:26px}.copy p{font-size:14px}.cta{width:100%;font-size:16px}}
+.art:after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#004b40 0%,transparent 35%),linear-gradient(0deg,#003c3380,transparent 60%);pointer-events:none}
+.section:dir(rtl) .art:after{background:linear-gradient(270deg,#004b40 0%,transparent 35%),linear-gradient(0deg,#003c3380,transparent 60%)}
+@media(max-width:680px){.section{grid-template-columns:1fr;margin-top:18px}.art{grid-row:1;min-height:130px;height:130px}.art:after,.section:dir(rtl) .art:after{background:linear-gradient(0deg,#004b40,transparent 55%)}.copy{padding:16px;gap:10px}.copy h2{font-size:26px}.copy p{font-size:14px}.cta{width:100%;font-size:16px}}

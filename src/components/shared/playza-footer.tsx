@@ -33,26 +33,26 @@ export function PlayzaFooter({ fullBleed = false }: { fullBleed?: boolean } = {}
     <footer
       data-playza-footer
       dir={dir}
-      className={`min-w-0 max-w-none border-t border-[#344b5b]/50 bg-[#081622] pb-[calc(6rem+env(safe-area-inset-bottom))] text-[#f4f7fa] lg:pb-0 ${fullBleed
+      className={`min-w-0 max-w-none border-t border-[#20695d]/50 bg-[#003c33] pb-[calc(6rem+env(safe-area-inset-bottom))] text-[#f4f7fa] lg:pb-0 ${fullBleed
         // Extend the paint without making the footer wider than its container in RTL.
-        ? "w-full shadow-[0_0_0_100vmax_#081622] [clip-path:inset(0_-100vmax)]"
+        ? "w-full shadow-[0_0_0_100vmax_#003c33] [clip-path:inset(0_-100vmax)]"
         : "mt-12 w-full"}`}
     >
       <div className="mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-x-4 gap-y-4 px-4 pb-4 pt-5 sm:grid-cols-[1.6fr_1fr_1fr] sm:gap-8 sm:px-8 sm:pb-8 sm:pt-7">
         <div className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1 sm:block sm:max-w-sm">
-          <Link href="/" aria-label="Playza" className="inline-flex shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4ff32]">
+          <Link href="/" aria-label="Playza" className="inline-flex shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e4e526]">
             <AppLogo className="h-auto w-20 sm:w-32" />
           </Link>
-          <p className="min-w-0 text-xs leading-5 text-[#c4d3de] sm:mt-4 sm:text-sm sm:leading-7">
+          <p className="min-w-0 text-xs leading-5 text-[#dcece8] sm:mt-4 sm:text-sm sm:leading-7">
             {ar ? "دور على ماتش، احجز ملعب، أو اكتشف أكاديمية." : "Find a game, book a court, or explore an academy."}
           </p>
         </div>
         {sections.map(section => (
           <nav key={section.en} aria-label={section[lang]} className="min-w-0">
-            <h2 className="mb-2 text-xs font-extrabold text-[#d4ff32] sm:mb-4 sm:text-sm">{section[lang]}</h2>
+            <h2 className="mb-2 text-xs font-extrabold text-[#e4e526] sm:mb-4 sm:text-sm">{section[lang]}</h2>
             <div className="grid gap-2 sm:gap-3">
               {section.links.map(link => (
-                <Link key={link.href} href={link.href} className="w-fit max-w-full text-xs font-medium leading-5 text-[#dce7ef] transition-colors hover:text-[#d4ff32] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d4ff32] sm:text-sm">
+                <Link key={link.href} href={link.href} className="w-fit max-w-full text-xs font-medium leading-5 text-[#dcece8] transition-colors hover:text-[#e4e526] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e4e526] sm:text-sm">
                   {link[lang]}
                 </Link>
               ))}
@@ -60,10 +60,10 @@ export function PlayzaFooter({ fullBleed = false }: { fullBleed?: boolean } = {}
           </nav>
         ))}
       </div>
-      <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2 border-t border-[#344b5b]/40 px-4 py-3 text-[11px] text-[#a9bdcc] sm:px-8 sm:py-5 sm:text-xs">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2 border-t border-[#20695d]/40 px-4 py-3 text-[11px] text-[#b6d5cd] sm:px-8 sm:py-5 sm:text-xs">
         <span dir="ltr">© {new Date().getFullYear()} Playza</span>
-        <a href="https://nineapps.online" rel="nofollow" className="inline-flex items-center gap-1 hover:text-[#d4ff32]">{ar ? "تطوير Nine Apps" : "Developed by Nine Apps"} <ArrowUpRight size={12} aria-hidden="true" /></a>
-        <Link href="/faq" className="inline-flex items-center gap-1 hover:text-[#d4ff32]">
+        <a href="https://nineapps.online" rel="nofollow" className="inline-flex items-center gap-1 hover:text-[#e4e526]">{ar ? "تطوير Nine Apps" : "Developed by Nine Apps"} <ArrowUpRight size={12} aria-hidden="true" /></a>
+        <Link href="/faq" className="inline-flex items-center gap-1 hover:text-[#e4e526]">
           {ar ? "محتاج مساعدة؟" : "Need help?"} <ArrowUpRight size={13} aria-hidden="true" />
         </Link>
       </div>

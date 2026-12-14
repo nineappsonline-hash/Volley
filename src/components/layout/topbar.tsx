@@ -68,7 +68,7 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
   };
 
   return (
-    <header className={`pwa-pad-top sticky top-0 z-40 border-b backdrop-blur-md ${navigationRole === "member" ? `${dashboardStyles.mobileTopbar} !bg-[#081622] !border-[#263947] !text-white` : "bg-card/95"}`}>
+    <header className={`pwa-pad-top sticky top-0 z-40 border-b backdrop-blur-md ${navigationRole === "member" ? `${dashboardStyles.mobileTopbar} !bg-[#003c33] !border-[#07594c] !text-white` : "bg-card/95"}`}>
       <div className="flex h-14 items-center gap-1.5 px-2 sm:gap-3 sm:px-6">
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetTrigger asChild>
@@ -102,7 +102,7 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
         { href: "/dashboard/academies", icon: GraduationCap, en: "Academies", ar: "الأكاديميات" },
         { href: "/dashboard/tournaments", icon: Trophy, en: "Tournaments", ar: "البطولات" },
         { href: "/profile#evaluations", icon: TrendingUp, en: "Player Development", ar: "تطور اللاعب" },
-      ]).map(({ href, icon: Icon, en, ar }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors hover:bg-[#203544] hover:text-[#d4ff32] ${pathname === href ? "bg-[#203544] text-[#d4ff32]" : "text-white"}`}>{!guest && <Icon size={19} />}{lang === "ar" ? ar : en}</Link>)}</nav>}
+      ]).map(({ href, icon: Icon, en, ar }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors hover:bg-[#07594c] hover:text-[#e4e526] ${pathname === href ? "bg-[#07594c] text-[#e4e526]" : "text-white"}`}>{!guest && <Icon size={19} />}{lang === "ar" ? ar : en}</Link>)}</nav>}
       <div className="ms-auto flex items-center gap-1">
         {role === "admin" && academy && (
           <span
@@ -118,7 +118,7 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
         )}
         {!guest && role !== "super_admin" && <Notifications />}
         <LanguageToggle />
-        {guest ? <Button asChild size="sm" className="min-h-10 whitespace-nowrap rounded-full !bg-[#d4ff32] !text-[#081622] px-3"><Link href={loginHref}>{lang === "ar" ? "دخول" : "Sign in"}</Link></Button> : <DropdownMenu>
+        {guest ? <Button asChild size="sm" className="min-h-10 whitespace-nowrap rounded-full !bg-[#e4e526] !text-[#003c33] px-3"><Link href={loginHref}>{lang === "ar" ? "دخول" : "Sign in"}</Link></Button> : <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"

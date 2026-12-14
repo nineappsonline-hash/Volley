@@ -1,39 +1,39 @@
-.arena{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:#081622;color:#f6f8fa;padding:12px;border-radius:18px;margin-bottom:20px;min-width:0}.hero{position:relative;isolation:isolate;min-height:230px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:22px 16px;overflow:hidden;border-radius:12px;background:linear-gradient(90deg,#081622 5%,#081622c9 38%,#08162222 100%),url('/images/playza-discover-hero-approved.avif') 72% center/cover}.hero h1{font-size:clamp(32px,7vw,54px);font-weight:950;font-style:italic;line-height:.96;letter-spacing:-.045em;margin:0;color:white}.hero h1 em{color:#d4ff32;font-style:inherit}.hero p{font-size:13px;max-width:210px;margin:14px 0;color:#e0e7ef}.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#d4ff32;color:#101a10;font-weight:850;border-radius:10px;padding:10px 16px;min-height:44px}.panel{display:grid;gap:10px;min-width:0;align-content:center}.filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px}.filters input,.filters select{min-width:0;width:100%;font-size:16px;background:#142635;color:#fff;border:1px solid #3b505e;border-radius:10px;padding:10px 8px;min-height:44px}.filters button{display:grid;place-items:center;background:#d4ff32;color:#101a10;border-radius:10px}.game{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px;padding:10px;background:#142635;border:1px solid #425461;border-radius:13px;min-width:0}.photo{min-height:100px;border-radius:8px;background:url('/images/playza-next-game-designed.avif') center/cover}.game h2{font-size:17px;font-weight:850;line-height:1.2;overflow-wrap:anywhere}.meta{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:12px;color:#dce5ec;margin:7px 0}.meta span{display:inline-flex;align-items:center;gap:4px}.meta svg,.availability svg{color:#d4ff32;flex-shrink:0}.availability{grid-column:1/-1;display:grid;gap:6px;align-content:center;font-size:12px;color:#eaf1f5}.availability span{display:flex;gap:5px;align-items:center}.track{height:6px;background:#354857;border-radius:10px;overflow:hidden}.track i{display:block;height:100%;background:#d4ff32;border-radius:10px}.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:7px;min-height:72px;padding:10px;border:1px solid #425461;border-radius:12px;background:#142635;color:white;font-size:14px;font-weight:800}.tile svg{color:#d4ff32;flex-shrink:0}.tile span{min-width:0}.tile small{display:block;font-size:10px;font-weight:500;color:#dce5ec}.tile:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#142635 25%,#14263555),url('/images/explore/academies.webp') center/cover}.tile:last-child:before{background:linear-gradient(90deg,#142635 25%,#14263555),url('/images/academies/hd/volleyball-wide.webp') center/cover}.arena :is(a,button,input,select):focus-visible{outline:2px solid #d4ff32;outline-offset:3px}.arena:dir(rtl) .hero h1{font-style:normal;letter-spacing:0;line-height:1.15}.arena:dir(rtl) .hero{background-image:linear-gradient(270deg,#081622 5%,#081622c9 38%,#08162222 100%),url('/images/playza-discover-hero-approved.avif')}.empty{padding:15px;border:1px solid #425461;border-radius:12px}.empty p{margin-bottom:10px}@media(min-width:768px){.arena{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);padding:16px;gap:14px}.hero{min-height:260px}.game{grid-template-columns:100px minmax(0,1fr)}.availability{grid-column:1/-1}}@media(min-width:1200px){.arena{padding:18px;gap:20px}.hero{padding:20px;min-height:250px}.game{grid-template-columns:120px minmax(0,1fr) minmax(110px,.65fr)}.availability{grid-column:auto;border-inline-start:1px solid #425461;padding-inline-start:10px}.tile{min-height:68px}.filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px}}@media(max-width:359px){.filters{grid-template-columns:minmax(0,1fr) 44px}.filters select{grid-column:1/-1;grid-row:2}.tiles{grid-template-columns:1fr}.game{grid-template-columns:75px minmax(0,1fr)}}
+.arena{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:#003c33;color:#f6f8fa;padding:12px;border-radius:18px;margin-bottom:20px;min-width:0}.hero{position:relative;isolation:isolate;min-height:230px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:22px 16px;overflow:hidden;border-radius:12px;background:linear-gradient(90deg,#003c33 5%,#003c33c9 38%,#003c3322 100%),url('/images/playza-discover-hero-approved.avif') 72% center/cover}.hero h1{font-size:clamp(32px,7vw,54px);font-weight:950;font-style:italic;line-height:.96;letter-spacing:-.045em;margin:0;color:white}.hero h1 em{color:#e4e526;font-style:inherit}.hero p{font-size:13px;max-width:210px;margin:14px 0;color:#f3faf8}.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#e4e526;color:#101a10;font-weight:850;border-radius:10px;padding:10px 16px;min-height:44px}.panel{display:grid;gap:10px;min-width:0;align-content:center}.filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px}.filters input,.filters select{min-width:0;width:100%;font-size:16px;background:#004b40;color:#fff;border:1px solid #20695d;border-radius:10px;padding:10px 8px;min-height:44px}.filters button{display:grid;place-items:center;background:#e4e526;color:#101a10;border-radius:10px}.game{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px;padding:10px;background:#004b40;border:1px solid #20695d;border-radius:13px;min-width:0}.photo{min-height:100px;border-radius:8px;background:url('/images/playza-next-game-designed.avif') center/cover}.game h2{font-size:17px;font-weight:850;line-height:1.2;overflow-wrap:anywhere}.meta{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:12px;color:#dcece8;margin:7px 0}.meta span{display:inline-flex;align-items:center;gap:4px}.meta svg,.availability svg{color:#e4e526;flex-shrink:0}.availability{grid-column:1/-1;display:grid;gap:6px;align-content:center;font-size:12px;color:#f3faf8}.availability span{display:flex;gap:5px;align-items:center}.track{height:6px;background:#20695d;border-radius:10px;overflow:hidden}.track i{display:block;height:100%;background:#e4e526;border-radius:10px}.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:7px;min-height:72px;padding:10px;border:1px solid #20695d;border-radius:12px;background:#004b40;color:white;font-size:14px;font-weight:800}.tile svg{color:#e4e526;flex-shrink:0}.tile span{min-width:0}.tile small{display:block;font-size:10px;font-weight:500;color:#dcece8}.tile:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#004b40 25%,#004b4055),url('/images/explore/academies.webp') center/cover}.tile:last-child:before{background:linear-gradient(90deg,#004b40 25%,#004b4055),url('/images/academies/hd/volleyball-wide.webp') center/cover}.arena :is(a,button,input,select):focus-visible{outline:2px solid #e4e526;outline-offset:3px}.arena:dir(rtl) .hero h1{font-style:normal;letter-spacing:0;line-height:1.15}.arena:dir(rtl) .hero{background-image:linear-gradient(270deg,#003c33 5%,#003c33c9 38%,#003c3322 100%),url('/images/playza-discover-hero-approved.avif')}.empty{padding:15px;border:1px solid #20695d;border-radius:12px}.empty p{margin-bottom:10px}@media(min-width:768px){.arena{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);padding:16px;gap:14px}.hero{min-height:260px}.game{grid-template-columns:100px minmax(0,1fr)}.availability{grid-column:1/-1}}@media(min-width:1200px){.arena{padding:18px;gap:20px}.hero{padding:20px;min-height:250px}.game{grid-template-columns:120px minmax(0,1fr) minmax(110px,.65fr)}.availability{grid-column:auto;border-inline-start:1px solid #20695d;padding-inline-start:10px}.tile{min-height:68px}.filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px}}@media(max-width:359px){.filters{grid-template-columns:minmax(0,1fr) 44px}.filters select{grid-column:1/-1;grid-row:2}.tiles{grid-template-columns:1fr}.game{grid-template-columns:75px minmax(0,1fr)}}
 /* Reference layout: photographic left half, live game and controls on the right. */
 .arena{padding:10px 0;gap:14px;margin-bottom:12px}
-.hero{min-height:264px;padding:20px 16px;isolation:isolate;background:#081622;overflow:hidden}
+.hero{min-height:264px;padding:20px 16px;isolation:isolate;background:#003c33;overflow:hidden}
 .hero:before{content:"";position:absolute;inset:0;z-index:-2;background:url('/images/playza-sports-editorial.webp') 70% center/cover no-repeat;filter:saturate(.75)}
-.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#081622 0%,#081622ec 24%,#08162240 60%,#08162208 80%,#081622 100%),linear-gradient(0deg,#081622 0%,transparent 26%,transparent 86%,#08162255 100%)}
-.arena:dir(rtl) .hero{background:#081622}.arena:dir(rtl) .hero:after{background:linear-gradient(270deg,#081622 0%,#081622ec 25%,#08162230 65%,#081622 100%),linear-gradient(0deg,#081622,transparent 26%)}
+.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#003c33 0%,#003c33ec 24%,#003c3340 60%,#003c3308 80%,#003c33 100%),linear-gradient(0deg,#003c33 0%,transparent 26%,transparent 86%,#003c3355 100%)}
+.arena:dir(rtl) .hero{background:#003c33}.arena:dir(rtl) .hero:after{background:linear-gradient(270deg,#003c33 0%,#003c33ec 25%,#003c3330 65%,#003c33 100%),linear-gradient(0deg,#003c33,transparent 26%)}
 .hero h1{font-size:clamp(35px,4.4vw,57px);line-height:.98;letter-spacing:-.045em}
-.hero h1 em{display:inline-block;color:#fff;position:relative;margin-bottom:9px}.hero h1 em:after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:5px;background:#d4ff32;clip-path:polygon(0 60%,100% 0,83% 70%,0 100%);transform:rotate(-4deg)}
-.hero p{font-size:14px;max-width:195px;line-height:1.45;text-shadow:0 1px 5px #081622}
+.hero h1 em{display:inline-block;color:#fff;position:relative;margin-bottom:9px}.hero h1 em:after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:5px;background:#e4e526;clip-path:polygon(0 60%,100% 0,83% 70%,0 100%);transform:rotate(-4deg)}
+.hero p{font-size:14px;max-width:195px;line-height:1.45;text-shadow:0 1px 5px #003c33}
 .cta{font-size:16px;min-height:46px;line-height:1.2}
 .panel{gap:9px}
-.filters input,.filters select{border-color:#516675;border-radius:10px;background:#142635;font-size:16px}
-.game{background:linear-gradient(110deg,#142635,#0c1c29);padding:0;overflow:hidden;align-items:center;gap:12px;border-radius:16px}
-.photo{height:100%;min-height:118px;border-radius:12px;background-color:#203544;background-size:cover;background-position:center;filter:saturate(.75)}
+.filters input,.filters select{border-color:#287667;border-radius:10px;background:#004b40;font-size:16px}
+.game{background:linear-gradient(110deg,#004b40,#003c33);padding:0;overflow:hidden;align-items:center;gap:12px;border-radius:16px}
+.photo{height:100%;min-height:118px;border-radius:12px;background-color:#07594c;background-size:cover;background-position:center;filter:saturate(.75)}
 .game>div:nth-child(2){padding:9px 7px 9px 0}.game h2{font-size:19px}.game strong{font-size:15px}
 .meta{display:grid;grid-template-columns:1fr;gap:3px;font-size:13px}.availability{padding:0 12px 12px;font-size:13px}.availability .cta{min-height:42px}
-.tile{min-height:65px;padding:10px 34px 10px 10px;border-radius:12px;border-color:#516675;background:#0c1c29}.tile:before{background:linear-gradient(90deg,#0c1c29 35%,#0c1c2940),url('/images/volley-dig.webp') right center/cover;filter:saturate(.55)}.tile:last-child:before{background:linear-gradient(90deg,#0c1c29 35%,#0c1c2940),url('/images/playza-sports-editorial.webp') right center/cover}.tile:after{content:"↗";position:absolute;inset-inline-end:10px;border:1px solid #b0c2ce;border-radius:50%;height:25px;width:25px;display:grid;place-items:center;background:#081622d9;color:white;font-size:17px}.tile small{font-size:11px}
-@media(min-width:1200px){.arena{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:12px}.hero{min-height:275px;padding:16px 20px}.panel{gap:8px}.game{grid-template-columns:minmax(140px,.85fr) minmax(0,1.15fr) minmax(145px,.72fr);min-height:122px}.photo{min-height:122px}.availability{padding:8px 12px;border-inline-start:1px solid #516675;grid-column:auto}.meta{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4px}.meta span:first-child{grid-column:1/-1}.filters{grid-template-columns:1fr 1fr 68px}.tile{min-height:63px}}
+.tile{min-height:65px;padding:10px 34px 10px 10px;border-radius:12px;border-color:#287667;background:#003c33}.tile:before{background:linear-gradient(90deg,#003c33 35%,#003c3340),url('/images/volley-dig.webp') right center/cover;filter:saturate(.55)}.tile:last-child:before{background:linear-gradient(90deg,#003c33 35%,#003c3340),url('/images/playza-sports-editorial.webp') right center/cover}.tile:after{content:"↗";position:absolute;inset-inline-end:10px;border:1px solid #b0c2ce;border-radius:50%;height:25px;width:25px;display:grid;place-items:center;background:#003c33d9;color:white;font-size:17px}.tile small{font-size:11px}
+@media(min-width:1200px){.arena{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:12px}.hero{min-height:275px;padding:16px 20px}.panel{gap:8px}.game{grid-template-columns:minmax(140px,.85fr) minmax(0,1.15fr) minmax(145px,.72fr);min-height:122px}.photo{min-height:122px}.availability{padding:8px 12px;border-inline-start:1px solid #287667;grid-column:auto}.meta{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4px}.meta span:first-child{grid-column:1/-1}.filters{grid-template-columns:1fr 1fr 68px}.tile{min-height:63px}}
 @media(max-width:767px){.arena{gap:10px;padding:0}.hero{min-height:245px;padding:16px 12px}.hero h1{font-size:39px}.hero:before{background-position:65% center}.hero p{max-width:175px;font-size:13px}.game{grid-template-columns:105px minmax(0,1fr);gap:8px}.game h2{font-size:17px}.photo{min-height:110px}.tile{min-height:70px}.tile small{font-size:10px}}
 
 @media (max-width:767px) {
   .arena {padding:0;gap:0;border-radius:0;margin:0 0 16px}
   .arena .hero {min-height:clamp(288px,81vw,410px);padding:62px 5% 44px;background:none;border-radius:0;justify-content:flex-end}
-  .hero::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#081622,transparent 36%),linear-gradient(90deg,#061421ab,transparent 73%),url('/images/discover-portrait.webp') right top/cover no-repeat}
+  .hero::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#003c33,transparent 36%),linear-gradient(90deg,#00261fab,transparent 73%),url('/images/discover-portrait.webp') right top/cover no-repeat}
   .hero:dir(rtl)::before {transform:scaleX(-1)}
-  .hero h1 {font-size:clamp(32px,9vw,54px);line-height:.99;font-weight:950;text-shadow:0 2px 14px #03101b}
+  .hero h1 {font-size:clamp(32px,9vw,54px);line-height:.99;font-weight:950;text-shadow:0 2px 14px #00261f}
   .hero h1:dir(rtl) {line-height:1.15;font-style:normal;letter-spacing:normal}
-  .hero h1 em {position:relative;color:#d4ff32}
-  .hero h1 em::after {content:"";position:absolute;inset-inline:0;bottom:-5px;height:3px;background:#d4ff32;transform:rotate(-3deg)}
+  .hero h1 em {position:relative;color:#e4e526}
+  .hero h1 em::after {content:"";position:absolute;inset-inline:0;bottom:-5px;height:3px;background:#e4e526;transform:rotate(-3deg)}
   .hero p {margin:20px 0 0;font-size:clamp(13px,3.6vw,17px);max-width:58%;line-height:1.4;text-shadow:0 1px 5px #000}
   .hero .cta,.panel .game,.panel .empty,.panel .tiles,.filters select {display:none}
   .panel {position:relative;margin:-24px 4% 0}
-  .panel .filters {grid-template-columns:minmax(0,1fr) 54px;gap:0;border:1px solid #839aa9;border-radius:14px;background:#0a1d2cef;align-items:center}
+  .panel .filters {grid-template-columns:minmax(0,1fr) 54px;gap:0;border:1px solid #92bfb5;border-radius:14px;background:#003c33ef;align-items:center}
   .filters input {background:transparent;border:0;padding-inline:38px 6px;height:48px}
-  .filters input::placeholder {color:#eef4f8}
+  .filters input::placeholder {color:#f3faf8}
   .filters button {height:48px;border-radius:12px}
   .pin {position:absolute;inset-inline-start:12px;pointer-events:none}
 }
@@ -42,7 +42,7 @@
 @media(max-width:767px){.arena .hero::after{display:none}.arena .hero::before{filter:none}.arena .hero h1 em{margin:0}.panel .filters input{min-height:48px}}
 
 @keyframes revealPanel {from{opacity:.35;translate:0 10px}to{opacity:1;translate:0 0}}
-.arena .game {box-shadow:0 18px 38px -15px #000b,0 4px 10px #010c1555,inset 0 1px #ffffff14;border-color:#a1cfea38;border-radius:20px}
+.arena .game {box-shadow:0 18px 38px -15px #000b,0 4px 10px #002e2755,inset 0 1px #ffffff14;border-color:#a1cfea38;border-radius:20px}
 .arena .cta {box-shadow:inset 0 1px #ffffff42,0 5px 14px #0003}
 @media(prefers-reduced-motion:no-preference){
   .arena .game {animation:revealPanel .42s cubic-bezier(.2,.7,.25,1);transition:transform .28s ease,border-color .24s,box-shadow .28s}
@@ -55,7 +55,7 @@
 }
 
 .arena .tile,.arena .filters input,.arena .filters select {box-shadow:inset 0 1px #ffffff12,0 6px 15px #0002}
-.arena .game {background:linear-gradient(125deg,#183447,#0a1927 75%)}
+.arena .game {background:linear-gradient(125deg,#004b40,#004b40 75%)}
 .arena .game strong {color:#dcff65}
 .arena .game .photo {filter:none;border-radius:0}
 .arena .hero {border-radius:20px}
@@ -75,14 +75,14 @@
  .arena .tile:active,.arena .filters button:active {transform:scale(.97)}
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
- .arena .tile:hover {transform:translateY(-3px);border-color:#d4ff3299}
+ .arena .tile:hover {transform:translateY(-3px);border-color:#e4e52699}
 }
 
 .arena .panel .game,.arena .panel .tile {box-shadow:var(--pz-depth);border:var(--pz-edge)}
-.arena .panel .game {background:radial-gradient(ellipse at top left,#32657c55,transparent 70%),var(--pz-glass)}
+.arena .panel .game {background:radial-gradient(ellipse at top left,#28766755,transparent 70%),var(--pz-glass)}
 .arena .panel .tile::after {background:var(--pz-glass);border:var(--pz-edge);box-shadow:var(--pz-reflection),0 8px 20px -8px #0009;-webkit-backdrop-filter:var(--pz-blur);backdrop-filter:var(--pz-blur);}
-.arena .panel .filters :is(input,select) {background-color:#102737;box-shadow:var(--pz-reflection),0 4px 12px #0003}
-.arena .panel .filters :is(input,select):focus-visible {outline:2px solid #d4ff32;outline-offset:2px}
+.arena .panel .filters :is(input,select) {background-color:#004b40;box-shadow:var(--pz-reflection),0 4px 12px #0003}
+.arena .panel .filters :is(input,select):focus-visible {outline:2px solid #e4e526;outline-offset:2px}
 @media(max-width:767px){
  .arena .panel .filters {background:var(--pz-glass);border:var(--pz-edge);box-shadow:var(--pz-reflection),0 8px 20px -8px #0009;-webkit-backdrop-filter:var(--pz-blur);backdrop-filter:var(--pz-blur);box-shadow:var(--pz-depth)}
  .arena .panel .filters input {background:transparent;box-shadow:none}
@@ -94,5 +94,5 @@
 /* Blend the portrait into the dashboard; keep search and desktop untouched. */
 @media(max-width:767px){
  .arena .hero{padding-top:20px;padding-bottom:clamp(76px,17vw,89px);border:0;box-shadow:none;background:none}
- .arena .hero::before{background:linear-gradient(90deg,#081622 0%,transparent 15%,transparent 85%,#081622 100%),linear-gradient(180deg,#081622 0%,transparent 17%,transparent 73%,#081622 100%),linear-gradient(90deg,#061421ab,transparent 73%),url('/images/discover-portrait.webp') right top/cover no-repeat;}
+ .arena .hero::before{background:linear-gradient(90deg,#003c33 0%,transparent 15%,transparent 85%,#003c33 100%),linear-gradient(180deg,#003c33 0%,transparent 17%,transparent 73%,#003c33 100%),linear-gradient(90deg,#00261fab,transparent 73%),url('/images/discover-portrait.webp') right top/cover no-repeat;}
 }
