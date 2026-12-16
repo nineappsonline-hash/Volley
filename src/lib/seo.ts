@@ -14,7 +14,7 @@ export const SITE_URL = !configuredSiteUrl || /^https?:\/\/playza\.nineapps\.onl
   ? "https://playza.life"
   : configuredSiteUrl;
 
-export const OG_IMAGE = "/og-playza-v2.png";
+export const OG_IMAGE = "/og-playza-v3.jpg";
 
 /** Brand name in both languages. */
 export const BRAND = { en: "Playza", ar: "بلايزا Playza" } as const;
