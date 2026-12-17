@@ -45,8 +45,8 @@ export function MemberHomeHeader({ guest = false, hideHero = false, showExplore 
   }
   return <div className={styles.homeHeader}>
     {!hideHero && <section className={styles.desktopHero} aria-label={ar ? "اكتشف ماتشك الجاي" : "Find your next game"}>
-      <div className={styles.heroCopy}><h1>{ar ? "هنلعب إيه النهاردة؟" : "Hanel3ab eh el naharda?"}</h1><p>{ar ? "اختار الرياضة والمكان واحجز ماتشك." : "Pick your sport and location. Book a game."}</p></div>
-      <form action="#member-live-games" className={styles.heroSearch} onSubmit={event => { event.preventDefault(); onSearchChange?.(String(new FormData(event.currentTarget).get("search") ?? "")); document.getElementById("member-live-games")?.scrollIntoView({ behavior: "smooth" }); }}><Search aria-hidden="true" size={24} /><input name="search" type="search" aria-controls="member-live-games" onChange={event => onSearchChange?.(event.currentTarget.value)} aria-label={ar ? "دور على ماتش أو ملعب" : "Search games or courts"} placeholder={ar ? "دور على ماتش أو ملعب…" : "Dawer ‘ala match, ryada, aw makan…"} /><button type="submit"><Search size={20} aria-hidden="true" />{ar ? "دوّر على ماتش" : "Find a Game"}</button><DashboardCreateGameButton sport={selectedSport} profile={profile} /></form>
+      <div className={styles.heroCopy}><h1>{ar ? "هنلعب إيه النهاردة؟" : "What are we playing today?"}</h1><p>{ar ? "اختار الرياضة والمكان واحجز ماتشك." : "Pick your sport and location. Book a game."}</p></div>
+      <form action="#member-live-games" className={styles.heroSearch} onSubmit={event => { event.preventDefault(); onSearchChange?.(String(new FormData(event.currentTarget).get("search") ?? "")); document.getElementById("member-live-games")?.scrollIntoView({ behavior: "smooth" }); }}><Search aria-hidden="true" size={24} /><input name="search" type="search" aria-controls="member-live-games" onChange={event => onSearchChange?.(event.currentTarget.value)} aria-label={ar ? "دور على ماتش أو ملعب" : "Search games or courts"} placeholder={ar ? "دور على ماتش أو ملعب…" : "Search games, sports or venues…"} /><button type="submit"><Search size={20} aria-hidden="true" />{ar ? "دوّر على ماتش" : "Find a Game"}</button><DashboardCreateGameButton sport={selectedSport} profile={profile} /></form>
     </section>}
     {showExplore && <div className="hidden md:block col-span-full min-w-0"><AndroidAppHomeBanner /></div>}
     {!hideHero && <div className={styles.welcome}>
@@ -65,7 +65,7 @@ export function MemberHomeHeader({ guest = false, hideHero = false, showExplore 
     </> : <section className={styles.premiumExplore} aria-labelledby="explore-playza-heading">
       <header className={styles.premiumExploreHeader}>
         <h2 id="explore-playza-heading">{ar ? <>اكتشف <span className={styles.premiumExploreAccent}>بلايزا</span></> : <>Explore <span className={styles.premiumExploreAccent}>Playza</span></>}</h2>
-        <p>{ar ? "طرق أكتر للعب والتدريب والمنافسة" : "More ways to play, train and compete"}</p>
+        <p>{ar ? "البطولات والتمرين وحجوزاتك في مكان واحد" : "More ways to play, train and compete"}</p>
       </header>
       <nav className={styles.premiumCategories} aria-label={ar ? "اكتشف المزيد على بلايزا" : "Explore Playza"}>
         {categories.map(category => {
