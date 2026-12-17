@@ -136,8 +136,8 @@
 
 
 .cinematicCard .matchSummary {
-  background:var(--pz-glass);border:var(--pz-edge);box-shadow:var(--pz-reflection),0 8px 20px -8px #0009;-webkit-backdrop-filter:var(--pz-blur);backdrop-filter:var(--pz-blur);
-  border-radius:15px;display:grid;gap:7px;min-width:0;padding:13px 14px;
+  background:var(--ticket-raised);border:1px solid var(--match-border);box-shadow:none;
+  border-radius:5px;display:grid;gap:7px;min-width:0;padding:10px 11px;
 }
 
 .matchSummary .cinematicTitleToggle {max-width:100%;text-align:start}
