@@ -736,13 +736,13 @@ body:has(.playza-member-dashboard){
   background-image:none;
 }
 .playza-member-dashboard{
-  --playza-purple:261 68% 35%;
-  --playza-purple-dark:261 55% 24%;
-  --playza-purple-700:261 66% 30%;
-  --playza-purple-800:261 55% 24%;
-  --secondary:261 68% 35%;
-  --accent:263 30% 20%;
-  --border:266 22% 26%;
+  --playza-purple:171 62% 35%;
+  --playza-purple-dark:171 62% 35%;
+  --playza-purple-700:171 62% 35%;
+  --playza-purple-800:171 62% 35%;
+  --secondary:171 62% 35%;
+  --accent:171 60% 20%;
+  --border:171 35% 34%;
   --ring:var(--playza-lime);
 }
 .playza-member-dashboard :is(button,a):focus-visible{
@@ -829,7 +829,7 @@ html:not(.dark) body:has([data-academy-directory]) header.pwa-pad-top button:not
  --playza-field:linear-gradient(90deg,#024a3f,#004338 50%,#00382e);
  background-image:linear-gradient(180deg,transparent,#001f1933 min(100vh,900px)),var(--playza-field);
 }
-.arena-auth{background-image:radial-gradient(ellipse at 85% 0%,#07594c 0%,transparent 55%);}
+.arena-auth{background-image:none;}
 .arena-auth .bg-grid{opacity:.12}
 .arena-auth :is(input,select,textarea),.arena-player :is(input,select,textarea){font-size:16px}
 .arena-auth input:not([type="checkbox"]):not([type="radio"]){min-height:44px}
