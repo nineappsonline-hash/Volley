@@ -31,7 +31,7 @@ export function MemberBottomNavigation({ guest = false }: { guest?: boolean }) {
     <nav
       data-member-navigation
       aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main destinations"}
-      className="fixed inset-x-3 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-2xl border border-[#20695d] bg-[#003c33]/95 shadow-[0_8px_35px_hsl(var(--playza-purple-dark)/0.1255)] backdrop-blur-lg lg:hidden sm:inset-x-auto sm:start-1/2 sm:w-[min(560px,calc(100%_-_24px))] sm:-translate-x-1/2 sm:rtl:translate-x-1/2"
+      className="fixed inset-x-3 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-2xl border border-[#20695d] bg-[#00241e] shadow-[0_8px_35px_hsl(var(--playza-purple-dark)/0.1255)] lg:hidden sm:inset-x-auto sm:start-1/2 sm:w-[min(560px,calc(100%_-_24px))] sm:-translate-x-1/2 sm:rtl:translate-x-1/2"
     >
       <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 py-1.5">
         {(guest ? guestDestinations : destinations).map(({ href, en, ar, icon: Icon, ...rest }) => {
