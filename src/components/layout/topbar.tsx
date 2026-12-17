@@ -102,7 +102,7 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
         { href: "/dashboard/academies", icon: GraduationCap, en: "Academies", ar: "الأكاديميات" },
         { href: "/dashboard/tournaments", icon: Trophy, en: "Tournaments", ar: "البطولات" },
         { href: "/profile#evaluations", icon: TrendingUp, en: "Player Development", ar: "تطور اللاعب" },
-      ]).map(({ href, icon: Icon, en, ar }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors hover:bg-[#07594c] hover:text-[#e4e526] ${pathname === href ? "bg-[#07594c] text-[#e4e526]" : "text-white"}`}>{!guest && <Icon size={19} />}{lang === "ar" ? ar : en}</Link>)}</nav>}
+      ]).map(({ href, icon: Icon, en, ar }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className={`relative flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition-colors hover:bg-[#07594c] hover:text-[#e4e526] ${pathname === href ? "bg-[#07594c] text-[#e4e526]" : "text-white"}`}>{!guest && <Icon size={19} />}{lang === "ar" ? ar : en}</Link>)}</nav>}
       <div className="ms-auto flex items-center gap-1">
         {role === "admin" && academy && (
           <span
@@ -118,14 +118,14 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
         )}
         {!guest && role !== "super_admin" && <Notifications />}
         <LanguageToggle />
-        {guest ? <Button asChild size="sm" className="min-h-10 whitespace-nowrap rounded-full !bg-[#e4e526] !text-[#003c33] px-3"><Link href={loginHref}>{lang === "ar" ? "دخول" : "Sign in"}</Link></Button> : <DropdownMenu>
+        {guest ? <Button asChild size="sm" className="min-h-11 whitespace-nowrap rounded-md !bg-[#e4e526] !text-[#003c33] px-3"><Link href={loginHref}>{lang === "ar" ? "دخول" : "Sign in"}</Link></Button> : <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
               aria-label={lang === "ar" ? "قائمة الحساب" : "Account menu"}
               className="gap-2 rounded-full pe-1 ps-1 sm:pe-2"
             >
-              <ProfileAvatar name={name} url={avatarUrl} avatarId={avatarId} className="!flex !h-9 !w-9 shrink-0 rounded-full border-2 border-purple-300 bg-purple-100 shadow-sm" fallbackClassName="!flex !h-full !w-full bg-purple-700 text-sm font-bold text-white" />
+              <ProfileAvatar name={name} url={avatarUrl} avatarId={avatarId} className="!flex !h-9 !w-9 shrink-0 rounded-full border border-[#65a397] bg-[#dcece8]" fallbackClassName="!flex !h-full !w-full bg-[#07594c] text-sm font-bold text-white" />
               <span className="hidden text-sm font-medium sm:inline">
                 {name.split(" ")[0]}
               </span>
