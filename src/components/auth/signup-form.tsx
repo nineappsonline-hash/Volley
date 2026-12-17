@@ -456,14 +456,12 @@ export function SignupForm() {
   return (
     <main className="arena-auth pwa-pad-top relative flex min-h-screen overflow-hidden bg-background px-6">
       {isTenant && <RegistrationStart event="academy_owner_registration_started" />}
-      <div className="pointer-events-none absolute inset-0 bg-grid opacity-40" />
-      <div className="pointer-events-none absolute -top-32 start-1/2 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-accent blur-3xl rtl:translate-x-1/2" />
       <div className="absolute end-4 top-4">
         <LanguageToggle />
       </div>
 
       <div className={cn("relative mx-auto my-auto w-full py-16", isTenant ? "max-w-xl" : "max-w-md")}>
-        <div className="mb-6 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+        <div className="mb-6 grid grid-cols-3 gap-1 rounded-md border border-border bg-muted p-1">
           {(["member", "tenant", "owner"] as const).map((r) => (
             <button
               key={r}
@@ -471,9 +469,9 @@ export function SignupForm() {
               onClick={() => (r === "owner" ? router.push("/signup/owner") : setMode(r))}
               aria-pressed={r === "owner" ? false : mode === r}
               className={cn(
-                "rounded-lg px-3 py-2 text-sm font-semibold transition-all",
+                "rounded-sm px-2 py-3 text-sm font-semibold transition-colors",
                 r !== "owner" && mode === r
-                  ? "bg-background text-foreground shadow-sm"
+                  ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -482,8 +480,8 @@ export function SignupForm() {
           ))}
         </div>
 
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <AppLogo className="w-44" />
+        <div className="mb-5 flex flex-col items-center gap-2 text-center">
+          <AppLogo className="w-36" />
           <h1 className="text-2xl font-extrabold">
             {isTenant ? t("signup_tenant_title") : t("signup_title")}
           </h1>
@@ -492,7 +490,7 @@ export function SignupForm() {
           </p>
           {isTenant && (
             <p className="rounded-full border bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary">
-              🎉 {t("signup_trial_info")}
+              {t("signup_trial_info")}
             </p>
           )}
         </div>
@@ -546,7 +544,7 @@ export function SignupForm() {
           </div>
         )}
 
-        <Card>
+        <Card className="rounded-lg border-[#367568] shadow-none">
           <CardContent className="p-6">
             {isTenant ? (
               <div key={step} className="animate-fade-in-up space-y-4">
@@ -1099,8 +1097,8 @@ export function SignupForm() {
                   </div>
                 </form>
               </Form>
-                <div className="mt-10 border-t border-border/60 pt-6">
-                  <Button type="button" onClick={() => setMode("tenant")} variant="outline" className="group h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-xl border-border bg-gradient-to-br from-card to-background px-4 py-3 text-start text-brand-950 shadow-sm transition-colors hover:border-brand-600/40 hover:bg-accent hover:text-brand-950 ">
+                <div className="mt-6 border-t border-border pt-4">
+                  <Button type="button" onClick={() => setMode("tenant")} variant="outline" className="group h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-md border-border bg-card px-4 py-3 text-start text-brand-950 transition-colors hover:border-brand-600/40 hover:bg-accent hover:text-brand-950 ">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-700/10 text-brand-700 "><Building2 className="h-[18px] w-[18px]" aria-hidden="true" /></span>
                     <span className="flex-1 text-sm font-semibold">{t("signup_register_academy")}</span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-brand-700/70 rtl:rotate-180" aria-hidden="true" />
