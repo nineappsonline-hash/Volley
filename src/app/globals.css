@@ -931,3 +931,34 @@ body:has(.playza-super-admin) .playza-navigation nav a[aria-current=page]{backgr
  .playza-super-admin main input.sa-search{font-size:16px}
 }
 @media(max-width:380px){.sa-directory nav{grid-template-columns:1fr}}
+
+/* Playza court-line texture: static, lightweight and limited to player surfaces. */
+:root {
+  --pz-court-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'%3E%3Cg fill='none' stroke='%23a5d9c6' stroke-opacity='.115' stroke-width='1.2'%3E%3Cpath d='M-40 20L100 160 240 20 380 160M-40 140L100 280 240 140 380 280'/%3E%3Cpath d='M20 40h120v72H20zM80 40v72M60 40v72M100 40v72M180 160h120v72H180zM240 160v72M220 160v72M260 160v72'/%3E%3Cpath d='M80 36v80M240 156v80' stroke-dasharray='3 4'/%3E%3C/g%3E%3C/svg%3E");
+  --pz-chrome: #00241e;
+}
+.arena-player, main[data-kind], [data-academy-directory] {
+  background-color:#004338;
+  background-image:var(--pz-court-texture),linear-gradient(110deg,#004b40,#003c33);
+  background-repeat:repeat,no-repeat;
+  background-size:320px 240px,100% 100%;
+}
+.arena-player header[data-playza-member-header],
+header[data-playza-member-header],
+html:not(.dark) body:has([data-academy-directory]) header[data-playza-member-header].pwa-pad-top {
+  background:var(--pz-chrome)!important;
+  color:#f4f7fa!important;
+  border-bottom:1px solid #286256!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+}
+body:has([data-academy-directory]) header[data-playza-member-header] nav a,
+html:not(.dark) body:has([data-academy-directory]) header[data-playza-member-header] nav a,
+html:not(.dark) body:has([data-academy-directory]) header[data-playza-member-header] button:not(.bg-primary) {color:#f4f7fa!important}
+html:not(.dark) body:has([data-academy-directory]) header[data-playza-member-header] nav a:hover,
+html:not(.dark) body:has([data-academy-directory]) header[data-playza-member-header] nav a[aria-current="page"] {background:#07594c!important;color:#e4e526!important}
+[data-playza-footer], [data-member-navigation] {background:var(--pz-chrome)!important;border-color:#286256!important}
+[data-member-navigation]{backdrop-filter:none}
+@media(max-width:640px){
+  .arena-player,main[data-kind],[data-academy-directory]{background-size:240px 180px,100% 100%}
+}
