@@ -241,3 +241,21 @@
 .admin .order{border:1px solid #0c5d50;background:#004b40;box-shadow:0 6px 18px #002e271a}
 .admin .orderTop{background:#004b40}
 .admin .orderStatus{font-size:12px}
+
+/* Checkout: clear selection, compact summary and visible receipt status. */
+.shop .checkout{gap:16px;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr)}
+.shop .heading{margin-bottom:18px}
+.shop .heading h1{font-size:clamp(24px,3vw,32px)}
+.shop .fields{gap:14px}
+.shop .fields :is(input:not([type=radio]),textarea,select){border-radius:5px}
+.shop .paymentOptions .paymentOption{border-radius:6px;background:#073e34;padding:12px}
+.shop .paymentOption[data-selected=true]{border-color:#e4e526;background:#105044;box-shadow:none}
+.shop .paymentIcon,.shop .receiptIcon{border-radius:5px;background:#105044;color:#e4e526}
+.shop .paymentOptions input[type=radio]{width:18px;height:18px;min-height:18px;accent-color:#e4e526}
+.shop .receiptUpload{border-radius:6px;background:#073e34;padding:14px}
+.shop .receiptCopy{min-width:0}
+.shop .summary{align-self:start;gap:12px}
+.shop .total{border-top:1px dashed #367568;color:#e4e526;font-variant-numeric:tabular-nums}
+.shop .fields button{min-height:44px;border-radius:5px}
+@media(min-width:1024px){.shop .summary{position:sticky;top:84px}}
+@media(max-width:800px){.shop .checkout{grid-template-columns:1fr;gap:12px}.shop .summary{position:static}}
