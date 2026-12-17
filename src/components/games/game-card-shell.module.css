@@ -3,7 +3,7 @@
   isolation: isolate;
   overflow: hidden;
   color: #fff;
-  background: radial-gradient(ellipse at 90% 0%, #793bba 0%, transparent 55%), linear-gradient(115deg, #06574a, #428479);
+  background: #004b40;
 }
 .surface::before {
   content: "";
@@ -33,20 +33,20 @@
   bottom: -140px;
   box-shadow: 0 0 0 22px #e4e52608, 0 0 0 44px #e4e52605;
 }
-.surface :global(.text-muted-foreground) { color: #e4d5f6; }
+.surface :global(.text-muted-foreground) { color: #dcece8; }
 .surface :global(.bg-muted) { background: var(--game-muted-background, #ffffff1a); }
 .surface :global(.bg-primary\/15),
-.surface :global(.bg-primary\/10) { background: var(--game-badge-background, #e4e52626); color: var(--game-accent-ink, #e4e526); }
+.surface :global(.bg-primary\/10) { background: var(--game-badge-background, #e4e52626); color: var(--game-accent-ink, #e4ff63); }
 .price { color: #e4e526; }
 .actions :global(button), .actions :global(a) {
   border-color: var(--game-action-border, #e4e52666);
   background: var(--game-action-background, #ffffff0d);
-  color: var(--game-accent-ink, #e4e526);
+  color: var(--game-accent-ink, #e4ff63);
   box-shadow: none;
 }
 .actions :global(button:hover), .actions :global(a:hover) {
   background: #e4e526;
-  color: #06574a;
+  color: #003c33;
   border-color: #e4e526;
 }
 .actions :global(input) { color: #003c33; }
@@ -57,526 +57,91 @@
 .mobileStatus { display: none; }
 
 /* Expanded participation details always sit on the card's light background. */
-.details :global(.text-primary) { color: #428479; }
+.details :global(.text-primary) { color: #07594c; }
 .details :global(.bg-primary\/10),
-.details :global(.bg-primary\/15) { color: #428479; background: #f1e8ff; }
-:global(html.dark) .details :global(.text-primary) { color: #d8b4fe; }
+.details :global(.bg-primary\/15) { color: #07594c; background: #e2f0e9; }
+:global(html.dark) .details :global(.text-primary) { color: #b8e5d5; }
 :global(html.dark) .details :global(.bg-primary\/10),
-:global(html.dark) .details :global(.bg-primary\/15) { color: #d8b4fe; background: #004b40; }
+:global(html.dark) .details :global(.bg-primary\/15) { color: #b8e5d5; background: #17483e; }
 
-/* Premium cinematic Playza match cards — sport imagery and accessible foreground. */
-.cinematicCard{position:relative;isolation:isolate;min-width:0;overflow:hidden;border:1.5px solid var(--match-border,#ba4aff);border-radius:23px;color:#fff;background:#003c33;box-shadow:0 9px 35px #001e1948;transition:transform .2s,border-color .2s,box-shadow .2s}
-.cinematicCard[data-sport="volleyball"]{--match-border:#b540f4;--match-tint:#06574a}
-.cinematicCard[data-sport="beach-volleyball"]{--match-border:#ffc52a;--match-tint:#6b3618}
-.cinematicCard[data-sport="basketball"]{--match-border:#f77727;--match-tint:#45201b}
-.cinematicCard[data-sport="padel"]{--match-border:#15baff;--match-tint:#06574a}
-.cinematicCard[data-sport="tennis"]{--match-border:#8af719;--match-tint:#15402b}
-.cinematicCard:hover{transform:translateY(-3px);box-shadow:0 16px 44px #001e1980}
-.cinematicScene{position:relative;min-height:410px;overflow:hidden}
-.cinematicPhoto{position:absolute;inset:0;background-size:cover;background-position:60% center;transform:scale(1.005);pointer-events:none}
-.cinematicTint{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,7,29,.94) 0%,rgba(15,7,29,.76) 43%,rgba(15,7,29,.26) 100%),linear-gradient(0deg,rgba(15,7,29,.98) 0%,rgba(15,7,29,.40) 30%,transparent 76%);pointer-events:none}
-.cinematicBody{position:relative;z-index:1;display:flex;flex-direction:column;min-height:410px;padding:23px 24px 19px;gap:10px}
-.cinematicTop{display:flex;align-items:center;justify-content:space-between;gap:9px}
-.cinematicSport{display:inline-flex;max-width:68%;min-height:36px;align-items:center;gap:8px;overflow:hidden;border:1px solid var(--match-border);border-radius:999px;padding:6px 13px;background:#003c33cd;font-size:13px;font-weight:850;line-height:1.35;white-space:nowrap;text-overflow:ellipsis}
-.cinematicSport svg{width:19px;height:19px;flex-shrink:0}
-.cinematicStatus{padding:6px 12px;border:1px solid #e4e526;border-radius:999px;background:#003c33dc;color:#e4e526;font-size:11px;font-weight:850;white-space:nowrap}
-.cinematicCard[data-sport="beach-volleyball"] .cinematicStatus{border-color:#fbbf24;color:#fbbf24}
-.cinematicTitle{margin:15px 0 0;min-height:34px;max-width:85%;font-size:clamp(19px,2vw,26px);font-weight:900;line-height:1.35;letter-spacing:-.015em;overflow-wrap:anywhere;text-shadow:0 2px 12px #0007}
-.cinematicWhen{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:2px;font-size:12px;font-weight:700}
-.cinematicWhen>span,.cinematicWhere{display:inline-flex;align-items:center;gap:7px}
-.cinematicWhere{font-size:12px;line-height:1.5;font-weight:650;color:#f9f1ff;max-width:90%}
-.cinematicWhere span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cinematicWhen svg,.cinematicWhere svg{color:#e9c1ff;flex-shrink:0}
-.cinematicBottom{margin-top:auto;padding-top:22px}
-.cinematicMetrics{display:flex;align-items:center;gap:16px;min-width:0;margin-bottom:18px}
-.cinematicPrice{display:flex;flex-direction:column;justify-content:center;min-width:111px;min-height:68px;padding:9px 12px;border:1px solid var(--match-border);border-radius:14px;background:#003c33b8}
-.cinematicPrice strong{font-size:18px;line-height:1.4;font-weight:900;color:#ffcf31;white-space:nowrap}
-.cinematicPrice small{color:#fff;font-size:10px}
-.cinematicProgress{flex:1;min-width:0}
-.cinematicProgressText{display:flex;align-items:center;justify-content:space-between;gap:9px;font-size:11px;font-weight:700}
-.cinematicProgressText>span:first-child{display:flex;gap:5px;align-items:center}
-.cinematicProgressText>span:last-child{white-space:nowrap;color:#eee7f4}
-.cinematicTrack{height:9px;border-radius:999px;background:#42847962;overflow:hidden;margin-top:9px}
-.cinematicTrack>div{height:100%;border-radius:999px;background:#e4e526;transition:width .25s}
-.cinematicActions{display:flex;align-items:center;gap:11px}
-.cinematicJoin{display:inline-flex;min-height:51px;align-items:center;justify-content:center;gap:14px;flex:1;min-width:0;border:0;border-radius:999px;background:#e4e526;color:#003c33!important;font-size:14px;font-weight:900;padding:11px 15px;cursor:pointer;text-decoration:none;transition:background .18s,transform .18s}
-.cinematicJoin:hover{background:#e4e526;color:#003c33!important}
-.cinematicUtilities{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
-.cinematicUtilities :global(button),.cinematicUtilities :global(a){border:1px solid #428479aa!important;border-radius:12px!important;background:#003c33d4!important;color:#f7efff!important;min-height:39px!important;padding:8px 10px!important;font-size:11px!important}
-.cinematicUtilities :global(button:hover),.cinematicUtilities :global(a:hover){background:#20695d!important}
-.cinematicCard :global(.text-muted-foreground){color:#d8cbe4}
-@media(max-width:740px){.cinematicScene,.cinematicBody{min-height:390px}.cinematicBody{padding:18px 17px}.cinematicTitle{font-size:22px}.cinematicPhoto{background-position:60% center}.cinematicMetrics{gap:10px}.cinematicPrice{min-width:94px}.cinematicPrice strong{font-size:15px}.cinematicJoin{font-size:13px;min-height:45px}.cinematicUtilities{gap:4px}.cinematicUtilities :global(button),.cinematicUtilities :global(a){font-size:10px!important;padding:6px 8px!important}}
-@media(max-width:390px){.cinematicActions{flex-wrap:wrap}.cinematicJoin{flex-basis:100%}.cinematicUtilities{width:100%;justify-content:flex-end}.cinematicMetrics{gap:8px}.cinematicPrice{min-width:87px;padding:8px}.cinematicProgressText{font-size:10px}}
-@media(prefers-reduced-motion:reduce){.cinematicCard,.cinematicJoin,.cinematicTrack>div{transition:none}.cinematicCard:hover{transform:none}}
-
-/* Keep Arabic RTL copy on the dark side of each photograph. */
-:global([dir="rtl"]) .cinematicTint{background:linear-gradient(270deg,rgba(15,7,29,.96) 0%,rgba(15,7,29,.78) 46%,rgba(15,7,29,.28) 100%),linear-gradient(0deg,rgba(15,7,29,.98) 0%,rgba(15,7,29,.43) 30%,transparent 76%)}
-:global([dir="rtl"]) .cinematicPhoto{background-position:40% center}
-
-
-/* Four-up desktop cards: retain readable content without horizontal overflow. */
-@media (min-width: 1200px) {
-  .cinematicCard { border-radius: 17px; }
-  .cinematicScene, .cinematicBody { min-height: 350px; }
-  .cinematicBody { padding: 13px 13px 12px; gap: 7px; }
-  .cinematicSport { font-size: 11px; min-height: 30px; padding: 4px 8px; gap: 5px; }
-  .cinematicSport svg { width: 16px; height: 16px; }
-  .cinematicStatus { font-size: 10px; padding: 5px 8px; }
-  .cinematicTitle { font-size: 17px; max-width: 100%; margin-top: 10px; min-height: 23px; line-height: 1.35; }
-  .cinematicWhen { font-size: 10px; gap: 5px 12px; }
-  .cinematicWhen svg, .cinematicWhere svg { width: 13px; height: 13px; }
-  .cinematicWhere { font-size: 11px; max-width: 100%; }
-  .cinematicBottom { padding-top: 9px; }
-  .cinematicMetrics { margin-bottom: 10px; gap: 9px; align-items: stretch; }
-  .cinematicPrice { min-width: 84px; min-height: 54px; padding: 6px 8px; border-radius: 10px; }
-  .cinematicPrice strong { font-size: 13px; }
-  .cinematicPrice small { font-size: 9px; }
-  .cinematicProgressText { font-size: 9px; gap: 3px; flex-wrap: wrap; }
-  .cinematicProgressText svg { width: 12px; height: 12px; }
-  .cinematicTrack { height: 6px; margin-top: 5px; }
-  .cinematicActions { flex-wrap: wrap; gap: 7px; }
-  .cinematicJoin { flex: 1 0 100%; min-height: 36px; padding: 7px 10px; font-size: 12px; }
-  .cinematicJoin svg { height: 15px; width: 15px; }
-  .cinematicUtilities { width: 100%; justify-content: space-between; gap: 5px; }
-  .cinematicUtilities :global(button), .cinematicUtilities :global(a) { min-height: 30px!important; padding: 5px 8px!important; font-size: 10px!important; }
+/* Match ticket: separate the sport photograph from actionable booking information. */
+.cinematicCard {
+  --match-border: #387063;
+  --ticket: #073e34;
+  --ticket-raised: #105044;
+  --ticket-accent: #e4e526;
+  position:relative; isolation:isolate; min-width:0; overflow:hidden;
+  border:1px solid var(--match-border); border-radius:8px;
+  background:var(--ticket); color:#f6faf8;
+  transition:border-color .2s;
 }
+.cinematicScene { position:relative; overflow:hidden; }
+.cinematicPhoto { position:absolute; inset:0 0 auto; height:128px; background-size:cover; background-position:center 40%; pointer-events:none; }
+.cinematicTint { position:absolute; inset:0; background:linear-gradient(180deg,#002d2626 0,#002d2644 65px,var(--ticket) 128px); pointer-events:none; }
+.cinematicBody { position:relative; z-index:1; display:flex; flex-direction:column; gap:10px; padding:14px; min-width:0; }
+.cinematicTop { display:flex; flex-direction:column; align-items:flex-start; gap:8px; min-height:108px; justify-content:space-between; }
+.cinematicSport { display:inline-flex; align-items:center; gap:6px; background:#002d26ed; color:white; padding:6px 9px; border-radius:4px; font-size:12px; font-weight:750; line-height:1.3; }
+.cinematicSport svg { width:18px; height:18px; flex-shrink:0; }
+.cinematicBadges { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+.cinematicBadges :is(.cinematicStatus,.cinematicGender,.cinematicLevel,.cinematicAge) { display:inline-flex; align-items:center; padding:4px 6px; border-radius:3px; background:#105044; color:#e1f1ea; font-size:11px; font-weight:600; line-height:1.3; }
+.cinematicBadges .cinematicStatus { color:#101f18; background:var(--ticket-accent); font-weight:800; }
+.cinematicHeading { min-width:0; }
+.cinematicTitle { font-size:19px; font-weight:800; line-height:1.35; margin:0; overflow-wrap:anywhere; }
+.cinematicTitleToggle { display:block; width:100%; text-align:start; background:transparent; color:inherit; border:0; padding:0; cursor:pointer; }
+.cinematicWhen { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:12px; }
+.cinematicWhen>span,.cinematicWhere { display:flex; align-items:center; gap:6px; }
+.cinematicWhere { font-size:13px; color:#d6e8e0; }
+.cinematicWhere span { min-width:0; overflow-wrap:anywhere; }
+.cinematicWhen svg,.cinematicWhere svg { flex-shrink:0; color:#b8d7c9; width:15px; height:15px; }
+.cinematicBottom { margin-top:auto; padding-top:12px; border-top:1px dashed var(--match-border); }
+.cinematicMetrics { display:flex; align-items:center; gap:12px; margin-bottom:12px; min-width:0; }
+.cinematicPrice { flex-shrink:0; display:flex; flex-direction:column; gap:3px; }
+.cinematicPrice strong { color:var(--ticket-accent); font-size:20px; font-weight:850; font-variant-numeric:tabular-nums; line-height:1.2; }
+.cinematicPrice small { font-size:11px; color:#c4ded2; line-height:1.3; }
+.cinematicProgress { min-width:0; flex:1; }
+.cinematicProgressText { display:flex; flex-wrap:wrap; justify-content:space-between; gap:3px 7px; font-size:11px; font-variant-numeric:tabular-nums; line-height:1.4; }
+.cinematicProgressText>span:first-child { display:flex; gap:5px; align-items:center; }
+.cinematicProgressText svg { width:14px; height:14px; flex-shrink:0; }
+.cinematicProgressText>span:last-child { color:#d8ece3; }
+.cinematicTrack { height:4px; background:#367568; margin-top:6px; overflow:hidden; }
+.cinematicTrack>div { height:100%; background:var(--ticket-accent); }
+.cinematicActions { display:grid; gap:7px; }
+.cinematicJoin { display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px; border-radius:5px; background:var(--ticket-accent); color:#10261e!important; font-size:14px; font-weight:800; text-align:center; transition:background-color .2s,transform .2s cubic-bezier(.2,.75,.25,1); }
+.cinematicJoin:active { transform:scale(.98); }
+.cinematicJoin svg { flex-shrink:0; }
+.cinematicActions .cinematicBooked { background:var(--ticket-raised); color:#f6faf8!important; border:1px solid var(--match-border); }
+.cinematicUtilities { display:flex; flex-wrap:wrap; gap:6px; }
+.cinematicUtilities>div { flex:1; min-width:0; }
+.cinematicUtilities :global(a),.cinematicUtilities :global(button) { min-height:44px!important; border:1px solid var(--match-border)!important; border-radius:5px!important; background:transparent!important; color:#e1f1ea!important; font-size:12px!important; white-space:normal; }
+.cinematicExpanded { border-top:1px solid var(--match-border); background:var(--ticket); color:#f6faf8; }
+.cinematicExpanded :global(section) { background:var(--ticket-raised); color:#f6faf8; border-color:var(--match-border); }
+.cinematicExpanded :global(section ul li) { background:#174f43; color:white; }
+.cinematicCard :global(.text-muted-foreground) { color:#c4ded2; }
+.cinematicCard :is(button,a):focus-visible { outline:2px solid var(--ticket-accent); outline-offset:2px; }
+@media(hover:hover) {
+  .cinematicCard:hover { border-color:#8aa99d; }
+  .cinematicJoin:hover { background:#f3f46a; }
+  .cinematicActions .cinematicBooked:hover,.cinematicUtilities :global(a:hover),.cinematicUtilities :global(button:hover) { background:#1a6453!important; }
+  .cinematicTitleToggle:hover .cinematicTitle { text-decoration:underline; text-underline-offset:3px; }
+}
+@media(max-width:767px) {
+  .cinematicPhoto { height:clamp(140px,44vw,200px); }
+  .cinematicTint { background:linear-gradient(180deg,#002d2626 0,#002d2644 65px,var(--ticket) clamp(140px,44vw,200px)); }
+  .cinematicTop { min-height:clamp(120px,38vw,180px); }
+  .cinematicTitle { font-size:22px; }
+  .cinematicWhen,.cinematicWhere { font-size:14px; }
+  .cinematicProgressText { font-size:12px; }
+}
+@media(prefers-reduced-motion:reduce) { .cinematicCard,.cinematicJoin { transition:none; } .cinematicJoin:active { transform:none; } }
 
 
-/* Reference-match typography and information hierarchy in the 4-column grid.
-   Keep date + start/end time, venue, price, capacity/progress and all actions visible. */
-@media (min-width:1200px) {
-  .cinematicScene,.cinematicBody{min-height:365px}
-  .cinematicBody{padding:14px;gap:8px}
-  .cinematicTop{gap:6px}
-  .cinematicSport{font-size:12px;min-height:33px;padding:5px 9px}
-  .cinematicStatus{font-size:11px;padding:6px 9px}
-  .cinematicTitle{font-size:19px;min-height:51px;margin-top:8px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .cinematicWhen{font-size:11px;line-height:1.45;gap:7px 10px}
-  .cinematicWhen>span{white-space:nowrap;min-width:0}
-  .cinematicWhere{font-size:12px;line-height:1.5}
-  .cinematicBottom{padding-top:12px}
-  .cinematicMetrics{margin-bottom:13px;gap:10px}
-  .cinematicPrice{min-width:87px;min-height:61px;padding:7px 9px}
-  .cinematicPrice strong{font-size:18px;letter-spacing:-.035em}
-  .cinematicPrice small{font-size:11px}
-  .cinematicProgressText{font-size:10px;line-height:1.4;gap:4px}
-  .cinematicProgressText svg{width:13px;height:13px}
-  .cinematicTrack{height:8px;margin-top:7px}
-  .cinematicActions{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.85fr);align-items:stretch;gap:6px;flex-wrap:nowrap}
-  .cinematicJoin{flex:auto;min-width:0;min-height:43px;padding:7px 5px;gap:4px;font-size:12px;line-height:1.25;white-space:nowrap}
-  .cinematicUtilities{display:contents;width:auto}
-  .cinematicUtilities>div{width:100%;min-width:0}
-  .cinematicUtilities :global(a),.cinematicUtilities :global(button){width:100%;min-height:43px!important;padding:6px 3px!important;font-size:10px!important;line-height:1.2;justify-content:center;white-space:nowrap;gap:3px}
-  .cinematicUtilities :global(svg){width:13px;height:13px;flex-shrink:0}
-  .cinematicUtilities :global(img){width:13px;height:13px}
-}
-@media(min-width:1200px) and (max-width:1350px){
-  .cinematicBody{padding:11px}
-  .cinematicTitle{font-size:17px}
-  .cinematicWhen{font-size:10px}
-  .cinematicSport{font-size:11px}
-  .cinematicStatus{font-size:10px}
-}
-
-
-/* Compact readable match card: four across without shrinking its key labels. */
-.cinematicHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
-.cinematicHeading .cinematicTitle{flex:1;min-width:0;max-width:none;margin:3px 0 0}
-.cinematicGender{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;max-width:42%;padding:5px 8px;border:1px solid #e9c8ff96;border-radius:999px;background:#004b40d9;color:#f3dcff;font-size:11px;font-weight:850;line-height:1.2;white-space:nowrap}
-@media(min-width:1200px){
-  .cinematicScene,.cinematicBody{min-height:305px}
-  .cinematicBody{padding:12px;gap:5px}
-  .cinematicSport{font-size:12px;min-height:31px}
-  .cinematicStatus{font-size:11px}
-  .cinematicHeading{gap:5px}
-  .cinematicHeading .cinematicTitle{font-size:19px;min-height:0;line-height:1.25;margin:3px 0 0;-webkit-line-clamp:2}
-  .cinematicGender{font-size:11px;padding:5px 7px}
-  .cinematicWhen{font-size:12px;gap:5px 8px}
-  .cinematicWhere{font-size:12px}
-  .cinematicBottom{padding-top:5px}
-  .cinematicMetrics{margin-bottom:8px;gap:8px}
-  .cinematicPrice{min-height:49px;padding:5px 7px}
-  .cinematicPrice strong{font-size:19px}
-  .cinematicPrice small{font-size:11px}
-  .cinematicProgressText{font-size:11px;gap:3px}
-  .cinematicTrack{height:7px;margin-top:5px}
-  .cinematicActions{gap:5px}
-  .cinematicJoin{min-height:38px;font-size:12px}
-  .cinematicUtilities :global(a),.cinematicUtilities :global(button){min-height:38px!important;font-size:11px!important}
-}
-@media(min-width:1200px) and (max-width:1350px){
-  .cinematicHeading .cinematicTitle{font-size:18px}
-  .cinematicWhen,.cinematicWhere{font-size:11px}
-  .cinematicGender{font-size:10px;padding:5px}
-}
-@media(min-width:741px) and (max-width:1199px){
-  .cinematicScene,.cinematicBody{min-height:325px}
-  .cinematicBody{padding:15px;gap:7px}
-  .cinematicHeading .cinematicTitle{font-size:22px;min-height:0}
-  .cinematicWhen,.cinematicWhere{font-size:13px}
-  .cinematicBottom{padding-top:9px}
-  .cinematicMetrics{margin-bottom:10px}
-}
-@media(max-width:740px){
-  .cinematicScene,.cinematicBody{min-height:325px}
-  .cinematicBody{gap:7px}
-  .cinematicHeading .cinematicTitle{font-size:22px;min-height:0}
-  .cinematicWhen,.cinematicWhere{font-size:13px}
-  .cinematicBottom{padding-top:9px}
-  .cinematicMetrics{margin-bottom:10px}
-}
-
-
-/* Keep availability and gender together on the physical left in all locales. */
-.cinematicTop{direction:ltr;gap:8px;flex-wrap:nowrap}
-.cinematicBadges{display:flex;flex:0 1 auto;min-width:0;align-items:center;gap:7px;white-space:nowrap}
-.cinematicBadges .cinematicStatus,
-.cinematicBadges .cinematicGender{
-  display:inline-flex;align-items:center;justify-content:center;min-height:32px;
-  padding:6px 10px;font-size:13px;font-weight:900;line-height:1.15;
-  max-width:none;white-space:nowrap;flex-shrink:0;
-}
-.cinematicTop .cinematicSport{margin-left:auto;flex:0 1 auto;min-width:0;max-width:45%;font-size:12px;overflow:hidden;text-overflow:ellipsis}
-.cinematicHeading .cinematicTitle{width:100%}
-@media (min-width:1200px){
-  .cinematicBadges{gap:5px}
-  .cinematicBadges .cinematicStatus,
-  .cinematicBadges .cinematicGender{min-height:30px;padding:6px 8px;font-size:12px}
-  .cinematicTop .cinematicSport{font-size:11px;padding:5px 7px;gap:4px}
-}
-@media (min-width:1200px) and (max-width:1350px){
-  .cinematicBadges{gap:4px}
-  .cinematicBadges .cinematicStatus,
-  .cinematicBadges .cinematicGender{font-size:11px;padding:5px 6px}
-  .cinematicTop .cinematicSport{font-size:10px}
-}
-@media (max-width:390px){
-  .cinematicBadges{gap:4px}
-  .cinematicBadges .cinematicStatus,
-  .cinematicBadges .cinematicGender{font-size:11px;padding:5px 6px;min-height:28px}
-  .cinematicTop .cinematicSport{font-size:10px;padding:5px 6px}
-}
-
-
-/* One consistent physical left-aligned reading column, including Arabic UI. */
-.cinematicCard{direction:ltr;text-align:left}
-.cinematicBody{direction:ltr;text-align:left}
-.cinematicTop{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px}
-.cinematicTop .cinematicSport{margin:0;max-width:100%;align-self:flex-start;flex:0 0 auto;text-align:left;direction:ltr}
-.cinematicBadges{align-self:flex-start;justify-content:flex-start;flex-wrap:nowrap;margin:0;gap:7px}
-.cinematicHeading{justify-content:flex-start;align-items:flex-start;text-align:left}
-.cinematicHeading .cinematicTitle{flex:none;max-width:100%;text-align:left;direction:inherit}
-.cinematicWhen,.cinematicWhere{justify-content:flex-start;text-align:left;direction:ltr}
-.cinematicWhere span{text-align:left}
-.cinematicBottom,.cinematicMetrics,.cinematicPrice,.cinematicProgress{direction:ltr;text-align:left}
-.cinematicProgressText{justify-content:flex-start;align-items:flex-start;flex-wrap:wrap;column-gap:8px;row-gap:1px;text-align:left}
-.cinematicProgressText>span:last-child{text-align:left}
-.cinematicActions{direction:ltr}
-.cinematicUtilities{direction:ltr}
-.cinematicPrice strong,.cinematicPrice small{text-align:left}
-@media(min-width:1200px){
-  .cinematicScene,.cinematicBody{min-height:315px}
-  .cinematicTop{gap:5px}
-  .cinematicBadges{gap:5px}
-}
-@media(max-width:390px){
-  .cinematicTop{gap:6px}
-  .cinematicBadges{flex-wrap:wrap}
-}
-
-
-/* Bigger, easier-to-read type while retaining the four-column desktop grid. */
-.cinematicTop .cinematicSport{font-size:15px;line-height:1.25}
-.cinematicBadges .cinematicStatus,.cinematicBadges .cinematicGender{font-size:14px;min-height:33px}
-.cinematicHeading .cinematicTitle{font-size:24px;line-height:1.3}
-.cinematicWhen,.cinematicWhere{font-size:15px;line-height:1.5}
-.cinematicPrice strong{font-size:23px}
-.cinematicPrice small{font-size:13px}
-.cinematicProgressText{font-size:13px}
-.cinematicJoin{font-size:15px}
-.cinematicUtilities :global(a),.cinematicUtilities :global(button){font-size:13px!important}
-@media(min-width:1200px){
-  .cinematicScene,.cinematicBody{min-height:335px}
-  .cinematicBody{gap:7px;padding:12px}
-  .cinematicTop .cinematicSport{font-size:14px}
-  .cinematicBadges .cinematicStatus,.cinematicBadges .cinematicGender{font-size:13px;padding:6px 8px}
-  .cinematicHeading .cinematicTitle{font-size:22px}
-  .cinematicWhen,.cinematicWhere{font-size:13px}
-  .cinematicPrice strong{font-size:21px}
-  .cinematicPrice small{font-size:12px}
-  .cinematicProgressText{font-size:12px}
-  .cinematicJoin{font-size:14px}
-  .cinematicUtilities :global(a),.cinematicUtilities :global(button){font-size:12px!important}
-}
-@media(min-width:1200px) and (max-width:1350px){
-  .cinematicHeading .cinematicTitle{font-size:20px}
-  .cinematicWhen,.cinematicWhere{font-size:12px}
-  .cinematicTop .cinematicSport{font-size:13px}
-  .cinematicBadges .cinematicStatus,.cinematicBadges .cinematicGender{font-size:12px}
-}
-@media(max-width:740px){
-  .cinematicHeading .cinematicTitle{font-size:25px}
-  .cinematicWhen,.cinematicWhere{font-size:15px}
-  .cinematicProgressText{font-size:13px}
-}
-
-
-/* No legacy light gutter when opening cinematic card details. */
-.cinematicExpanded{border-top:1px solid #20695d;background:#003c33;color:#f5edff}
-.cinematicExpanded :global(.text-muted-foreground){color:#d9cbe6}
-.cinematicExpanded :global(.text-card-foreground){color:#f5edff}
-
-
-/* Level badge sits beside availability and gender, with no fabricated level for unset games. */
-.cinematicBadges .cinematicLevel{
-  display:inline-flex;align-items:center;justify-content:center;
-  min-height:33px;padding:6px 10px;border:1px solid #75bffb;
-  border-radius:999px;background:#004b40d9;color:#c1e8ff;
-  font-size:14px;font-weight:900;line-height:1.15;
-  white-space:nowrap;flex-shrink:0;
-}
-.cinematicBadges{flex-wrap:wrap;row-gap:5px;justify-content:flex-start}
-@media(min-width:1200px){
-  .cinematicBadges{column-gap:5px}
-  .cinematicBadges .cinematicLevel{min-height:30px;padding:6px 8px;font-size:13px}
-}
-@media(min-width:1200px) and (max-width:1350px){
-  .cinematicBadges .cinematicLevel{font-size:12px;padding:5px 6px}
-}
-@media(max-width:390px){
-  .cinematicBadges .cinematicLevel{font-size:11px;padding:5px 6px;min-height:28px}
-}
-
-
-/* Visible eligibility chips for every game, including unrestricted levels/ages. */
-.cinematicBadges .cinematicAge{
-  display:inline-flex;align-items:center;justify-content:center;
-  min-height:33px;padding:6px 10px;border:1px solid #eab56c;
-  border-radius:999px;background:#39241edb;color:#ffe0ab;
-  font-size:14px;font-weight:900;line-height:1.15;
-  white-space:nowrap;flex-shrink:0;
-}
-@media(min-width:1200px){
-  .cinematicBadges .cinematicAge{min-height:30px;padding:6px 8px;font-size:13px}
-  .cinematicBadges{gap:5px}
-}
-@media(min-width:1200px) and (max-width:1350px){
-  .cinematicBadges .cinematicAge{font-size:12px;padding:5px 6px}
-}
-@media(max-width:390px){
-  .cinematicBadges .cinematicAge{font-size:11px;padding:5px 6px;min-height:28px}
-}
-
-
-/* The compact expanded section inherits a dark-readable roster, not legacy card colours. */
-.cinematicExpanded :global(section){border-color:#20695d;background:#004b40;color:#fff}
-.cinematicExpanded :global(section button){color:#fff}
-.cinematicExpanded :global(section ul li){background:#06574a;color:#fff}
-.cinematicExpanded :global(section .text-muted-foreground){color:#e2d4ed}
-.cinematicExpanded :global(section button:focus-visible){outline:2px solid #e4e526;outline-offset:2px}
-
-
-/* Separate, accessible details trigger; keep the booking / directions / share
-   action row intact when the main CTA becomes a direct Join action. */
-.cinematicBody{position:relative}
-.cinematicTitleToggle{display:block;min-width:0;max-width:100%;width:100%;border:0;padding:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
-.cinematicTitleToggle:hover .cinematicTitle{text-decoration:underline;text-decoration-color:#bb84eb;text-decoration-thickness:1px;text-underline-offset:4px}
-.cinematicTitleToggle:focus-visible{outline:2px solid #e4e526;outline-offset:3px;border-radius:4px}
-
-
-/* Compact price badge in cinematic game cards: preserve price typography,
-   reduce vertical padding and tighten the "per player" caption. */
-.cinematicPrice {
-  min-height:0;
-  padding-block:5px;
-  justify-content:center;
-  gap:0;
-}
-.cinematicPrice strong {
-  line-height:1;
-}
-.cinematicPrice small {
-  display:block;
-  line-height:1;
-  margin:-2px 0 0;
-}
-@media (min-width:1200px) {
-  .cinematicPrice { min-height:0; padding-block:5px; }
-}
-
-
-/* Refined visual hierarchy for compact game cards: less heavy text,
-   with prices retained as the strongest element. */
-.cinematicHeading .cinematicTitle{font-weight:700;letter-spacing:-.025em}
-.cinematicTop .cinematicSport{font-weight:650}
-.cinematicBadges .cinematicStatus,
-.cinematicBadges .cinematicGender,
-.cinematicBadges .cinematicLevel,
-.cinematicBadges .cinematicAge{font-weight:600}
-.cinematicWhen{font-weight:500}
-.cinematicWhere{font-weight:500}
-.cinematicProgressText{font-weight:550}
-.cinematicJoin{font-weight:700}
-.cinematicUtilities :global(a),
-.cinematicUtilities :global(button){font-weight:600!important}
-.cinematicExpanded :global(section button){font-weight:600}
-.cinematicExpanded :global(section ul li){font-weight:500}
-
-
-/* Unified Playza-lime eligibility chips on every cinematic game card.
-   Dark background keeps the same lime text and border readable. */
-.cinematicCard .cinematicBadges .cinematicStatus,
-.cinematicCard .cinematicBadges .cinematicGender,
-.cinematicCard .cinematicBadges .cinematicLevel,
-.cinematicCard .cinematicBadges .cinematicAge,
-.cinematicCard[data-sport="beach-volleyball"] .cinematicBadges .cinematicStatus {
-  color:#e4e526;
-  border-color:#e4e526;
-  background:rgba(19,9,30,.86);
-  font-weight:600;
-}
-
-/* Compact confirmation CTA: a booked game isn't an oversized primary action.
-   Retains the larger Join Game CTA for games that still need a booking. */
-.cinematicActions .cinematicBooked {
-  flex: 0 0 auto;
-  min-width: 0;
-  min-height: 37px;
-  padding: 8px 13px;
-  gap: 6px;
-  border-radius: 12px;
-  font-size: 11px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.cinematicActions .cinematicBooked svg { width: 14px; height: 14px; }
-@media (max-width: 390px) {
-  .cinematicActions .cinematicBooked { flex-basis: auto; min-height: 36px; }
-}
-
-/* Arena identity: shared visitor/member match cards, mobile first. */
-.cinematicCard{--match-border:#06574a!important;background:#003c33;border:1px solid #06574a;border-radius:16px;box-shadow:0 5px 18px #0003}
-.cinematicCard:hover{border-color:#a3c43b;box-shadow:0 8px 22px #0005;transform:none}
-.cinematicScene,.cinematicBody{min-height:0}
-.cinematicPhoto{inset:0 0 auto;height:150px;transform:none;background-position:center 40%}
-.cinematicCard .cinematicTint{background:linear-gradient(180deg,#003c3326 0,#003c3355 65px,#003c33 150px,#003c33 100%)}
-.cinematicBody{padding:14px;gap:9px}
-.cinematicTop{min-height:99px;gap:8px;justify-content:space-between}
-.cinematicTop .cinematicSport{background:#003c33db;border-color:#20695d;color:white;font-size:13px;min-height:30px;padding:5px 9px}
-.cinematicCard .cinematicBadges{gap:5px;white-space:normal;flex-wrap:wrap}
-.cinematicCard .cinematicBadges :is(.cinematicStatus,.cinematicGender,.cinematicLevel,.cinematicAge){background:#003c33eF;color:#e5edf3;border:1px solid #20695d;font-size:11px;min-height:25px;padding:4px 7px}
-.cinematicCard .cinematicBadges .cinematicStatus{background:#e4e526;color:#101a10;border-color:#e4e526}
-.cinematicHeading .cinematicTitle{font-size:21px;line-height:1.3;margin:0;min-height:0;display:block;overflow-wrap:anywhere}
-.cinematicWhen,.cinematicWhere{font-size:13px;color:#dce7ef;gap:6px}
-.cinematicWhen svg,.cinematicWhere svg{color:#e4e526}
-.cinematicWhere{max-width:100%}
-.cinematicWhere span{white-space:normal;overflow-wrap:anywhere}
-.cinematicBottom{padding-top:4px;margin-top:auto}
-.cinematicMetrics{gap:10px;margin-bottom:10px}
-.cinematicPrice{background:#003c33;border-color:#06574a;border-radius:10px;padding:8px;min-width:80px}
-.cinematicPrice strong{font-size:21px;color:#e4e526;line-height:1.2}
-.cinematicPrice small{margin:2px 0 0;color:#dce7ef;font-size:11px;line-height:1.2}
-.cinematicProgressText{font-size:12px;gap:3px 8px;color:#e5edf3}
-.cinematicProgressText>span:last-child{white-space:normal;color:#e4e526}
-.cinematicTrack{height:6px;background:#06574a}
-.cinematicTrack>div{background:#e4e526}
-.cinematicActions{display:flex;flex-wrap:wrap;gap:7px}
-.cinematicActions .cinematicJoin{flex:1 0 100%;min-height:44px;border-radius:10px;background:#e4e526;color:#101a10!important;font-size:15px;white-space:normal;line-height:1.3}
-.cinematicActions .cinematicBooked{background:#004b40;color:white!important}
-.cinematicUtilities{display:flex;width:100%;justify-content:space-between;gap:6px}
-.cinematicUtilities>div{width:auto;flex:1;min-width:0}
-.cinematicUtilities :global(a),.cinematicUtilities :global(button){min-height:42px!important;background:#003c33!important;color:#e5edf3!important;border-color:#06574a!important;border-radius:9px!important;font-size:12px!important;white-space:normal}
-.cinematicUtilities :global(button:hover),.cinematicUtilities :global(a:hover){background:#004b40!important}
-.cinematicExpanded{border-color:#06574a;background:#003c33;color:white}
-.cinematicExpanded :global(section){background:#003c33;border-color:#06574a;color:white}
-.cinematicExpanded :global(section ul li){background:#004b40;color:white}
-.cinematicCard :global(.text-muted-foreground),.cinematicExpanded :global(.text-muted-foreground){color:#c4d3de}
-.cinematicCard :is(button,a):focus-visible{outline:2px solid #e4e526;outline-offset:2px}
-@media(min-width:1200px){.cinematicBody{padding:12px;gap:7px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicWhen,.cinematicWhere{font-size:12px}.cinematicProgressText{font-size:11px}.cinematicPrice strong{font-size:19px}}
-@media(max-width:360px){.cinematicBody{padding:11px}.cinematicHeading .cinematicTitle{font-size:19px}.cinematicPrice strong{font-size:18px}.cinematicProgressText{font-size:11px}}
-
-/* Remove purple cast from legacy sports artwork; consistent readable actions. */
-.cinematicCard .cinematicPhoto{filter:grayscale(1) brightness(.8);opacity:.85}
-.cinematicCard .cinematicTint{background:linear-gradient(180deg,#003c3322,#003c3355 60px,#003c33 150px,#003c33 100%)}
-.cinematicCard .cinematicActions .cinematicJoin,.cinematicCard .cinematicActions .cinematicBooked{flex:1 0 100%;width:100%;min-height:48px;border:1px solid #e4e526;border-radius:10px;font-size:16px!important;font-weight:750!important;line-height:1.3;padding:10px 12px;white-space:normal;text-align:center;justify-content:center;gap:7px}
-.cinematicCard .cinematicActions .cinematicBooked{background:#003c33;color:#e4e526!important;border-color:#20695d}
-.cinematicCard .cinematicUtilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.cinematicCard .cinematicUtilities :global(a),.cinematicCard .cinematicUtilities :global(button){width:100%;min-height:46px!important;font-size:15px!important;font-weight:700!important;padding:9px 8px!important;border-radius:10px!important;line-height:1.25}
-.cinematicCard .cinematicTitleToggle:hover .cinematicTitle{text-decoration-color:#e4e526}
-@media(min-width:1200px){.cinematicCard .cinematicUtilities :global(a),.cinematicCard .cinematicUtilities :global(button){font-size:14px!important}}
-
-@media (max-width:767px) {
-  :global(.playza-member-dashboard) .cinematicCard .cinematicPhoto {height:clamp(190px,56vw,280px);background-position:center 38%}
-  :global(.playza-member-dashboard) .cinematicCard .cinematicTint {background:linear-gradient(180deg,#003c3312,#003c3333 82px,#003c33ed clamp(182px,53vw,265px),#003c33)}
-  :global(.playza-member-dashboard) .cinematicTop {min-height:clamp(108px,30vw,155px)}
-  :global(.playza-member-dashboard) .cinematicPrice strong {color:#e4e526;font-size:21px}
-}
-
-@keyframes revealPanel {from{opacity:.35;translate:0 10px}to{opacity:1;translate:0 0}}
-.cinematicCard {box-shadow:0 18px 38px -15px #000b,0 4px 10px #001e1955,inset 0 1px #ffffff14;border-color:#a1cfea38;border-radius:20px}
-.cinematicActions .cinematicJoin {box-shadow:inset 0 1px #ffffff42,0 5px 14px #0003}
-@media(prefers-reduced-motion:no-preference){
-  .cinematicCard {animation:revealPanel .42s cubic-bezier(.2,.7,.25,1);transition:transform .28s ease,border-color .24s,box-shadow .28s}
-  .cinematicActions .cinematicJoin {transition:transform .16s,box-shadow .22s,background-color .2s}
-  .cinematicActions .cinematicJoin:active {transform:scale(.965)}
-}
-@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
-  .cinematicCard:hover {transform:translateY(-4px);border-color:#e4e52677;box-shadow:0 22px 42px -14px #000d,0 0 22px #e4e52612}
-  .cinematicActions .cinematicJoin:hover {transform:translateY(-2px);box-shadow:0 6px 18px #e4e52629,inset 0 1px #fffa}
-}
-
-.cinematicCard {--art-height:clamp(180px,16vw,248px);background:#003c33;overflow:hidden}
-.cinematicCard .cinematicScene .cinematicPhoto {height:var(--art-height);opacity:1;filter:none;background-position:center 32%;background-size:cover}
-.cinematicCard .cinematicScene .cinematicTint {background:linear-gradient(180deg,#003c3355,transparent 60px,#003c33e8 calc(var(--art-height) - 18px),#003c33 var(--art-height))}
-.cinematicCard .cinematicBody .cinematicTop {min-height:calc(var(--art-height) - 63px);align-items:flex-start}
-.cinematicCard .cinematicBody {padding:16px;gap:10px}
-.cinematicCard .cinematicHeading .cinematicTitle {font-size:clamp(20px,1.45vw,25px);line-height:1.22;text-shadow:0 2px 7px #0009}
-.cinematicCard .cinematicPrice strong {color:#e4e526;font-size:21px;font-variant-numeric:tabular-nums}
-.cinematicCard .cinematicProgress {border-top:1px solid #ffffff17;padding-top:10px}
-.cinematicCard .cinematicTrack {height:5px;border-radius:8px;background:#004b40}
-.cinematicCard .cinematicTrack>div {background:linear-gradient(90deg,#e4e526,#e4e526)}
-.cinematicCard .cinematicActions .cinematicJoin:not(.cinematicBooked){background:linear-gradient(115deg,#e4e526,#e4e526);box-shadow:0 5px 16px #e4e5261a,inset 0 1px #fff9}
-.cinematicCard .cinematicUtilities :is(a,button){background:#003c33!important;border:1px solid #ffffff1a!important}
-@media(max-width:767px){.cinematicCard {--art-height:clamp(190px,55vw,290px)}}
-@keyframes capacity {from{transform:scaleX(0)}}
-@media(prefers-reduced-motion:no-preference){
- .cinematicTrack>div{transform-origin:left;animation:capacity .65s ease-out}
- .cinematicTrack:dir(rtl)>div{transform-origin:right}
- .cinematicPhoto{transition:scale .55s cubic-bezier(.25,.7,.2,1)}
- .cinematicUtilities :is(a,button):active{scale:.97}
-}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){
- .cinematicCard:hover .cinematicPhoto{scale:1.045}
-}
-
-.cinematicCard[data-game-overview] {
-  border:var(--pz-edge);box-shadow:var(--pz-depth);
-  background:linear-gradient(145deg,#004b40,#003c33 76%);
-}
-.cinematicCard[data-game-overview] .cinematicScene .cinematicPhoto {
-  height:calc(var(--art-height) + 38px);background-position:55% 28%;
-}
-.cinematicCard[data-game-overview] .cinematicScene .cinematicTint {
-  background:linear-gradient(#003c3355,transparent 72px,#003c3324 calc(var(--art-height) - 48px),#003c33 calc(var(--art-height) + 38px),#003c33);
-}
-.cinematicCard .cinematicScene .cinematicBody {padding:12px;gap:10px}
 .cinematicCard .matchSummary {
   background:var(--pz-glass);border:var(--pz-edge);box-shadow:var(--pz-reflection),0 8px 20px -8px #0009;-webkit-backdrop-filter:var(--pz-blur);backdrop-filter:var(--pz-blur);
   border-radius:15px;display:grid;gap:7px;min-width:0;padding:13px 14px;
 }
+
 .matchSummary .cinematicTitleToggle {max-width:100%;text-align:start}
+
 .matchSummary .cinematicHeading .cinematicTitle {overflow-wrap:anywhere;color:#fff;letter-spacing:normal}
+
 .matchSummary .cinematicWhen,.matchSummary .cinematicWhere {color:#eff7fc;font-size:13px;line-height:1.5}
-.cinematicCard .cinematicBottom {padding:2px 3px 3px}
-.cinematicCard .cinematicBottom .cinematicProgress {padding:0;border:0}
-.cinematicCard .cinematicBottom .cinematicMetrics {margin-bottom:13px;gap:14px}
-.cinematicCard .cinematicBottom .cinematicPrice {background:none;border:0;border-radius:0;padding:3px 0;padding-inline-end:13px;border-inline-end:1px solid #d4f2ff30}
-.cinematicCard .cinematicActions .cinematicUtilities :is(a,button) {
-  background:linear-gradient(#ffffff0c,#ffffff03)!important;
-  border-color:#b8dcf52b!important;box-shadow:inset 0 1px #ffffff0f;
-}
-.cinematicCard:focus-within {border-color:#e4e52699}
-@media (hover:hover) and (pointer:fine) {
- .cinematicCard[data-game-overview]:hover {border-color:#bce7fc75;box-shadow:0 24px 46px -14px #000c,0 0 24px #5fc8ff14,var(--pz-reflection)}
- .cinematicCard .cinematicActions .cinematicUtilities :is(a,button):hover {background:#06574a!important}
-}
