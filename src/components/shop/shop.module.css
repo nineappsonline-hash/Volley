@@ -206,7 +206,7 @@
 @media(max-width:700px){.shopUnavailable{height:300px}}
 
 /* Consumer shop: compact, product-first Playza visual system. */
-.shop{--background:171 100% 12%;--card:171 79% 13%;--foreground:210 40% 98%;--muted:170 55% 19%;--muted-foreground:166 30% 80%;--border:170 35% 36%;--secondary:60 79% 52%;--primary:60 79% 52%;--primary-foreground:171 100% 12%;--accent:170 75% 20%;--accent-foreground:210 40% 98%;--ring:60 79% 52%;max-width:1600px;background:#003c33;color:#f4f7fa;padding:18px 24px 90px;min-height:100dvh}
+.shop{--background:171 100% 12%;--card:171 79% 13%;--foreground:210 40% 98%;--muted:170 55% 19%;--muted-foreground:166 30% 80%;--border:170 35% 36%;--secondary:60 79% 52%;--primary:60 79% 52%;--primary-foreground:171 100% 12%;--accent:170 75% 20%;--accent-foreground:210 40% 98%;--ring:60 79% 52%;max-width:1600px;background-color:#004338;background-image:var(--pz-court-texture);background-size:320px 240px;color:#f4f7fa;padding:18px 24px 90px;min-height:100dvh}
 .shop .hero{background:#073e34;border:1px solid #367568;border-radius:8px;box-shadow:none;padding:22px;min-height:220px}
 .shop .heroImage{max-height:270px;border-radius:5px;box-shadow:none}
 .shop .heroBadge,.shop .heroRing,.shop .heroEyebrow{display:none}
