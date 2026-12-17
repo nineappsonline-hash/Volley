@@ -12,10 +12,10 @@ import type { Profile } from "@/lib/types";
 import styles from "./member-home.module.css";
 
 const categories = [
-  { href: "/academies", en: "Academies & training", ar: "أكاديميات وتدريب", descriptionEn: "Discover academies and improve your skills", descriptionAr: "اكتشف الأكاديميات وطوّر مهاراتك", image: "academies", photo: "0% 100%", wide: true, icon: GraduationCap },
-  { href: "/dashboard/tournaments", en: "Tournaments", ar: "البطولات", descriptionEn: "Join and compete in tournaments", descriptionAr: "شارك في البطولات ونافس غيرك", image: "tournaments", photo: "100% 0%", icon: Trophy },
-  { href: "/academy-bookings", en: "My training bookings", ar: "حجوزات تدريبي", descriptionEn: "Manage your training reservations", descriptionAr: "تابع ونظّم حجوزات تدريبك", image: "training-bookings", photo: "100% 100%", icon: CalendarDays },
-  { href: "/profile#evaluations", en: "My progress", ar: "تطوري وتقييمي", descriptionEn: "Track your performance and growth", descriptionAr: "تابع مستواك وتطور أدائك", image: "progress", photo: "0% 0%", icon: TrendingUp },
+  { href: "/academies", en: "Academies & training", ar: "أكاديميات وتدريب", descriptionEn: "Find a coach or training group", descriptionAr: "دور على مدرب أو مجموعة تدريب", image: "academies", photo: "0% 100%", wide: true, icon: GraduationCap },
+  { href: "/dashboard/tournaments", en: "Tournaments", ar: "البطولات", descriptionEn: "See upcoming tournaments and entry fees", descriptionAr: "شوف البطولات الجاية ورسوم الاشتراك", image: "tournaments", photo: "100% 0%", icon: Trophy },
+  { href: "/academy-bookings", en: "My training bookings", ar: "حجوزات تدريبي", descriptionEn: "See your upcoming training sessions", descriptionAr: "شوف مواعيد تمرينك الجاية", image: "training-bookings", photo: "100% 100%", icon: CalendarDays },
+  { href: "/profile#evaluations", en: "My progress", ar: "تطوري وتقييمي", descriptionEn: "Review your training evaluations", descriptionAr: "راجع تقييماتك في التمرين", image: "progress", photo: "0% 0%", icon: TrendingUp },
 ];
 const guestCategories = [
   { href: "/games", en: "Games", ar: "الماتشات", photo: "0% 0%", wide: true },
@@ -44,11 +44,11 @@ export function MemberHomeHeader({ guest = false, hideHero = false, showExplore 
   }
   return <div className={styles.homeHeader}>
     {!hideHero && <section className={styles.desktopHero} aria-label={ar ? "اكتشف ماتشك الجاي" : "Find your next game"}>
-      <div className={styles.heroCopy}><h1>{ar ? "هنلعب إيه النهاردة؟" : "Hanel3ab eh el naharda?"}</h1><p>{ar ? "اختار الرياضة والمكان واحجز ماتشك." : "Pick your sport and location. Book a game."}</p></div>
-      <form action="#member-live-games" className={styles.heroSearch} onSubmit={event => { event.preventDefault(); onSearchChange?.(String(new FormData(event.currentTarget).get("search") ?? "")); document.getElementById("member-live-games")?.scrollIntoView({ behavior: "smooth" }); }}><Search aria-hidden="true" size={24} /><input name="search" type="search" aria-controls="member-live-games" onChange={event => onSearchChange?.(event.currentTarget.value)} aria-label={ar ? "دور على ماتش أو ملعب" : "Search games or courts"} placeholder={ar ? "دور على ماتش أو ملعب…" : "Dawer ‘ala match, ryada, aw makan…"} /><button type="submit"><Search size={20} aria-hidden="true" />{ar ? "دوّر على ماتش" : "Find a Game"}</button><DashboardCreateGameButton sport={selectedSport} profile={profile} /></form>
+      <div className={styles.heroCopy}><h1>{ar ? "هنلعب إيه النهاردة؟" : "What are we playing today?"}</h1><p>{ar ? "اختار الرياضة والمكان واحجز ماتشك." : "Pick your sport and location. Book a game."}</p></div>
+      <form action="#member-live-games" className={styles.heroSearch} onSubmit={event => { event.preventDefault(); onSearchChange?.(String(new FormData(event.currentTarget).get("search") ?? "")); document.getElementById("member-live-games")?.scrollIntoView({ behavior: "smooth" }); }}><Search aria-hidden="true" size={24} /><input name="search" type="search" aria-controls="member-live-games" onChange={event => onSearchChange?.(event.currentTarget.value)} aria-label={ar ? "دور على ماتش أو ملعب" : "Search games or courts"} placeholder={ar ? "دور على ماتش أو ملعب…" : "Search games, sports or venues…"} /><button type="submit"><Search size={20} aria-hidden="true" />{ar ? "دوّر على ماتش" : "Find a Game"}</button><DashboardCreateGameButton sport={selectedSport} profile={profile} /></form>
     </section>}
     {!hideHero && <div className={styles.welcome}>
-      <div><p className={styles.eyebrow}>{ar ? "يوم جديد. ماتش جديد." : "A new day. A new game."}</p><h1>{name ? (ar ? `أهلاً، ${name.split(" ")[0]}` : `Hey, ${name.split(" ")[0]}`) : (ar ? "جاهز نلعب؟" : "Ready to play?")}</h1><Link href="/playgrounds" className={styles.location}><MapPin size={14} aria-hidden="true" />{ar ? "اكتشف ملعبك الجاي" : "Find your next court"}</Link></div>
+      <div><p className={styles.eyebrow}>{ar ? "ماتشاتك وتمرينك" : "Your games and training"}</p><h1>{name ? (ar ? `أهلاً، ${name.split(" ")[0]}` : `Hey, ${name.split(" ")[0]}`) : (ar ? "جاهز نلعب؟" : "Ready to play?")}</h1><Link href="/playgrounds" className={styles.location}><MapPin size={14} aria-hidden="true" />{ar ? "اكتشف ملعبك الجاي" : "Find your next court"}</Link></div>
       <button type="button" onClick={() => void share()} className={styles.share}><Share2 size={15} aria-hidden="true" /><span>{ar ? "اعزم صاحبك" : "Invite a friend"}</span></button>
     </div>}
     <div className={styles.sportsHeader}><h2>{ar ? "اختار رياضتك" : "Choose Your Sport"}</h2><button type="button" aria-pressed={selectedSport === "all"} aria-controls="member-live-games" onClick={() => onSportChange?.("all")}>{ar ? "كل الرياضات" : "All Sports"}<span aria-hidden="true"> →</span></button></div>
@@ -62,7 +62,7 @@ export function MemberHomeHeader({ guest = false, hideHero = false, showExplore 
     </> : <section className={styles.premiumExplore} aria-labelledby="explore-playza-heading">
       <header className={styles.premiumExploreHeader}>
         <h2 id="explore-playza-heading">{ar ? <>اكتشف <em>بلايزا</em></> : <>Explore <em>Playza</em></>}</h2>
-        <p>{ar ? "طرق أكتر للعب والتدريب والمنافسة" : "More ways to play, train and compete"}</p>
+        <p>{ar ? "البطولات والتمرين وحجوزاتك في مكان واحد" : "Tournaments, training and your bookings"}</p>
       </header>
       <nav className={styles.premiumCategories} aria-label={ar ? "اكتشف المزيد على بلايزا" : "Explore Playza"}>
         {categories.map(category => {
