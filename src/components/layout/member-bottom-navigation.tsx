@@ -46,8 +46,8 @@ export function MemberBottomNavigation({ guest = false }: { guest?: boolean }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs",
-                active ? "text-[#e4e526]" : "text-slate-200 hover:bg-[#07594c] hover:text-white"
+                "relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs",
+                active ? "text-[#e4e526] before:absolute before:inset-x-[30%] before:top-0 before:h-0.5 before:bg-[#e4e526]" : "text-slate-200 hover:bg-[#07594c] hover:text-white"
               )}
             >
               <Icon className="h-[19px] w-[19px]" aria-hidden="true" />
