@@ -87,34 +87,16 @@ export function PaymentApprovals() {
   const cardOrdersQuery = useCardPaymentOrders();
   const { data: cardOrders } = cardOrdersQuery;
   const [cardBusy, setCardBusy] = useState(false);
-  const refreshed = useRef(false);
   const reloadPayments = async () => {
     await Promise.all([sharesQuery.refetch(), rentsQuery.refetch(), subscriptionsQuery.refetch(), cardOrdersQuery.refetch()]);
   };
-  const refreshCards = async () => {
-    setCardBusy(true);
-    try {
-      const response = await fetch("/api/platform-admin/card-payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "refresh" }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      await reloadPayments();
-    } catch (error) { toast.error(errorMessage(error, t("common_error"))); }
-    finally { setCardBusy(false); }
-  };
-  useEffect(() => {
-    if (expanded && !refreshed.current) { refreshed.current = true; void refreshCards(); }
-  // Refresh once on opening, never on a query update or rerender.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expanded]);
   const reviewShare = useReviewParticipantShare();
   const reviewRent = useReviewRentPayment();
   const reviewSub = useReviewSubscription();
   const [paymentQuery,setPaymentQuery]=useState("");
-  const [paymentTab, setPaymentTab] = useState<"approvals" | "kashier">("approvals");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | PayStatus>("all");
   const [approvalPage, setApprovalPage] = useState(1);
-  const [kashierPage, setKashierPage] = useState(1);
   const pageSize = 10;
   const [receiptPreview, setReceiptPreview] = useState<{ url: string | null; path: string } | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
@@ -219,8 +201,7 @@ export function PaymentApprovals() {
 
   // Unverified Kashier checkouts are not safe to approve.
   const priorityRecords = useMemo(() => records.filter(r =>
-    (r.status === "pending" && r.method !== "kashier") ||
-    (r.status === "review_required" && r.method === "kashier" && !!r.orderId)
+    r.status === "pending" && r.method !== "kashier"
   ).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()), [records]);
   const pendingCount = priorityRecords.length;
 
@@ -240,10 +221,6 @@ export function PaymentApprovals() {
   const approvalPageCount = Math.max(1, Math.ceil(sortedFiltered.length / pageSize));
   const currentApprovalPage = Math.min(approvalPage, approvalPageCount);
   const visibleApprovals = sortedFiltered.slice((currentApprovalPage - 1) * pageSize, currentApprovalPage * pageSize);
-  const sortedKashier = useMemo(() => (cardOrders ?? []).filter(o=>matchesAdminSearch(paymentQuery,[o.id,o.transaction_id,o.status,o.amount,o.kind,o.target_id])).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()), [cardOrders,paymentQuery]);
-  const kashierPageCount = Math.max(1, Math.ceil(sortedKashier.length / pageSize));
-  const currentKashierPage = Math.min(kashierPage, kashierPageCount);
-  const visibleKashier = sortedKashier.slice((currentKashierPage - 1) * pageSize, currentKashierPage * pageSize);
   const pagination = (page: number, totalPages: number, totalItems: number, change: (page: number) => void) => totalItems > pageSize && (
     <nav aria-label={lang === "ar" ? "صفحات المدفوعات" : "Payment pages"} className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
       <span className="text-xs text-muted-foreground">
@@ -324,8 +301,8 @@ export function PaymentApprovals() {
         : { color: "#FFFFFF", backgroundColor: "#1D4ED8", borderColor: "#60A5FA" };
     return <span className="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold leading-none" style={palette}>{statusLabel(status)}</span>;
   };
-  const cardNote = (r: PaymentRecord) => r.method === "kashier" ? <span className="text-xs text-muted-foreground">{lang === "ar" ? "قرار الإدارة لا يخصم أو يُعيد أي مبلغ من كاشير." : "Admin review does not charge or refund Kashier payments."}</span> : null;
-  const actions = (r: PaymentRecord) => (r.method === "kashier" ? !!r.orderId && (r.status === "review_required" || r.status === "awaiting_payment") : r.status === "pending") && <>
+  const cardNote = (r: PaymentRecord) => r.method === "kashier" ? <span className="text-xs text-muted-foreground">{lang === "ar" ? "دفعة قديمة — للرجوع للسجل فقط." : "Legacy payment — read-only record."}</span> : null;
+  const actions = (r: PaymentRecord) => r.method !== "kashier" && r.status === "pending" && <>
     {r.status !== "approved" && <Button className="bg-primary text-primary-foreground hover:bg-primary/90" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, true)}><CheckCircle2 className="me-1 h-3 w-3" />{t("super_admin_fee_approve")}</Button>}
     {r.status !== "rejected" && <Button variant="outline" className="hover:border-red-400 hover:text-red-400" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, false)}><XCircle className="me-1 h-3 w-3" />{t("super_admin_fee_reject")}</Button>}
   </>;
@@ -402,85 +379,8 @@ export function PaymentApprovals() {
         </CardTitle>
       </CardHeader>
       <CardContent id={contentId} hidden={!expanded} className="space-y-3">
-        <div role="tablist" aria-label={lang === "ar" ? "أقسام المدفوعات" : "Payment sections"} className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted/40 p-1.5">
-          <button type="button" role="tab" aria-selected={paymentTab === "approvals"} onClick={() => {setPaymentQuery("");setPaymentTab("approvals")}} className={`min-w-0 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${paymentTab === "approvals" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}>
-            {lang === "ar" ? "موافقات المدفوعات" : "Payment approvals"}
-          </button>
-          <button type="button" role="tab" aria-selected={paymentTab === "kashier"} onClick={() => {setPaymentQuery("");setPaymentTab("kashier")}} className={`flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${paymentTab === "kashier" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}>
-            <span>Kashier</span><span className="rounded-full bg-background/20 px-2 py-0.5 text-xs">{cardOrders?.length ?? 0}</span>
-          </button>
-        </div>
-        <input type="search" className="sa-search" aria-label={lang==="ar"?"بحث المدفوعات":"Search payments"} placeholder={paymentTab==="kashier" ? (lang==="ar"?"رقم الطلب أو العملية أو المبلغ":"Order, transaction or amount") : (lang==="ar"?"اسم اللاعب أو الماتش أو مرجع الدفع":"Player, game or payment reference")} value={paymentQuery} onChange={e=>{setPaymentQuery(e.target.value);setApprovalPage(1);setKashierPage(1)}} />
-        {paymentTab === "kashier" && (
-        <section className="space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4" aria-label={lang === "ar" ? "سجل عمليات كاشير" : "Kashier order ledger"}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-foreground">{lang === "ar" ? "سجل عمليات Kashier" : "Kashier payment orders"}</h3>
-              <p className="text-xs text-muted-foreground">{lang === "ar" ? "كل طلبات الدفع، حتى لو الحجز مش ظاهر في قائمة الموافقات. حالة Pending مش دليل على وصول المبلغ." : "All checkout orders, including those without a visible booking. Pending does not prove funds were received."}</p>
-            </div>
-            <Badge variant="secondary">{sortedKashier.length}</Badge>
-          </div>
-          {cardOrdersQuery.isError ? (
-            <p className="text-sm text-destructive">{lang === "ar" ? "تعذر تحميل سجل كاشير. راجع صلاحيات الحساب واتصال قاعدة البيانات." : "Could not load Kashier orders. Check account access and database connectivity."}</p>
-          ) : cardOrdersQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">{lang === "ar" ? "جار تحميل العمليات…" : "Loading orders…"}</p>
-          ) : !sortedKashier.length ? (
-            <p className="text-sm text-muted-foreground">{paymentQuery ? (lang==="ar"?"لا توجد نتائج":"No matching orders") : lang === "ar" ? "لا توجد طلبات كاشير في السجل المتاح." : "No Kashier orders in the available ledger."}</p>
-          ) : (
-            <>
-              <div className="space-y-2 md:hidden">
-                {visibleKashier.map(order => {
-                  const paid = order.status === "paid";
-                  const review = order.status === "review_required";
-                  return (
-                    <details key={order.id} className="group min-w-0 rounded-md border border-border bg-muted/35 p-3">
-                      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-base font-bold text-foreground">{order.amount} {order.currency}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">{order.kind} · {new Date(order.created_at).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB")}</p>
-                          </div>
-                          <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${paid ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : review ? "border-amber-400/30 bg-amber-400/10 text-amber-200" : "border-sky-400/30 bg-sky-400/10 text-sky-200"}`}>
-                            {paid ? (lang === "ar" ? "مدفوع" : "Paid") : review ? (lang === "ar" ? "يحتاج مراجعة" : "Review") : (lang === "ar" ? "بانتظار التحقق" : "Pending")}
-                          </span>
-                        </div>
-                        <p className="mt-2 text-xs font-medium text-primary group-open:hidden">{lang === "ar" ? "عرض التفاصيل +" : "View details +"}</p>
-                      </summary>
-                      <dl className="mt-3 grid min-w-0 gap-2 border-t border-border pt-3 text-xs">
-                        <div><dt className="text-muted-foreground">{lang === "ar" ? "رقم العملية" : "Transaction"}</dt><dd className="mt-1 break-all font-mono text-foreground">{order.transaction_id ?? "—"}</dd></div>
-                        <div><dt className="text-muted-foreground">{lang === "ar" ? "رقم الطلب" : "Order ID"}</dt><dd className="mt-1 break-all font-mono text-foreground">{order.id}</dd></div>
-                        <div><dt className="text-muted-foreground">{lang === "ar" ? "التاريخ" : "Date"}</dt><dd className="mt-1 text-foreground">{new Date(order.created_at).toLocaleString(lang === "ar" ? "ar-EG" : "en-GB")}</dd></div>
-                      </dl>
-                    </details>
-                  );
-                })}
-              </div>
-              <div className="hidden max-h-[380px] overflow-auto rounded-lg border border-border md:block">
-                <table className="w-full min-w-[760px] text-start text-xs">
-                  <thead className="sticky top-0 bg-muted text-muted-foreground">
-                    <tr>{(lang === "ar" ? ["التاريخ", "النوع", "المبلغ", "حالة الطلب", "رقم العملية", "رقم الطلب"] : ["Date", "Kind", "Amount", "Order status", "Transaction", "Order ID"]).map(label => <th key={label} className="px-3 py-3 text-start font-semibold">{label}</th>)}</tr>
-                  </thead>
-                  <tbody>
-                    {visibleKashier.map(order => (
-                      <tr key={order.id} className="border-t border-border hover:bg-muted/40">
-                        <td className="whitespace-nowrap px-3 py-3">{new Date(order.created_at).toLocaleString(lang === "ar" ? "ar-EG" : "en-GB")}</td>
-                        <td className="px-3 py-3">{order.kind}</td>
-                        <td className="whitespace-nowrap px-3 py-3 font-semibold">{order.amount} {order.currency}</td>
-                        <td className="px-3 py-3"><span className={order.status === "paid" ? "text-emerald-300" : order.status === "review_required" ? "text-amber-300" : "text-sky-200"}>{order.status === "paid" ? (lang === "ar" ? "مدفوع ومؤكد" : "Paid") : order.status === "review_required" ? (lang === "ar" ? "دفع مؤكد — مراجعة" : "Paid — review") : (lang === "ar" ? "بانتظار التأكيد" : "Pending verification")}</span></td>
-                        <td className="font-mono px-3 py-3">{order.transaction_id ?? "—"}</td>
-                        <td className="font-mono px-3 py-3">{order.id}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {pagination(currentKashierPage, kashierPageCount, sortedKashier.length, setKashierPage)}
-            </>
-          )}
-        </section>
-        )}
+        <input type="search" className="sa-search" aria-label={lang==="ar"?"بحث المدفوعات":"Search payments"} placeholder={lang==="ar"?"اسم اللاعب أو الماتش أو مرجع الدفع":"Player, game or payment reference"} value={paymentQuery} onChange={e=>{setPaymentQuery(e.target.value);setApprovalPage(1)}} />
 
-        {paymentTab === "approvals" && (<>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex min-h-9 h-auto max-w-full flex-wrap items-center justify-start rounded-lg bg-muted p-1 text-muted-foreground">
             {(["all", "share", "rent", "subscription"] as TypeFilter[]).map((f) => (
@@ -508,7 +408,6 @@ export function PaymentApprovals() {
               </button>
             ))}
           </div>
-          <Button variant="outline" size="sm" disabled={cardBusy} onClick={() => void refreshCards()}>{lang === "ar" ? "تحديث مدفوعات كاشير" : "Refresh Kashier payments"}</Button>
           <Select
             value={statusFilter}
             onValueChange={(v) => { setStatusFilter(v as "all" | PayStatus); setApprovalPage(1); }}
@@ -523,8 +422,6 @@ export function PaymentApprovals() {
               <SelectItem value="pending" data-sort={1}>
                 {t("super_admin_payments_pending")}
               </SelectItem>
-              <SelectItem value="awaiting_payment">{lang === "ar" ? "بانتظار الدفع بالبطاقة" : "Awaiting card payment"}</SelectItem>
-              <SelectItem value="review_required">{lang === "ar" ? "تم الدفع — يحتاج مراجعة" : "Paid — needs review"}</SelectItem>
               <SelectItem value="approved" data-sort={2}>
                 {t("super_admin_payments_approved")}
               </SelectItem>
@@ -630,7 +527,6 @@ export function PaymentApprovals() {
         )}
         </QueryState>
         {pagination(currentApprovalPage, approvalPageCount, sortedFiltered.length, setApprovalPage)}
-        </>)}
       </CardContent>
       <Dialog open={receiptPreview !== null} onOpenChange={open => { if (!open) { ++receiptRequest.current; setReceiptPreview(null); setReceiptRecord(null); setReceiptError(null); setOpeningReceipt(null); } }}>
         <DialogContent className="flex max-h-[90dvh] min-w-0 flex-col overflow-x-hidden rounded-2xl sm:max-w-3xl">
