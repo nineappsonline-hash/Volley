@@ -112,7 +112,7 @@ export function AcademiesPremiumDirectory({ teams }: { teams: PublicTeamDirector
           <div className={styles.heroPhotoStrip}>
             {(["volleyball", "basketball", "tennis"] as const).map((game, index) => (
               <div className={styles.heroPhotoTile} key={game}>
-                <Image src={`/images/academies/hd/${game}-wide.webp`} alt="" fill priority={index === 0} quality={90} sizes="(max-width: 700px) 60vw, (max-width: 1100px) 36vw, 500px" className={styles.coverImage} />
+                <Image src={`/images/academies/hd/${game}-wide.webp`} alt="" fill priority={index === 0} quality={78} sizes="(max-width: 700px) 60vw, (max-width: 1100px) 36vw, 500px" className={styles.coverImage} />
               </div>
             ))}
           </div>
@@ -128,7 +128,7 @@ export function AcademiesPremiumDirectory({ teams }: { teams: PublicTeamDirector
         <div className={styles.sectionHeading}><h2>{tr("Choose Your Sport","اختار رياضتك")}</h2><span>{tr("One place. Every passion.","كل الرياضات في مكان واحد")}</span></div>
         <div className={styles.sports}>
           <button className={styles.sport} type="button" data-active={sport==="all"} onClick={()=>{setSport("all");setShowAll(false)}} aria-pressed={sport==="all"}><Grid2X2 size={29}/><b>{tr("All Sports","كل الرياضات")}</b></button>
-          {sports.map(s=><button key={s} className={styles.sport} type="button" data-active={sport===s} aria-pressed={sport===s} onClick={()=>{setSport(s);setShowAll(false)}} style={{backgroundImage:`linear-gradient(0deg,rgba(19,8,31,.88),rgba(19,8,31,.12)),url("${imageFor(s,"filter")}")`}}>
+          {sports.map(s=><button key={s} className={styles.sport} type="button" data-active={sport===s} aria-pressed={sport===s} onClick={()=>{setSport(s);setShowAll(false)}} style={{backgroundImage:`linear-gradient(0deg,rgba(0,45,38,.88),rgba(0,45,38,.12)),url("${imageFor(s,"filter")}")`}}>
             <SportIcon id={sportInfo[s]?.slug??"volleyball"} size={29}/><b>{sportTitle(s)}</b>
           </button>)}
         </div>
@@ -161,7 +161,7 @@ export function AcademiesPremiumDirectory({ teams }: { teams: PublicTeamDirector
             const favored = favorites.includes(a.id);
             return <article key={a.id} className={styles.card}>
               <div className={styles.cardImage}>
-                <Image src={imageFor(sportName)} alt="" fill quality={90} sizes="(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 33vw" className={styles.coverImage}/>
+                <Image src={imageFor(sportName)} alt="" fill loading="lazy" quality={75} sizes="(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 25vw" className={styles.coverImage}/>
                 <span className={styles.cardOverlay} aria-hidden="true"/>
                 <span className={styles.sportBadge}>{sportTitle(sportName)}</span>
                 <button type="button" className={styles.heart} aria-label={favored?tr("Remove favorite","إزالة من المفضلة"):tr("Save favorite","إضافة للمفضلة")} aria-pressed={favored} onClick={()=>setFavorites(v=>favored?v.filter(id=>id!==a.id):[...v,a.id])}><Heart size={17} fill={favored?"#d1fa35":"none"}/></button>
@@ -169,7 +169,7 @@ export function AcademiesPremiumDirectory({ teams }: { teams: PublicTeamDirector
               </div>
               <div className={styles.cardBody}>
                 <div className={styles.identityRow}>
-                  <div className={styles.logoInitial}>{a.logo&&!imageError.includes(a.id)?<img src={a.logo} alt="" onError={()=>setImageError(v=>[...v,a.id])}/>:a.name.charAt(0).toUpperCase()}</div>
+                  <div className={styles.logoInitial}>{a.logo&&!imageError.includes(a.id)?<img src={a.logo} alt="" loading="lazy" decoding="async" onError={()=>setImageError(v=>[...v,a.id])}/>:a.name.charAt(0).toUpperCase()}</div>
                   <div className={styles.identityDetails}>
                     <h3>{a.name}</h3>
                     <p className={styles.place}><MapPin size={14}/>{location}{a.venues.length>1&&<span className={styles.branchCount}> · {a.venues.length} {tr("branches","فروع")}</span>}</p>
@@ -186,7 +186,7 @@ export function AcademiesPremiumDirectory({ teams }: { teams: PublicTeamDirector
       </section>
       {programs.length>0&&<section className={styles.programs} id="training-programs">
         <div className={styles.sectionHeading}><div><span className={styles.caption}>{tr("START TRAINING","ابدأ التمرين")}</span><h2><CalendarDays size={26}/>{tr("Training Programs","برامج التدريب")}</h2><p>{tr("Browse real programs from the academies above.","استكشف البرامج الفعلية للأكاديميات المتاحة.")}</p></div></div>
-        <div className={styles.programGrid}>{programs.map(({team,academy:a})=><Link href={`/a/${encodeURIComponent(a.slug)}`} className={styles.programCard} key={team.id}><div className={styles.programPhoto}><Image src={imageFor(team.sport?.name??"Volleyball","program")} alt="" fill quality={95} sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 440px" className={styles.coverImage}/></div><div className={styles.programDetails}><span>{sportTitle(team.sport?.name??"")}</span><h3>{team.name}</h3><p>{a.name}</p><div className={styles.programFacts}><span><UsersRound size={15}/>{ageLabel(team,ar)}</span><span><Sparkles size={15}/>{team.skill_level||tr("All levels","كل المستويات")}</span>{team.venue?.area&&<span><MapPin size={15}/>{team.venue.area}</span>}</div><ArrowUpRight className={styles.programArrow} size={20}/></div></Link>)}</div>
+        <div className={styles.programGrid}>{programs.map(({team,academy:a})=><Link href={`/a/${encodeURIComponent(a.slug)}`} className={styles.programCard} key={team.id}><div className={styles.programPhoto}><Image src={imageFor(team.sport?.name??"Volleyball","program")} alt="" fill loading="lazy" quality={75} sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 440px" className={styles.coverImage}/></div><div className={styles.programDetails}><span>{sportTitle(team.sport?.name??"")}</span><h3>{team.name}</h3><p>{a.name}</p><div className={styles.programFacts}><span><UsersRound size={15}/>{ageLabel(team,ar)}</span><span><Sparkles size={15}/>{team.skill_level||tr("All levels","كل المستويات")}</span>{team.venue?.area&&<span><MapPin size={15}/>{team.venue.area}</span>}</div><ArrowUpRight className={styles.programArrow} size={20}/></div></Link>)}</div>
       </section>}
       <section className={styles.benefits} aria-label={tr("Why Playza","مميزات بلايزا")}><h2>{tr("Why Train on Playza?","ليه تتدرب مع بلايزا؟")}</h2><div className={styles.benefitCards}><div><MapPin/><span><b>{tr("Training locations","أماكن التدريب")}</b><small>{tr("See where each team trains.","اعرف مكان تدريب كل فريق.")}</small></span></div><div><CalendarDays/><span><b>{tr("Training programs","برامج التدريب")}</b><small>{tr("Compare available teams.","قارن بين البرامج المتاحة.")}</small></span></div><div><Trophy/><span><b>{tr("Multiple sports","رياضات متنوعة")}</b><small>{tr("Explore your favorite sport.","اكتشف رياضتك المفضلة.")}</small></span></div><div><ShieldCheck/><span><b>{tr("Clear details","تفاصيل واضحة")}</b><small>{tr("Sport, age and location together.","الرياضة والسن والمكان في كارت واحد.")}</small></span></div></div></section>
       <section className={styles.ownerCta}><Store size={46}/><div><h2>{tr("Own a Sports Academy?","عندك أكاديمية رياضية؟")}</h2><p>{tr("Manage training teams, programs and bookings with Playza.","نظّم فرقك وبرامج التدريب والحجوزات على بلايزا.")}</p></div><Link href="/academy-management">{tr("List Your Academy","سجل أكاديميتك")} <ArrowUpRight size={19}/></Link></section>
