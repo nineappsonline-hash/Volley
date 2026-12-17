@@ -63,11 +63,11 @@ export function OwnerApprovals() {
       {owners.map((owner) => {
         const venues = owner.venues ?? [];
         return (
-          <Card key={owner.id}>
-            <CardHeader>
+          <Card key={owner.id} className="rounded-lg shadow-none">
+            <CardHeader className="border-b p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <CardTitle>{owner.business_name ?? owner.profiles?.name ?? "—"}</CardTitle>
+                  <CardTitle className="break-words text-lg">{owner.business_name ?? owner.profiles?.name ?? "—"}</CardTitle>
                   <p className="text-sm text-muted-foreground">
                     {[owner.country, owner.governorate, owner.area].filter(Boolean).join(", ") || "—"}
                   </p>
@@ -75,8 +75,8 @@ export function OwnerApprovals() {
                 <Badge variant="outline">{t("venue_approval_pending")}</Badge>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <dl className="grid gap-3 sm:grid-cols-3">
+            <CardContent className="space-y-4 p-4 text-sm">
+              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 [&_dd]:break-words [&_dd]:font-medium">
                 <div>
                   <dt className="text-muted-foreground">{t("owner_contact_name")}</dt>
                   <dd>{owner.profiles?.name ?? "—"}</dd>
@@ -115,7 +115,7 @@ export function OwnerApprovals() {
                   venues.map((venue) => {
                     const photos = venuePhotos(venue);
                     return (
-                      <div key={venue.id} className="space-y-3 rounded-lg border p-3">
+                      <div key={venue.id} className="space-y-3 rounded-md border bg-muted/20 p-3">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <p className="font-medium">{venue.name}</p>
@@ -131,7 +131,7 @@ export function OwnerApprovals() {
                             </Badge>
                           )}
                         </div>
-                        <dl className="grid gap-3 sm:grid-cols-3">
+                        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 [&_dd]:break-words [&_dd]:font-medium">
                           <div>
                             <dt className="text-muted-foreground">{t("venues_rental_cost")}</dt>
                             <dd>
@@ -187,7 +187,9 @@ export function OwnerApprovals() {
                                 <img
                                   src={url}
                                   alt={venue.name}
-                                  className="h-24 w-32 rounded-lg object-cover"
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="h-24 w-32 rounded-md object-cover"
                                 />
                               </button>
                             ))}
@@ -209,7 +211,7 @@ export function OwnerApprovals() {
                   className="max-h-28"
                 />
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2 border-t pt-3 [&_button]:min-h-11 [&_button]:flex-1 sm:[&_button]:flex-none">
                 <Button disabled={review.isPending} onClick={() => act(owner.id, true)}>
                   {t("approvals_approve")}
                 </Button>
