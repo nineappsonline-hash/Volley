@@ -514,14 +514,14 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
               <div className="relative">
                 <button
                   type="button"
-                  aria-label="Change Avatar"
+                  aria-label={lang === "ar" ? "غير صورة حسابك" : "Change profile photo"}
                   disabled={uploadingAvatar}
                   onClick={() => setAvatarChoiceOpen(true)}
-                  className="group relative block h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-primary/25 shadow-md transition hover:border-primary hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:h-28 sm:w-28"
+                  className="group relative block h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border transition-colors hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:h-28 sm:w-28"
                 >
                   <ProfileAvatar name={p.name} url={p.avatar_url} avatarId={p.avatar_id} className="h-full w-full rounded-2xl" />
                   <span className="absolute inset-x-0 bottom-0 bg-black/75 px-1 py-2 text-center text-[11px] font-bold text-white sm:text-xs">
-                    {uploadingAvatar ? "Uploading..." : "Change Avatar"}
+                    {uploadingAvatar ? (lang === "ar" ? "جاري الرفع..." : "Uploading...") : (lang === "ar" ? "غير الصورة" : "Change photo")}
                   </span>
                 </button>
                 <input
@@ -634,7 +634,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
         <Dialog open={avatarChoiceOpen} onOpenChange={setAvatarChoiceOpen}>
           <DialogContent className="w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl p-6">
             <DialogHeader>
-              <DialogTitle>Change Avatar</DialogTitle>
+              <DialogTitle>{lang === "ar" ? "غير صورة حسابك" : "Change profile photo"}</DialogTitle>
               <DialogDescription>Choose a Playza character or upload your own photo.</DialogDescription>
             </DialogHeader>
             <div className="grid gap-3">
