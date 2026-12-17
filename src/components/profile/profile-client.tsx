@@ -461,10 +461,10 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
   };
 
   return (
-    <div className="arena-profile min-w-0 space-y-4">
+    <div className="arena-profile min-w-0 space-y-5">
       <AcademySuggestionOnboarding memberName={p.name} hasAcademy={!!p.academy_id} />
       <PageHeader title={t("profile_title")} subtitle={t("profile_subtitle")} />
-      <nav aria-label={lang === "ar" ? "أقسام الملف" : "Profile sections"} className="flex flex-nowrap gap-2 overflow-x-auto pb-2 [&>a]:shrink-0 [&>a]:min-h-11">
+      <nav aria-label={lang === "ar" ? "أقسام الملف" : "Profile sections"} className="flex flex-nowrap gap-2 overflow-x-auto border-b border-border pb-3 [&>a]:shrink-0 [&>a]:min-h-11 [&>a]:rounded-md">
         {[
           ["family", lang === "ar" ? "عيلتي" : "My family"],
           ["evaluations", lang === "ar" ? "التقييم والتطور" : "Feedback & progress"],
@@ -514,14 +514,14 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
               <div className="relative">
                 <button
                   type="button"
-                  aria-label="Change Avatar"
+                  aria-label={lang === "ar" ? "غير صورة حسابك" : "Change profile photo"}
                   disabled={uploadingAvatar}
                   onClick={() => setAvatarChoiceOpen(true)}
-                  className="group relative block h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-primary/25 shadow-md transition hover:border-primary hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:h-28 sm:w-28"
+                  className="group relative block h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border transition-colors hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:h-28 sm:w-28"
                 >
-                  <ProfileAvatar name={p.name} url={p.avatar_url} avatarId={p.avatar_id} className="h-full w-full rounded-2xl" />
+                  <ProfileAvatar name={p.name} url={p.avatar_url} avatarId={p.avatar_id} className="h-full w-full rounded-lg" />
                   <span className="absolute inset-x-0 bottom-0 bg-black/75 px-1 py-2 text-center text-[11px] font-bold text-white sm:text-xs">
-                    {uploadingAvatar ? "Uploading..." : "Change Avatar"}
+                    {uploadingAvatar ? (lang === "ar" ? "جاري الرفع..." : "Uploading...") : (lang === "ar" ? "غير الصورة" : "Change photo")}
                   </span>
                 </button>
                 <input
@@ -533,7 +533,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
                 />
               </div>
               <div>
-                <p className="text-lg font-bold">{p.nickname || p.name}</p>
+                <p className="text-lg font-bold tabular-nums">{p.nickname || p.name}</p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   <Badge variant="secondary">{t("role_member")}</Badge>
                   {hasPlan ? (
@@ -605,7 +605,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
                 onChange={(e) => setBirthDate(e.target.value)}
               />
             </div>
-            <Button onClick={handleSave} disabled={saving} className="min-h-11 w-full rounded-xl">
+            <Button onClick={handleSave} disabled={saving} className="min-h-11 w-full rounded-md">
               <Save className="h-4 w-4" />
               {saving ? t("common_saving") : t("profile_save")}
             </Button>
@@ -634,19 +634,19 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
         <Dialog open={avatarChoiceOpen} onOpenChange={setAvatarChoiceOpen}>
           <DialogContent className="w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl p-6">
             <DialogHeader>
-              <DialogTitle>Change Avatar</DialogTitle>
-              <DialogDescription>Choose a Playza character or upload your own photo.</DialogDescription>
+              <DialogTitle>{lang === "ar" ? "غير صورة حسابك" : "Change profile photo"}</DialogTitle>
+              <DialogDescription>{lang === "ar" ? "اختار شخصية من بلايزا أو ارفع صورتك." : "Choose a Playza character or upload your own photo."}</DialogDescription>
             </DialogHeader>
             <div className="grid gap-3">
               <Button className="h-14 justify-start gap-3 text-base" onClick={() => {
                 setAvatarChoiceOpen(false);
                 setAvatarDraft(avatarSlot(p.avatar_id) ?? randomAvatarId());
                 setAvatarPickerOpen(true);
-              }}><SmilePlus className="h-5 w-5" /> Choose Avatar</Button>
+              }}><SmilePlus className="h-5 w-5" /> {lang === "ar" ? "اختار شخصية" : "Choose avatar"}</Button>
               <Button variant="outline" className="h-14 justify-start gap-3 text-base" onClick={() => {
                 setAvatarChoiceOpen(false);
                 avatarInputRef.current?.click();
-              }}><Camera className="h-5 w-5" /> Upload Photo</Button>
+              }}><Camera className="h-5 w-5" /> {lang === "ar" ? "ارفع صورة" : "Upload photo"}</Button>
             </div>
           </DialogContent>
         </Dialog>
@@ -745,7 +745,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
                 <div className="rounded-lg bg-muted/50 p-2">
-                  <p className="text-lg font-bold">{record?.played ?? "–"}</p>
+                  <p className="text-lg font-bold tabular-nums">{record?.played ?? "–"}</p>
                   <p className="text-[10px] text-muted-foreground">{t("record_played")}</p>
                 </div>
                 <div className="rounded-lg bg-success/10 p-2">
@@ -757,7 +757,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
                   <p className="text-[10px] text-muted-foreground">{t("record_losses")}</p>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-2">
-                  <p className="text-lg font-bold">{record?.draws ?? "–"}</p>
+                  <p className="text-lg font-bold tabular-nums">{record?.draws ?? "–"}</p>
                   <p className="text-[10px] text-muted-foreground">{t("record_draws")}</p>
                 </div>
               </div>
