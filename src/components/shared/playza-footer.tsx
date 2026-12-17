@@ -44,7 +44,7 @@ export function PlayzaFooter({ fullBleed = false }: { fullBleed?: boolean } = {}
             <AppLogo className="h-auto w-20 sm:w-32" />
           </Link>
           <p className="min-w-0 text-xs leading-5 text-[#dcece8] sm:mt-4 sm:text-sm sm:leading-7">
-            {ar ? "دور على ماتش، احجز ملعب، أو اكتشف أكاديمية." : "Find a game, book a court, or explore an academy."}
+            {ar ? "اختار ماتش أو ملعب أو مكان تتمرن فيه، واحجز من بلايزا." : "Find and book games, courts and training in one place."}
           </p>
         </div>
         {sections.map(section => (
