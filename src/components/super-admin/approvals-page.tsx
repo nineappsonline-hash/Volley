@@ -62,7 +62,7 @@ export function ApprovalsPage() {
         {ar ? "طلبات المتجر" : "Shop orders"} <span aria-hidden>{ar ? "←" : "→"}</span>
       </Link>
     </div>
-    <nav aria-label={t("nav_approvals")} className="grid grid-cols-2 gap-x-3 border-b sm:flex sm:flex-wrap sm:gap-x-6">
+    <nav aria-label={t("nav_approvals")} className="flex gap-4 overflow-x-auto border-b sm:gap-6">
       {([
         ["payments", t("approvals_payments"), undefined],
         ["playgrounds", t("nav_playgrounds"), venues?.length],
@@ -70,7 +70,7 @@ export function ApprovalsPage() {
         ["payouts", ar ? "مستحقات الملاعب" : "Court payouts", undefined],
       ] as const).map(([key,label,count]) => (
         <button key={key} type="button" aria-pressed={section === key} onClick={() => setSection(key)}
-          className="flex min-h-12 items-center justify-center gap-2 border-b-2 border-transparent py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground">
+          className="flex min-h-12 shrink-0 items-center justify-center gap-2 border-b-2 border-transparent py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground">
           {label}{!!count && <span className="text-xs tabular-nums">{count}</span>}
         </button>
       ))}
@@ -82,11 +82,11 @@ export function ApprovalsPage() {
       {isLoading && <p>{t("common_loading")}</p>}
       {error && <p role="alert" className="text-destructive">{errorMessage(error, t("common_error"))}</p>}
       {!isLoading && !error && venues?.length === 0 && <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{t("approvals_empty")}</p>}
-      {venues?.map(venue => <Card key={venue.id}>
-        <CardHeader><CardTitle>{venue.name}</CardTitle><p className="text-sm text-muted-foreground">{academies?.find(a => a.id === venue.academy_id)?.name ?? "—"} · {venue.sport?.name ?? "—"}</p></CardHeader>
-        <CardContent className="space-y-4">
+      {venues?.map(venue => <Card key={venue.id} className="rounded-lg shadow-none">
+        <CardHeader className="border-b p-4"><CardTitle className="break-words text-lg">{venue.name}</CardTitle><p className="text-sm text-muted-foreground">{academies?.find(a => a.id === venue.academy_id)?.name ?? "—"} · {venue.sport?.name ?? "—"}</p></CardHeader>
+        <CardContent className="space-y-4 p-4">
           <div><p className="text-xs text-muted-foreground">{lang === "ar" ? "عنوان الملعب" : "Court address"}</p><p className="mt-1 break-words">{venue.address || (lang === "ar" ? "مطلوب — لم يتم تقديمه" : "Required — not provided")}</p></div>
-          <dl className="grid gap-3 text-sm sm:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 [&_dd]:break-words [&_dd]:font-medium">
             <div><dt className="text-muted-foreground">{t("venues_rental_cost")}</dt><dd>{venue.rental_cost ?? "—"} EGP / {venue.rental_hours ?? 1} {lang === "ar" ? "ساعة" : "hour(s)"}</dd></div>
             <div><dt className="text-muted-foreground">{lang === "ar" ? "السعة" : "Capacity"}</dt><dd>{venue.capacity ?? "—"}</dd></div>
             <div><dt className="text-muted-foreground">{t("rentals_courts_short")}</dt><dd>{venue.court_count ?? 1}</dd></div>
@@ -112,10 +112,10 @@ export function ApprovalsPage() {
             <h3 className="text-sm font-semibold">{lang === "ar" ? "صور الملعب" : "Court photos"}</h3>
             {venue.cover_url || venue.photos?.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Array.from(new Set<string>([venue.cover_url, ...(Array.isArray(venue.photos) ? venue.photos : [])].filter((url): url is string => !!url))).map((url, index) => <button key={url} type="button" className="overflow-hidden rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => setPhoto(url)} aria-label={`${lang === "ar" ? "تكبير صورة الملعب" : "Expand court photo"} ${index + 1}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={`${venue.name} — ${index + 1}`} className="aspect-[4/3] w-full object-cover transition-transform hover:scale-105" />
+              <img src={url} alt={`${venue.name} — ${index + 1}`} className="aspect-[4/3] w-full object-cover transition-opacity hover:opacity-90" />
             </button>)}</div> : <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">{lang === "ar" ? "لم يتم رفع صور لهذا الملعب" : "No photos have been uploaded for this court"}</p>}
           </section>
-          <div className="flex gap-2"><Button disabled={review.isPending} onClick={() => review.mutate({ id: venue.id, approve: true })}>{t("approvals_approve")}</Button><Button variant="destructive" disabled={review.isPending} onClick={() => { setRejecting(venue); setMissingFields([]); setReviewNote(""); }}>{t("approvals_reject")}</Button></div>
+          <div className="flex flex-wrap gap-2 border-t pt-3 [&_button]:min-h-11 [&_button]:flex-1 sm:[&_button]:flex-none"><Button disabled={review.isPending} onClick={() => review.mutate({ id: venue.id, approve: true })}>{t("approvals_approve")}</Button><Button variant="destructive" disabled={review.isPending} onClick={() => { setRejecting(venue); setMissingFields([]); setReviewNote(""); }}>{t("approvals_reject")}</Button></div>
         </CardContent>
       </Card>)}
     </div>}
