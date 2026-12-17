@@ -96,7 +96,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
           : <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls={detailsId} className={ctaClassName}>{expanded ? (ar ? "إخفاء التفاصيل" : "Hide details") : label}<ArrowUpRight size={18} aria-hidden="true" /></button>;
     return <article data-game-overview="" data-sport={imageSport} dir={ar ? "rtl" : "ltr"} className={styles.cinematicCard}>
       <div className={styles.cinematicScene}>
-        <div className={styles.cinematicPhoto} style={{backgroundImage:imageSport === "volleyball" ? 'url("/images/volley-dig.webp")' : `url("/images/match-cards/${imageSport}.webp")`}} aria-hidden="true"/>
+        <div className={styles.cinematicPhoto} aria-hidden="true"><img src={imageSport === "volleyball" ? "/images/volley-dig.webp" : `/images/match-cards/${imageSport}.webp`} alt="" loading="lazy" decoding="async" className="block h-full w-full object-cover object-[center_40%]" /></div>
         <div className={styles.cinematicTint} aria-hidden="true"/>
         <div className={styles.cinematicBody}>
           <div className={styles.cinematicTop}>
