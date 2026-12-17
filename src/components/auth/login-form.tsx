@@ -80,8 +80,6 @@ export function LoginForm() {
 
   return (
     <main className="arena-auth pwa-pad-top auth-page relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-6">
-      <div className="pointer-events-none absolute inset-0 bg-grid opacity-40" />
-      <div className="pointer-events-none absolute -top-32 start-1/2 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-accent blur-3xl rtl:translate-x-1/2" />
       <div className="absolute end-4 top-4">
         <LanguageToggle />
       </div>
@@ -95,13 +93,13 @@ export function LoginForm() {
       </div>
 
       <div className="relative w-full max-w-md">
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <AppLogo className="w-44" />
+        <div className="mb-5 flex flex-col items-center gap-2 text-center">
+          <AppLogo className="w-36" />
           <h1 className="text-2xl font-extrabold">{t("login_title")}</h1>
           <p className="text-sm text-muted-foreground">{t("login_subtitle")}</p>
         </div>
 
-        <Card>
+        <Card className="rounded-lg border-[#367568] shadow-none">
           <CardContent className="p-6">
             {oauthFailure && <p role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{t(oauthFailure === "expired" ? "login_google_expired" : oauthFailure === "cancelled" ? "login_google_cancelled" : "login_google_return_error")}</p>}
             <Form {...form}>
@@ -162,8 +160,8 @@ export function LoginForm() {
               </Link>
             </p>
             <div className="mt-6"><CourtOwnerBenefits /></div>
-            <div className="mt-10 border-t border-border/60 pt-6">
-              <Button asChild variant="outline" className="group h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-xl border-border bg-gradient-to-br from-card to-background px-4 py-3 text-start text-brand-950 shadow-sm transition-colors hover:border-brand-600/40 hover:bg-accent hover:text-brand-950 ">
+            <div className="mt-6 border-t border-border pt-4">
+              <Button asChild variant="outline" className="group h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-md border-border bg-card px-4 py-3 text-start text-brand-950 transition-colors hover:border-brand-600/40 hover:bg-accent hover:text-brand-950 ">
                 <Link href="/signup?mode=tenant">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-700/10 text-brand-700 "><Building2 className="h-[18px] w-[18px]" aria-hidden="true" /></span>
                   <span className="flex-1 text-sm font-semibold">{t("signup_register_academy")}</span>
