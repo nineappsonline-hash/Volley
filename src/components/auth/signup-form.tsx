@@ -456,8 +456,6 @@ export function SignupForm() {
   return (
     <main className="arena-auth pwa-pad-top relative flex min-h-screen overflow-hidden bg-background px-6">
       {isTenant && <RegistrationStart event="academy_owner_registration_started" />}
-      <div className="pointer-events-none absolute inset-0 bg-grid opacity-40" />
-      <div className="pointer-events-none absolute -top-32 start-1/2 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-accent blur-3xl rtl:translate-x-1/2" />
       <div className="absolute end-4 top-4">
         <LanguageToggle />
       </div>
@@ -483,7 +481,7 @@ export function SignupForm() {
         </div>
 
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <AppLogo className="w-44" />
+          <AppLogo className="w-36" />
           <h1 className="text-2xl font-extrabold">
             {isTenant ? t("signup_tenant_title") : t("signup_title")}
           </h1>
@@ -492,7 +490,7 @@ export function SignupForm() {
           </p>
           {isTenant && (
             <p className="rounded-full border bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary">
-              🎉 {t("signup_trial_info")}
+              {t("signup_trial_info")}
             </p>
           )}
         </div>
@@ -546,7 +544,7 @@ export function SignupForm() {
           </div>
         )}
 
-        <Card>
+        <Card className="rounded-lg border-[#367568] shadow-none">
           <CardContent className="p-6">
             {isTenant ? (
               <div key={step} className="animate-fade-in-up space-y-4">
