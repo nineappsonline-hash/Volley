@@ -33,9 +33,9 @@ export function PlayzaFooter({ fullBleed = false }: { fullBleed?: boolean } = {}
     <footer
       data-playza-footer
       dir={dir}
-      className={`min-w-0 max-w-none border-t border-[#20695d]/50 bg-[#003c33] pb-[calc(6rem+env(safe-area-inset-bottom))] text-[#f4f7fa] lg:pb-0 ${fullBleed
+      className={`min-w-0 max-w-none border-t border-[#20695d]/50 bg-[#00241e] pb-[calc(6rem+env(safe-area-inset-bottom))] text-[#f4f7fa] lg:pb-0 ${fullBleed
         // Extend the paint without making the footer wider than its container in RTL.
-        ? "w-full shadow-[0_0_0_100vmax_#003c33] [clip-path:inset(0_-100vmax)]"
+        ? "w-full shadow-[0_0_0_100vmax_#00241e] [clip-path:inset(0_-100vmax)]"
         : "mt-12 w-full"}`}
     >
       <div className="mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-x-4 gap-y-4 px-4 pb-4 pt-5 sm:grid-cols-[1.6fr_1fr_1fr] sm:gap-8 sm:px-8 sm:pb-8 sm:pt-7">
