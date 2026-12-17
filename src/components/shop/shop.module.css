@@ -205,34 +205,35 @@
 }
 @media(max-width:700px){.shopUnavailable{height:300px}}
 
-/* Arena consumer shop: scoped tokens keep administration unchanged. */
-.shop{--background:171 100% 12%;--card:171 100% 15%;--foreground:210 40% 98%;--muted:170 75% 20%;--muted-foreground:166 30% 80%;--border:170 35% 36%;--secondary:60 79% 52%;--primary:60 79% 52%;--primary-foreground:171 100% 12%;--accent:170 75% 20%;--accent-foreground:210 40% 98%;--ring:60 79% 52%;max-width:1600px;background:#003c33;color:#f4f7fa;padding:18px 24px 90px;min-height:100dvh}
-.shop .hero{background:linear-gradient(115deg,#003c33,#07594c);border:1px solid #20695d;border-radius:16px;box-shadow:none;padding:22px;min-height:220px}
-.shop .heroImage{max-height:300px;border-radius:12px;box-shadow:none}
-.shop .heroPrimary,.shop .heroSecondary{min-height:44px;border-radius:10px}
-.shop .heroText,.shop .heroPerks{color:#dcece8}
-.shop .toolbar,.shop .product,.shop .panel{border-color:#20695d;border-radius:14px;background:#004b40;box-shadow:none}
+/* Consumer shop: compact, product-first Playza visual system. */
+.shop{--background:171 100% 12%;--card:171 79% 13%;--foreground:210 40% 98%;--muted:170 55% 19%;--muted-foreground:166 30% 80%;--border:170 35% 36%;--secondary:60 79% 52%;--primary:60 79% 52%;--primary-foreground:171 100% 12%;--accent:170 75% 20%;--accent-foreground:210 40% 98%;--ring:60 79% 52%;max-width:1600px;background:#003c33;color:#f4f7fa;padding:18px 24px 90px;min-height:100dvh}
+.shop .hero{background:#073e34;border:1px solid #367568;border-radius:8px;box-shadow:none;padding:22px;min-height:220px}
+.shop .heroImage{max-height:270px;border-radius:5px;box-shadow:none}
+.shop .heroBadge,.shop .heroRing,.shop .heroEyebrow{display:none}
+.shop .heroPrimary,.shop .heroSecondary{min-height:44px;border-radius:5px}
+.shop .heroText,.shop .heroPerks{color:#c4ded2}
+.shop .toolbar,.shop .product,.shop .panel{border-color:#367568;border-radius:8px;background:#073e34;box-shadow:none}
 .shop .toolbar{margin:16px 0;padding:12px}
-.shop .filterChip{min-height:44px}
+.shop .filterChip{min-height:44px;border-radius:5px}
 .shop .filterChip[aria-pressed=true]{background:#e4e526;border-color:#e4e526;color:#003c33}
 .shop .filterChip[aria-pressed=true]>span{background:#003c33;color:#fff}
-.shop .price{color:#e4e526}
+.shop .price{color:#e4e526;font-variant-numeric:tabular-nums}
 .shop .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .shop .body{padding:14px;gap:12px}
 .shop .body h2{font-size:18px}
 .shop .photo{height:280px;background:#edf0f2;padding:8px}
 .shop .shopUnavailable{height:280px}
+.shop .sizes button{min-height:44px;border-radius:5px}
 .shop .sizes button[aria-pressed=true]{background:#e4e526;color:#003c33}
 .shop .fields :is(input,select,textarea){font-size:16px;min-height:44px}
-.teaser{background:#004b40;border:1px solid #20695d;box-shadow:none;max-width:1600px;min-height:210px;border-radius:16px}
+.teaser{background:#073e34;border:1px solid #367568;box-shadow:none;max-width:1600px;min-height:210px;border-radius:8px}
 .teaserCopy,.teaserArtwork{min-height:210px}
-.teaser:before{display:none}
+.teaser:before,.teaserStroke{display:none}
+.teaser .teaserCopy h2{font-style:normal;line-height:1.25;margin-bottom:12px}
+.teaser a.teaserCta{border-radius:5px;min-height:44px}
+.teaserProducts{filter:none}
 @media(max-width:1000px){.shop .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){.shop{padding:12px 12px 90px}.shop .hero{padding:14px;min-height:160px;gap:10px}.shop .heroTitle{font-size:25px}.shop .grid,.shop .checkout{grid-template-columns:1fr;gap:12px}.shop .photo,.shop .shopUnavailable{height:240px}.shop .filterChips{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.shop .filterChip{flex-shrink:0}.shop .panel{padding:14px}.shop .heroBadge{font-size:9px}.teaserCopy{min-height:0}.teaserArtwork{min-height:130px;height:130px}}
-
-/* Match all home promotional artwork to Arena navy. */
-.teaserProducts{filter:grayscale(1) brightness(.9)}.teaser .teaserCopy p{color:#dcece8}.teaser a.teaserCta{color:#003c33;background:#e4e526;border-color:#e4e526;font-size:16px;min-height:48px;border-radius:10px}.teaser .teaserCopy h2 em,.teaserStroke{color:#e4e526}.teaserStroke{background:#e4e526}.teaser{max-width:1360px}
-
+@media(max-width:700px){.shop{padding:12px 12px 90px}.shop .hero{padding:14px;min-height:160px;gap:10px}.shop .heroTitle{font-size:25px}.shop .grid,.shop .checkout{grid-template-columns:1fr;gap:12px}.shop .photo,.shop .shopUnavailable{height:240px}.shop .filterChips{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.shop .filterChip{flex-shrink:0}.shop .panel{padding:14px}.teaserCopy{min-height:0}.teaserArtwork{min-height:130px;height:130px}}
 .admin{gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .admin .heading{margin:0;padding:16px;border:1px solid #0c5d50;background:#004b40;border-radius:14px;flex-wrap:wrap}
 .admin .heading p{font-size:13px;color:#b2cad9}
