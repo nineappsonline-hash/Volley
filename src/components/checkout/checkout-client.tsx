@@ -188,11 +188,12 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
         key={tier}
         type="button"
         disabled={isCurrent}
+        aria-pressed={selected}
         onClick={() => setAcademyTier(tier)}
         className={cn(
-          "relative flex flex-col items-start gap-1 rounded-xl border p-4 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-70",
+          "relative flex flex-col items-start gap-1 rounded-md border p-4 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-70",
           selected
-            ? "border-primary/60 bg-primary/5 ring-1 ring-primary/30"
+            ? "border-primary bg-primary/10"
             : "hover:border-primary/30",
           isCurrent && "opacity-70"
         )}
@@ -212,7 +213,7 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
         <span className="text-xs text-muted-foreground">
           {t(`plans_tagline_${tier}` as keyof Dict)}
         </span>
-        <span className="mt-1 text-lg font-extrabold">
+        <span className="mt-1 text-lg font-extrabold tabular-nums">
           {tier === "starter"
             ? t("plans_free")
             : `${price} ${t("currency_egp")} / ${t("plans_per_month")}`}
@@ -284,7 +285,7 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
                 <button
                   type="button"
                   disabled
-                  className="flex flex-col items-start gap-1 rounded-xl border p-4 text-start opacity-70"
+                  className="flex flex-col items-start gap-1 rounded-md border p-4 text-start opacity-70"
                 >
                   <span className="text-sm font-semibold">{t("mplan_tier_free")}</span>
                   <span className="text-xs text-muted-foreground">
@@ -334,9 +335,10 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
                   <button
                     key={c}
                     type="button"
+                    aria-pressed={cycle === c}
                     onClick={() => setCycle(c)}
                     className={cn(
-                      "rounded-lg border px-4 py-2 text-sm font-medium transition-colors",
+                      "min-h-11 rounded-md border px-4 py-2 text-sm font-medium transition-colors",
                       cycle === c
                         ? "border-primary/60 bg-primary/5 text-primary"
                         : "text-muted-foreground hover:border-primary/30"
@@ -362,11 +364,12 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
                       key={m}
                       type="button"
                       disabled={disabled}
+                      aria-pressed={selected}
                       onClick={() => setMethod(m)}
                       className={cn(
-                        "flex items-start gap-3 rounded-xl border p-4 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                        "flex items-start gap-3 rounded-md border p-4 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-60",
                         selected
-                          ? "border-primary/60 bg-primary/5 ring-1 ring-primary/30"
+                          ? "border-primary bg-primary/10"
                           : "hover:border-primary/30"
                       )}
                     >
@@ -426,8 +429,8 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
                   </span>
                 </div>
                 <Button
-                  className="w-full bg-gradient-to-r from-brand to-interactive-700 text-white hover:from-brand hover:to-interactive-800"
-                  disabled={!canPay || purchase.isPending}
+                  className="min-h-11 w-full rounded-md font-bold"
+                  disabled={!canPay || purchase.isPending || (needReceipt && !receiptUrl)}
                   onClick={handlePay}
                 >
                   {purchase.isPending ? "…" : t("checkout_pay_now")}
@@ -501,7 +504,7 @@ function selectedMethodInstructions(
 ) {
 
   return (
-    <div className="space-y-4 rounded-xl border p-4">
+    <div className="space-y-4 rounded-md border p-4">
       {method === "instapay" && (
         <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
           <div className="min-w-0">
