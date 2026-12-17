@@ -80,8 +80,6 @@ export function LoginForm() {
 
   return (
     <main className="arena-auth pwa-pad-top auth-page relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-6">
-      <div className="pointer-events-none absolute inset-0 bg-grid opacity-40" />
-      <div className="pointer-events-none absolute -top-32 start-1/2 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-accent blur-3xl rtl:translate-x-1/2" />
       <div className="absolute end-4 top-4">
         <LanguageToggle />
       </div>
@@ -96,12 +94,12 @@ export function LoginForm() {
 
       <div className="relative w-full max-w-md">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <AppLogo className="w-44" />
+          <AppLogo className="w-36" />
           <h1 className="text-2xl font-extrabold">{t("login_title")}</h1>
           <p className="text-sm text-muted-foreground">{t("login_subtitle")}</p>
         </div>
 
-        <Card>
+        <Card className="rounded-lg border-[#367568] shadow-none">
           <CardContent className="p-6">
             {oauthFailure && <p role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{t(oauthFailure === "expired" ? "login_google_expired" : oauthFailure === "cancelled" ? "login_google_cancelled" : "login_google_return_error")}</p>}
             <Form {...form}>
