@@ -345,7 +345,7 @@ export function PaymentApprovals() {
 
   return (
     <div className="min-w-0 space-y-5">
-      <section aria-labelledby={contentId+"-queue"} className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <section aria-labelledby={contentId+"-queue"} className="min-w-0 overflow-hidden rounded-lg border bg-card">
         <div className="flex flex-wrap items-center gap-3 border-b p-4 sm:px-5">
           <h2 id={contentId+"-queue"} className="me-auto flex items-center gap-2 text-base font-bold">
             {ar ? "بانتظار المراجعة" : "Awaiting review"}
@@ -368,7 +368,7 @@ export function PaymentApprovals() {
           </div> :
           <div className="divide-y">
             {visible.map(r => (
-              <article key={r.key} className="grid min-w-0 gap-3 p-4 transition-colors hover:bg-muted/20 sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
+              <article key={r.key} className="grid min-w-0 gap-3 p-3 transition-colors hover:bg-muted/20 sm:px-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
                 <div className="min-w-0 space-y-1.5 [overflow-wrap:anywhere]">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="text-base font-bold"><bdi>{payer(r)}</bdi></h3>
@@ -433,7 +433,7 @@ export function PaymentApprovals() {
                   const paid = order.status === "paid";
                   const review = order.status === "review_required";
                   return (
-                    <details key={order.id} className="group min-w-0 rounded-xl border border-border bg-muted/35 p-3">
+                    <details key={order.id} className="group min-w-0 rounded-md border border-border bg-muted/35 p-3">
                       <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -487,9 +487,10 @@ export function PaymentApprovals() {
               <button
                 key={f}
                 type="button"
+                aria-pressed={typeFilter === f}
                 onClick={() => { setTypeFilter(f); setApprovalPage(1); }}
                 className={[
-                  "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-semibold transition-all",
+                  "inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-semibold transition-colors",
                   typeFilter === f
                     ? "bg-card text-foreground shadow-sm"
                     : "hover:bg-card/50",
@@ -512,7 +513,7 @@ export function PaymentApprovals() {
             value={statusFilter}
             onValueChange={(v) => { setStatusFilter(v as "all" | PayStatus); setApprovalPage(1); }}
           >
-            <SelectTrigger className="w-44">
+            <SelectTrigger className="min-h-11 w-full sm:w-44">
               <SelectValue placeholder={t("super_admin_payments_status")} />
             </SelectTrigger>
             <SelectContent>
@@ -544,7 +545,7 @@ export function PaymentApprovals() {
           <>
           <div className="space-y-3 md:hidden">
             {visibleApprovals.map(r => (
-              <article key={r.key} className="min-w-0 space-y-3 rounded-xl border p-3">
+              <article key={r.key} className="min-w-0 space-y-3 rounded-md border p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <h3 className="min-w-0 break-words font-semibold">{r.label}</h3>
                   {statusBadge(r.status)}
@@ -563,7 +564,7 @@ export function PaymentApprovals() {
               </article>
             ))}
           </div>
-          <div className="hidden rounded-xl border md:block">
+          <div className="hidden overflow-x-auto rounded-md border md:block">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -592,7 +593,7 @@ export function PaymentApprovals() {
                           <p className="text-xs text-muted-foreground">@{handle}</p>
                         )}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap font-medium">
+                      <TableCell className="whitespace-nowrap font-semibold tabular-nums">
                         {money(r.amount)}
                       </TableCell>
                       <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
@@ -602,7 +603,7 @@ export function PaymentApprovals() {
                         {statusBadge(r.status)}
                       </TableCell>
                       <TableCell className="text-end">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex flex-wrap items-center justify-end gap-1 [&_button]:min-h-10">
                           {cardNote(r)}
                   {r.receiptUrl && (
                             <Button
@@ -656,7 +657,7 @@ function PaymentPurpose({ record, language, compact }: { compact?: boolean; reco
   return <div className="mt-2 min-w-0 space-y-2 text-xs">
     <p className="whitespace-normal break-words text-sm font-semibold leading-relaxed">{record.detail}</p>
     {!compact && <PaymentGuestSummary record={record} language={language} />}
-    <details className={compact ? "group/purpose" : "group/purpose rounded-xl border bg-muted/20"}>
+    <details className={compact ? "group/purpose" : "group/purpose rounded-md border bg-muted/20"}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-2 py-2.5 font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">{ar ? "تفاصيل الدفع" : "Payment details"}<ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open/purpose:rotate-180 motion-reduce:transition-none" aria-hidden="true" /></summary>
       <div className="space-y-4 border-t p-3 text-start">
         <section className="space-y-2">
