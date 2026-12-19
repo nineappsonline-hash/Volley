@@ -762,3 +762,16 @@ body:has([data-academy-directory]){background:#003c33;background-image:none}
 .arena-auth button[type="submit"]{min-height:46px;border-radius:6px}
 .arena-auth a:focus-visible,.arena-player a:focus-visible{outline:2px solid #e4e526;outline-offset:3px}
 @media(max-width:640px){.arena-auth{padding-inline:12px}.arena-auth .max-w-md{min-width:0}.arena-auth .max-w-md .p-6{padding:16px}}
+
+/* iOS Safari auto-zooms focused form fields whose computed text size is below 16px.
+   Apply on narrow touch layouts across player, booking, auth and admin forms.
+   Keep native pinch zoom available for accessibility. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+  select,
+  textarea,
+  [contenteditable="true"],
+  [role="combobox"] {
+    font-size: 16px !important;
+  }
+}
