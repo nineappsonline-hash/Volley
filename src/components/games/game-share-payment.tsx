@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { E_WALLET_NUMBER, INSTAPAY_LINK, formatMoney } from "@/lib/constants";
-import { createClient } from "@/lib/supabase/client";
+import { uploadGameReceipt, receiptMessage } from "@/lib/game-receipt-upload";
 
 type PayMethod = "instapay" | "e_wallet";
 
@@ -47,35 +47,30 @@ export function GameSharePayment({
   cardTarget?: CardPaymentTarget;
 }) {
   const { t, lang } = useI18n();
-  const supabase = createClient();
   const [payMethod, setPayMethod] = useState<PayMethod | null>(null);
   const [receiptUrl, setReceiptUrl] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [attempt, setAttempt] = useState(1);
   const [copied, setCopied] = useState<string | null>(null);
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
     void uploadReceipt(file);
   };
 
   const uploadReceipt = async (file: File) => {
     setUploading(true);
+    setProgress(0);
+    setAttempt(1);
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("not signed in");
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const path = `${user.id}/${Date.now()}.${ext}`;
-      const { error } = await supabase.storage
-        .from("game-fee-receipts")
-        .upload(path, file, { cacheControl: "3600", contentType: file.type });
-      if (error) throw error;
+      const path = await uploadGameReceipt(file, setProgress, setAttempt);
       setReceiptUrl(path);
       toast.success(t("game_fee_receipt_ok"));
-    } catch {
-      toast.error(t("game_fee_receipt_fail"));
+    } catch (error) {
+      toast.error(receiptMessage(error, lang === "ar"));
     } finally {
       setUploading(false);
     }
@@ -196,13 +191,17 @@ export function GameSharePayment({
                 : t("game_fee_receipt")}
             <input
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               className="sr-only"
               onChange={handleFile}
-              disabled={uploading}
+              disabled={uploading || submitting}
             />
           </label>
-          <p className="text-xs text-muted-foreground">{t("game_fee_receipt_hint")}</p>
+          {uploading && <div role="status" className="space-y-1">
+              <progress className="w-full accent-primary" max={100} value={progress} />
+              <p className="text-xs text-muted-foreground">{lang === "ar" ? "رفع الإيصال" : "Uploading receipt"} · {progress}% {attempt > 1 ? (lang === "ar" ? "· إعادة المحاولة " : "· Retry ") + attempt : ""}</p>
+            </div>}
+            <p className="text-xs text-muted-foreground">{t("game_fee_receipt_hint")}</p>
         </div>
       )}
 

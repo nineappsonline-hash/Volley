@@ -31,6 +31,8 @@ import {
   formatMoney,
   formatTime12h,
 } from "@/lib/constants";
+import { uploadGameReceipt, receiptMessage } from "@/lib/game-receipt-upload";
+import { reportGameClientError } from "@/lib/report-game-client-error";
 import { createClient } from "@/lib/supabase/client";
 import { requestPushPrompt } from "@/lib/push";
 import { useJoinFriendlyGame, usePayGameShare, usePayRentRemaining } from "@/lib/queries";
@@ -88,41 +90,44 @@ export function JoinGameDialog({
   const [payMethod, setPayMethod] = useState<PayMethod | null>(null);
   const [receiptUrl, setReceiptUrl] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [attempt, setAttempt] = useState(1);
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setGuests([]);
       setPayMethod(null);
+      // Restore only the signed-in user’s receipt for this exact booking context.
       setReceiptUrl("");
+      void supabase.auth.getUser().then(({data:{user}}) => {
+        if (!user) return;
+        try { const saved = sessionStorage.getItem(`playza:receipt:${user.id}:${game.id}:${mode}`); if (saved) { const draft = JSON.parse(saved); if (draft.path.startsWith(user.id + "/") && ["instapay","e_wallet"].includes(draft.method)) { setReceiptUrl(draft.path); setPayMethod(draft.method); setGuests(draft.guests ?? []); } } } catch {}
+      });
       setUploading(false);
       setCopied(null);
     }
-  }, [open]);
+  }, [open, game.id, mode, supabase]);
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
     void uploadReceipt(file);
   };
 
   const uploadReceipt = async (file: File) => {
     setUploading(true);
+    setProgress(0);
+    setAttempt(1);
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("not signed in");
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const path = `${user.id}/${Date.now()}.${ext}`;
-      const { error } = await supabase.storage
-        .from("game-fee-receipts")
-        .upload(path, file, { cacheControl: "3600", contentType: file.type });
-      if (error) throw error;
+      const path = await uploadGameReceipt(file, setProgress, setAttempt);
       setReceiptUrl(path);
+      const userId = path.split("/")[0];
+      try { sessionStorage.setItem(`playza:receipt:${userId}:${game.id}:${mode}`, JSON.stringify({path, method: payMethod, guests})); } catch {}
       toast.success(t("game_fee_receipt_ok"));
-    } catch {
-      toast.error(t("game_fee_receipt_fail"));
+    } catch (error) {
+      toast.error(receiptMessage(error, lang === "ar"));
     } finally {
       setUploading(false);
     }
@@ -201,9 +206,12 @@ export function JoinGameDialog({
         toast.success(`${game.title} · ${t("community_joined")}`);
         requestPushPrompt();
       }
+      try { sessionStorage.removeItem(`playza:receipt:${receiptUrl.split("/")[0]}:${game.id}:${mode}`); } catch {}
       onOpenChange(false);
       onSuccess?.();
     } catch (err) {
+      reportGameClientError(new Error("receipt-booking-confirm-failed"), "game-payment");
+      try { sessionStorage.setItem(`playza:receipt:${receiptUrl.split("/")[0]}:${game.id}:${mode}`, JSON.stringify({path: receiptUrl, method: payMethod, guests})); } catch {}
       const raw = errorMessage(err, t("common_error"));
       // Kashier can still confirm a card transaction while the user switches
       // to InstaPay/wallet. Never override the database double-payment guard.
@@ -213,7 +221,7 @@ export function JoinGameDialog({
           : "A card checkout exists for this booking. If you did not pay by card, wait for its 15-minute checkout window to expire, then submit this receipt again. If your card was charged, do not pay twice; contact support.",
           { duration: 11000 });
       } else {
-        toast.error(raw);
+        toast.error(lang === "ar" ? "الإيصال محفوظ. تعذر تأكيد الحجز. راجع حجوزاتك أو حاول الإرسال تاني من غير دفع." : "Receipt saved. Booking could not be confirmed. Check your bookings or retry without paying again.");
       }
     }
   };
@@ -228,7 +236,7 @@ export function JoinGameDialog({
       amount > 0);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (!uploading && !busy) onOpenChange(next); }}>
       <DialogContent className="max-h-[calc(100dvh-24px)] w-[calc(100%-20px)] gap-3 overflow-y-auto overflow-x-hidden rounded-2xl border-[#344b5b] !bg-[#0c1c29] !text-white p-4 sm:max-w-md sm:p-5 [--background:208_44%_12%] [--card:208_44%_12%] [--foreground:210_40%_98%] [--card-foreground:210_40%_98%] [--muted:205_32%_20%] [--muted-foreground:205_22%_80%] [--border:205_27%_30%] [--input:205_27%_30%] [--primary:72_100%_60%] [--primary-foreground:208_44%_8%] [--accent:205_32%_20%] [--accent-foreground:210_40%_98%] [&_input]:text-base [&_select]:text-base" closeButtonClassName="!bg-[#203544] !text-white p-2">
         <DialogHeader className="pe-9 text-start">
           <DialogTitle className="text-xl font-bold leading-tight">
@@ -432,13 +440,17 @@ export function JoinGameDialog({
                     : t("game_fee_receipt")}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,.heic,.heif"
                   className="sr-only"
                   onChange={handleFile}
-                  disabled={uploading}
+                  disabled={uploading || busy}
                 />
               </label>
-              <p className="text-xs text-muted-foreground">
+              {uploading && <div role="status" className="space-y-1">
+              <progress className="w-full accent-primary" max={100} value={progress} />
+              <p className="text-xs text-muted-foreground">{lang === "ar" ? "رفع الإيصال" : "Uploading receipt"} · {progress}% {attempt > 1 ? (lang === "ar" ? "· إعادة المحاولة " : "· Retry ") + attempt : ""}</p>
+            </div>}
+            <p className="text-xs text-muted-foreground">
                 {t("game_fee_receipt_hint")}
               </p>
             </div>
@@ -454,7 +466,7 @@ export function JoinGameDialog({
         </div>
 
         <DialogFooter className="sticky bottom-0 z-10 -mx-1 gap-2 border-t border-[#344b5b] bg-[#0c1c29] px-1 pt-3 pb-[env(safe-area-inset-bottom)] sm:gap-2">
-          <Button variant="outline" size="lg" className="h-12 w-full text-base sm:w-auto" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" size="lg" className="h-12 w-full text-base sm:w-auto" disabled={uploading || busy} onClick={() => onOpenChange(false)}>
             {t("common_cancel")}
           </Button>
           <Button size="lg" onClick={submit} disabled={!canSubmit} className="h-12 w-full gap-1 rounded-xl !bg-[#d4ff32] !text-[#081622] text-base font-bold sm:w-auto">
