@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   CalendarDays,
@@ -16,18 +16,15 @@ import {
   ArrowUpRight,
   Plus,
   X,
-  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -37,7 +34,6 @@ import {
   formatTime12h,
 } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
-import { requestPushPrompt } from "@/lib/push";
 import { useJoinFriendlyGame, usePayGameShare, usePayRentRemaining } from "@/lib/queries";
 import { errorMessage } from "@/lib/utils";
 
@@ -94,10 +90,14 @@ export function JoinGameDialog({
   const [receiptUrl, setReceiptUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const submissionLock = useRef(false);
+  const [submitted, setSubmitted] = useState(false);
   const [guestsExpanded, setGuestsExpanded] = useState(false);
 
   useEffect(() => {
     if (open) {
+      submissionLock.current = false;
+      setSubmitted(false);
       setGuests([]);
       setPayMethod(null);
       setReceiptUrl("");
@@ -127,7 +127,7 @@ export function JoinGameDialog({
         .upload(path, file, { cacheControl: "3600", contentType: file.type });
       if (error) throw error;
       setReceiptUrl(path);
-      toast.success(t("game_fee_receipt_ok"));
+      
     } catch {
       toast.error(t("game_fee_receipt_fail"));
     } finally {
@@ -158,10 +158,12 @@ export function JoinGameDialog({
   const noPlaces = mode === "join" && (game.status === "full" || (game.max_players != null && game.participants_count != null && game.participants_count + 1 + guests.length > game.max_players));
 
   const submit = async () => {
-    if (noPlaces) return;
+    if (noPlaces || submissionLock.current || busy || uploading) return;
+    if (!isFree && (!payMethod || !receiptUrl)) return;
+    submissionLock.current = true;
     if (isFree) {
       try {
-        const added = await join.mutateAsync({
+        await join.mutateAsync({
           gameId: game.id,
           guests,
           inviteCode,
@@ -169,10 +171,11 @@ export function JoinGameDialog({
           payReceiptUrl: null,
         });
         toast.success(`${game.title} · ${t("community_joined")}`);
-        requestPushPrompt();
+        setSubmitted(true);
         onOpenChange(false);
         onSuccess?.();
       } catch (err) {
+        submissionLock.current = false;
         toast.error(errorMessage(err, t("common_error")));
       }
       return;
@@ -206,11 +209,12 @@ export function JoinGameDialog({
           payReceiptUrl: receiptUrl,
         });
         toast.success(`${game.title} · ${t("community_joined")}`);
-        requestPushPrompt();
       }
+      setSubmitted(true);
       onOpenChange(false);
       onSuccess?.();
     } catch (err) {
+      submissionLock.current = false;
       const raw = errorMessage(err, t("common_error"));
       // Kashier can still confirm a card transaction while the user switches
       // to InstaPay/wallet. Never override the database double-payment guard.
@@ -226,7 +230,7 @@ export function JoinGameDialog({
   };
 
   const guestsValid = guests.every(g => g.name.trim().length > 0 && g.name.trim().length <= 100 && (!game.gender || game.gender === "mixed" || g.gender === game.gender) && ((game.min_age == null && game.max_age == null) || (g.age !== "" && Number.isInteger(Number(g.age)) && Number(g.age) >= (game.min_age ?? 0) && Number(g.age) <= (game.max_age ?? 100))));
-  const canSubmit = !noPlaces && guestsValid && (isFree
+  const canSubmit = !submitted && !noPlaces && guestsValid && (isFree
     ? !busy
     : !!payMethod &&
       !!receiptUrl &&
@@ -242,23 +246,21 @@ export function JoinGameDialog({
     ? t("games_free_join_title") : isArabic ? "احجز مكانك" : "Secure your spot";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open && !submitted} onOpenChange={value => { if (!busy && !submissionLock.current) onOpenChange(value); }}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto overflow-x-hidden border border-[#344b5b] bg-[#0c1c29] p-0 shadow-2xl sm:max-w-[470px] sm:rounded-[20px] [&>button]:right-4 [&>button]:top-4 [&>button]:rounded-lg [&>button]:bg-white/15 [&>button]:p-1.5 [&>button]:text-white [&>button]:opacity-100 [&>button]:hover:bg-white/25">
-        <DialogHeader className="space-y-1 bg-gradient-to-br from-[#081622] to-[#203544] px-5 py-5 text-start text-white sm:px-6">
-          <div className="text-[10px] font-extrabold tracking-[.17em] text-[#d9ff55]">PLAYZA / {isArabic ? "حجز ماتش" : "JOIN A MATCH"}</div>
-          <DialogTitle className="text-start text-[23px] font-black tracking-tight text-white">{stepTitle} <span className="text-[#d9ff55]">✦</span></DialogTitle>
-          <DialogDescription className="text-start text-xs text-white/75">
+        <DialogHeader className="space-y-1 border-b border-[#344b5b] bg-[#0c1c29] px-5 py-4 text-start text-white sm:px-6">
+          <DialogTitle className="text-start text-[23px] font-black tracking-tight text-white">{stepTitle}</DialogTitle>
+          <DialogDescription className="sr-only">
             {isFree ? (isArabic ? "اختار ضيوفك وأكد الحجز." : "Add guests if you like, then join.")
               : isArabic ? "اختار طريقة الدفع وارفع إيصال التحويل." : "Choose how to pay, then upload your receipt."}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 bg-[#0c1c29] px-4 pb-5 pt-4 text-[#f4f7fa] sm:px-6">
+        <div className="space-y-3 bg-[#0c1c29] px-4 pb-4 pt-3 text-[#f4f7fa] sm:px-6">
           {mode === "join" && (
             <section aria-label={isArabic ? "ملخص الحجز" : "Booking summary"} className="overflow-hidden rounded-xl border border-[#344b5b] bg-[#142635]">
-              <div className="flex items-start justify-between gap-2 px-4 pb-3 pt-3.5">
+              <div className="flex items-start justify-between gap-2 px-3 py-2.5">
                 <div className="min-w-0">
-                  <p className="mb-1 text-[10px] font-extrabold tracking-[.08em] text-[#d4ff32]">🏐 {isArabic ? "تفاصيل الماتش" : "MATCH DETAILS"}</p>
                   <h3 className="text-base font-black leading-snug text-[#f4f7fa]">{game.title}</h3>
                 </div>
                 {availableSpots != null && (
@@ -267,7 +269,7 @@ export function JoinGameDialog({
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-[#344b5b] px-4 py-3 text-xs font-semibold text-[#c4d3de]">
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5 px-3 pb-2.5 text-xs font-semibold text-[#c4d3de]">
                 {game.game_date && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-[#d4ff32]" />{game.game_date}</span>}
                 {game.start_time && <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5 text-[#d4ff32]" />{formatTime12h(game.start_time, lang)}</span>}
                 {(game.playground?.name || game.location || game.area) && <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-[#d4ff32]" /><span>{[game.playground?.name ?? game.location, game.area].filter(Boolean).join(" · ")}</span></span>}
@@ -279,7 +281,7 @@ export function JoinGameDialog({
           {mode === "join" && (
             <section aria-label={isArabic ? "الضيوف" : "Guests"} className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="inline-flex items-center gap-2 text-sm font-extrabold text-[#f4f7fa]"><Users className="h-4 w-4 text-[#d4ff32]" />{isArabic ? "جايب أصحابك؟" : "Bringing friends?"} <span className="text-[11px] font-normal text-[#c4d3de]">{isArabic ? "اختياري" : "Optional"}</span></h3>
+                <h3 className="inline-flex items-center gap-2 text-sm font-extrabold text-[#f4f7fa]"><Users className="h-4 w-4 text-[#d4ff32]" />{isArabic ? "الضيوف" : "Guests"} <span className="text-[11px] font-normal text-[#c4d3de]">{isArabic ? "اختياري" : "Optional"}</span></h3>
                 <button type="button" onClick={() => setGuestsExpanded(v => !v)} disabled={busy}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#344b5b] bg-[#0c1c29] px-3 text-xs font-extrabold text-[#d4ff32] hover:bg-[#203544] disabled:opacity-50"
                   aria-expanded={guestsExpanded}>
@@ -340,15 +342,14 @@ export function JoinGameDialog({
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-[#f4f7fa]">{isArabic ? "طريقة الدفع" : "Payment method"}</h3>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#c4d3de]"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />{isArabic ? "دفع آمن" : "Secure payment"}</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {PAY_METHODS.map(({value,icon:Icon,disabled}) => {
                   const selected=payMethod === value;
                   return <button key={value} type="button" disabled={disabled || busy || uploading}
-                    aria-pressed={selected} onClick={()=>{setPayMethod(value);setReceiptUrl("");}}
-                    className={cn("relative flex min-h-[66px] items-center gap-2 rounded-xl border-2 px-3 text-start transition-colors disabled:opacity-50",
-                      selected ? "border-[#d4ff32] bg-[#203544] shadow-[0_0_0_2px_#344b5b]" : "border-[#344b5b] bg-[#0c1c29] hover:border-[#d4ff32]")}>
+                    aria-pressed={selected} onClick={()=>{if (payMethod !== value) {setPayMethod(value);setReceiptUrl("");}}}
+                    className={cn("relative flex min-h-[54px] items-center gap-2 rounded-lg border px-3 text-start transition-colors disabled:opacity-50",
+                      selected ? "border-[#d4ff32] bg-[#203544]" : "border-[#344b5b] bg-[#0c1c29] hover:border-[#d4ff32]")}>
                     <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#d4ff32]",selected?"bg-[#344b5b]":"bg-[#203544]")}><Icon className="h-5 w-5" /></span>
                     <span className="min-w-0 text-xs font-extrabold text-[#f4f7fa]">{t(`game_fee_method_${value}`)}</span>
                     {selected && <Check className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-[#d4ff32]" />}
@@ -382,13 +383,12 @@ export function JoinGameDialog({
               {payMethod && (
                 <div className="space-y-2">
                   <label className={cn("flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-3 text-sm font-black transition-colors",
-                    receiptUrl ? "border-[#69a65e] bg-[#eff8e8] text-[#27652c]" : "border-[#344b5b] bg-[#d4ff32] text-[#081622] hover:bg-[#c1ed29]",
+                    receiptUrl ? "border-[#69a65e] bg-[#eff8e8] text-[#27652c]" : "border-dashed border-[#637887] bg-[#142635] text-[#f4f7fa] hover:border-[#d4ff32]",
                     uploading && "cursor-wait opacity-70")}>
                     {uploading ? <Loader2 className="h-4 w-4 animate-spin"/> : receiptUrl ? <Check className="h-4 w-4"/> : <Upload className="h-4 w-4"/>}
-                    {uploading ? t("common_saving") : receiptUrl ? t("game_fee_receipt_ok") : isArabic ? "دفعت؟ ارفع صورة الإيصال" : "I've Paid — Upload Receipt"}
+                    {uploading ? t("common_saving") : receiptUrl ? t("game_fee_receipt_ok") : isArabic ? "ارفع إيصال الدفع" : "Upload payment receipt"}
                     <input className="sr-only" type="file" accept="image/*" disabled={uploading || busy} onChange={handleFile}/>
                   </label>
-                  {receiptUrl && <p className="text-center text-[11px] font-semibold text-[#426840]">{isArabic ? "تم رفع الإيصال. أكد الحجز لإرساله للمراجعة." : "Receipt uploaded. Confirm below to submit for review."}</p>}
                 </div>
               )}
             </section>
@@ -397,9 +397,9 @@ export function JoinGameDialog({
           <Button type="button" onClick={submit} disabled={!canSubmit}
             className="min-h-12 w-full rounded-xl bg-[#d4ff32] text-sm font-black text-[#081622] hover:bg-[#c1ed29] disabled:opacity-40">
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4"/>}
-            {busy ? t("common_saving") : isFree ? t("games_free_join") : isRent ? t("games_rent_submit_button") : isPay ? t("games_share_pay_submit") : isArabic ? "تأكيد الحجز وإرسال الإيصال" : "Confirm Booking & Submit Receipt"}
+            {busy ? t("common_saving") : isFree ? t("games_free_join") : isRent ? t("games_rent_submit_button") : isPay ? t("games_share_pay_submit") : isArabic ? "تأكيد الحجز" : "Confirm booking"}
           </Button>
-          {!isFree && <p className="text-center text-[11px] leading-snug text-[#c4d3de]">{isArabic ? "سيتم مراجعة إيصال الدفع قبل اعتماد الدفع." : "Payment receipts are reviewed before payment approval."}</p>}
+          {!isFree && <p className="text-center text-[11px] leading-snug text-[#c4d3de]">{isArabic ? "الحجز قيد المراجعة بعد إرسال الإيصال." : "Booking is pending receipt review."}</p>}
         </div>
       </DialogContent>
     </Dialog>
