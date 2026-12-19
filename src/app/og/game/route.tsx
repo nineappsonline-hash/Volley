@@ -26,7 +26,9 @@ export async function GET(request: Request): Promise<Response> {
 
     const response = await createSocialImage(previewGame);
     response.headers.set("Cache-Control", "public, max-age=300, s-maxage=300");
-    return response;
+    const bytes = await response.arrayBuffer();
+    if (!response.ok || !bytes.byteLength) return Response.redirect(fallbackUrl, 307);
+    return new Response(bytes, { headers: response.headers });
   } catch (error) {
     // Meta, WhatsApp and other unfurlers must not receive a 500 response:
     // image/font reads in Node aren't always available on Workers.
