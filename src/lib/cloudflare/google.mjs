@@ -1,4 +1,5 @@
 import { OAuth2Client,CodeChallengeMethod } from 'google-auth-library';
+import { createLocalJWKSet,jwtVerify } from 'jose';
 import { createHmac,randomBytes,timingSafeEqual,createHash } from 'node:crypto';
 
 export const GOOGLE_STATE_COOKIE='__Host-playza-google-state';
@@ -31,15 +32,27 @@ export async function googleAuthorization(config,{next}={}) {
   const url=client.generateAuthUrl({scope:['openid','email','profile'],state:payload.state,nonce:payload.nonce,code_challenge:codeChallenge,code_challenge_method:CodeChallengeMethod.S256,prompt:'select_account'});
   return {url,cookie:signGoogleState(payload,config.stateSecret)};
 }
-export async function verifiedGoogleIdentity(idToken,clientId,nonce,client=new OAuth2Client()) {
-  const ticket=await client.verifyIdToken({idToken,audience:clientId});
-  const claims=ticket.getPayload();
-  if(!claims||!['https://accounts.google.com','accounts.google.com'].includes(claims.iss)||claims.aud!==clientId||claims.email_verified!==true||
+export async function verifiedGoogleIdentity(idToken,clientId,nonce,fetcher=globalThis.fetch) {
+  // Google's published JWKS, fetched using Worker-native HTTPS rather than the
+  // SDK's Node-specific certificate retrieval. JOSE verifies the signature and
+  // standard claims using WebCrypto; no unverified decode or tokeninfo fallback.
+  let keys;
+  try {
+    const response=await fetcher('https://www.googleapis.com/oauth2/v3/certs',{method:'GET',headers:{accept:'application/json'},redirect:'error',cache:'no-store'});
+    if(!response.ok)throw new Error();
+    keys=await response.json();
+    if(!Array.isArray(keys?.keys)||keys.keys.length===0||keys.keys.length>32)throw new Error();
+  }catch{throw new Error('GOOGLE_ID_TOKEN_KEYS_UNAVAILABLE');}
+  const {payload:claims}=await jwtVerify(idToken,createLocalJWKSet(keys),{
+    algorithms:['RS256'],issuer:['https://accounts.google.com','accounts.google.com'],audience:clientId,
+    requiredClaims:['iss','aud','exp','iat','sub'],clockTolerance:60,maxTokenAge:'1h'
+  });
+  if(!claims||!['https://accounts.google.com','accounts.google.com'].includes(claims.iss)||claims.aud!==clientId||(claims.azp!==undefined&&claims.azp!==clientId)||claims.email_verified!==true||
     typeof claims.email!=='string'||claims.email.length>254||typeof claims.sub!=='string'||!claims.sub||claims.sub.length>255||typeof claims.nonce!=='string')throw new Error('INVALID_GOOGLE_IDENTITY');
   if(!timingSafeEqual(createHash('sha256').update(claims.nonce).digest(),createHash('sha256').update(nonce).digest()))throw new Error('INVALID_GOOGLE_NONCE');
   return {subject:claims.sub,email:claims.email,emailVerified:true,...(typeof claims.name==='string'?{name:claims.name.slice(0,100)}:{})};
 }
-export async function exchangeGoogleCode(code,state,config,{fetcher=globalThis.fetch,verifier=new OAuth2Client()}={}) {
+export async function exchangeGoogleCode(code,state,config,{fetcher=globalThis.fetch,identityFetcher=fetcher}={}) {
   // Workers use the native Fetch API for the standard Google token exchange.
   // Do not follow redirects that could forward the client secret or auth code.
   const params=new URLSearchParams({grant_type:'authorization_code',code,client_id:config.clientId,client_secret:config.clientSecret,redirect_uri:config.redirectURI,code_verifier:state.verifier});
@@ -56,8 +69,9 @@ export async function exchangeGoogleCode(code,state,config,{fetcher=globalThis.f
     throw new Error(category);
   }
   if(typeof tokens?.id_token!=='string'||!tokens.id_token||tokens.id_token.length>16384)throw new Error('GOOGLE_ID_TOKEN_MISSING');
-  try{return await verifiedGoogleIdentity(tokens.id_token,config.clientId,state.nonce,verifier);}
+  try{return await verifiedGoogleIdentity(tokens.id_token,config.clientId,state.nonce,identityFetcher);}
   catch(error){
+    if(error?.message==='GOOGLE_ID_TOKEN_KEYS_UNAVAILABLE')throw new Error('GOOGLE_ID_TOKEN_KEYS_UNAVAILABLE');
     if(error?.message==='INVALID_GOOGLE_NONCE')throw new Error('GOOGLE_ID_TOKEN_NONCE_INVALID');
     if(error?.message==='INVALID_GOOGLE_IDENTITY')throw new Error('GOOGLE_ID_TOKEN_CLAIMS_INVALID');
     throw new Error('GOOGLE_ID_TOKEN_VERIFY_FAILED');

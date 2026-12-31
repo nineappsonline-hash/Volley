@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync,sign } from 'node:crypto';
-import { OAuth2Client } from 'google-auth-library';
 import { exchangeGoogleCode,googleAuthorization,readGoogleState,signGoogleState,verifiedGoogleIdentity } from '../src/lib/cloudflare/google.mjs';
 import { googleSession } from '../cloudflare/runtime/auth.mjs';
 import { requireSession } from '../cloudflare/runtime/security.mjs';
@@ -15,10 +14,13 @@ function token(overrides={}){
   const payload=Buffer.from(JSON.stringify(claims)).toString('base64url'),input=header+'.'+payload;
   return input+'.'+sign('RSA-SHA256',Buffer.from(input),privateKey).toString('base64url');
 }
-function verifier(){const client=new OAuth2Client();client.getFederatedSignonCertsAsync=async()=>({certs:{'validation-key':publicKey.export({type:'spki',format:'pem'})}});return client;}
-test('Google SDK checks signatures, audience, issuer and expiry; nonce and verified email are also required',async()=>{
+function verifier(){return async(url,options)=>{
+  assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');
+  return Response.json({keys:[{...publicKey.export({format:'jwk'}),kid:'validation-key',alg:'RS256',use:'sig'}]});
+};}
+test('Worker-native JOSE checks signatures, audience, issuer and expiry; nonce and verified email are also required',async()=>{
   const good=await verifiedGoogleIdentity(token(),clientId,nonce,verifier());assert.equal(good.subject,'1234567890');
-  for(const invalid of [token({aud:'other-client'}),token({iss:'https://attacker.invalid'}),token({exp:Math.floor(Date.now()/1000)-3600}),token({email_verified:false}),token({nonce:'other-nonce'})])
+  for(const invalid of [token({aud:'other-client'}),token({iss:'https://attacker.invalid'}),token({exp:Math.floor(Date.now()/1000)-3600}),token({email_verified:false}),token({nonce:'other-nonce'}),token({azp:'wrong-client'}),token({iat:Math.floor(Date.now()/1000)+1800})])
     await assert.rejects(verifiedGoogleIdentity(invalid,clientId,nonce,verifier()));
   const parts=token().split('.');const changed=JSON.parse(Buffer.from(parts[1],'base64url').toString());changed.email='forged@example.test';parts[1]=Buffer.from(JSON.stringify(changed)).toString('base64url');
   await assert.rejects(verifiedGoogleIdentity(parts.join('.'),clientId,nonce,verifier()));
@@ -58,14 +60,15 @@ test('native fetch exchanges the code with PKCE and verifies the signed ID token
     assert.equal(body.get('redirect_uri'),config.redirectURI);assert.equal(body.get('code_verifier'),state.verifier);
     return Response.json({id_token:token(),access_token:'unused-test-token'});
   };
-  const result=await exchangeGoogleCode('validation-code',state,config,{fetcher,verifier:verifier()});
+  const result=await exchangeGoogleCode('validation-code',state,config,{fetcher,identityFetcher:verifier()});
   assert.equal(result.subject,'1234567890');
+  await assert.rejects(exchangeGoogleCode('validation-code',state,config,{fetcher,identityFetcher:async()=>Response.json({}, {status:503})}),{message:'GOOGLE_ID_TOKEN_KEYS_UNAVAILABLE'});
   for(const [response,expected] of [
     [Response.json({access_token:'test'}),'GOOGLE_ID_TOKEN_MISSING'],
     [Response.json({error:'invalid_client',error_description:'test-sensitive-detail'},{status:401}),'GOOGLE_TOKEN_INVALID_CLIENT'],
     [Response.json({id_token:token({nonce:'wrong-nonce'})}),'GOOGLE_ID_TOKEN_NONCE_INVALID'],
     [Response.json({id_token:token({aud:'wrong-audience'})}),'GOOGLE_ID_TOKEN_VERIFY_FAILED'],
   ]){
-    await assert.rejects(exchangeGoogleCode('validation-code',state,config,{fetcher:async()=>response,verifier:verifier()}),{message:expected});
+    await assert.rejects(exchangeGoogleCode('validation-code',state,config,{fetcher:async()=>response,identityFetcher:verifier()}),{message:expected});
   }
 });

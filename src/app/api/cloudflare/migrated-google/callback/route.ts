@@ -11,7 +11,7 @@ export async function GET(request:NextRequest){let response:NextResponse;try{
  const state=readGoogleState(request.cookies.get(MIGRATED_GOOGLE_STATE_COOKIE)?.value,request.nextUrl.searchParams.get('state'),config.stateSecret),code=request.nextUrl.searchParams.get('code');
  if(!state||!code||code.length>4096||request.nextUrl.searchParams.has('error'))throw new RuntimeError(401,'GOOGLE_FLOW_EXPIRED');
  let identity;try{identity=await exchangeGoogleCode(code,state,config);}catch(error){
-  const safeCodes=new Set(['GOOGLE_TOKEN_INVALID_CLIENT','GOOGLE_TOKEN_INVALID_GRANT','GOOGLE_TOKEN_UNAUTHORIZED_CLIENT','GOOGLE_TOKEN_REDIRECT_MISMATCH','GOOGLE_TOKEN_INVALID_REQUEST','GOOGLE_TOKEN_EXCHANGE_FAILED','GOOGLE_ID_TOKEN_MISSING','GOOGLE_ID_TOKEN_NONCE_INVALID','GOOGLE_ID_TOKEN_CLAIMS_INVALID','GOOGLE_ID_TOKEN_VERIFY_FAILED']);
+  const safeCodes=new Set(['GOOGLE_TOKEN_INVALID_CLIENT','GOOGLE_TOKEN_INVALID_GRANT','GOOGLE_TOKEN_UNAUTHORIZED_CLIENT','GOOGLE_TOKEN_REDIRECT_MISMATCH','GOOGLE_TOKEN_INVALID_REQUEST','GOOGLE_TOKEN_EXCHANGE_FAILED','GOOGLE_ID_TOKEN_MISSING','GOOGLE_ID_TOKEN_NONCE_INVALID','GOOGLE_ID_TOKEN_CLAIMS_INVALID','GOOGLE_ID_TOKEN_KEYS_UNAVAILABLE','GOOGLE_ID_TOKEN_VERIFY_FAILED']);
   const code=error instanceof Error&&safeCodes.has(error.message)?error.message:'GOOGLE_VERIFICATION_FAILED';
   // QA-specific failure category only; never disclose the raw provider error or URL.
   if(process.env.PLAYZA_QA_WEB==='true')throw new RuntimeError(401,code);
