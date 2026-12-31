@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n';
 import Image from 'next/image';
@@ -16,6 +17,7 @@ import styles from './shop.module.css';
 export function ShopCheckout() {
     const { lang } = useI18n();
     const ar = lang === 'ar';
+    const native=useCloudflareApplication();
     const params = useSearchParams();
     const router = useRouter();
     const variantId = params.get('variant');
@@ -34,7 +36,13 @@ export function ShopCheckout() {
     const [guestSession, setGuest] = useState(false);
     const [receiptFile, setReceiptFile] = useState<File | null>(null);
     const [now,setNow]=useState(Date.now());
-    const q = useQuery({ queryKey: ['shop-checkout', variantId, resumeId], queryFn: async () => { const db = createClient(); const { data: { user } } = await db.auth.getUser(); setGuest(!user); if (resumeId) {
+    const q = useQuery({ queryKey: ['shop-checkout', variantId, resumeId], queryFn: async () => {
+        if(native){
+          const result=await applicationRequest<{orders:ShopOrder[];signedIn:boolean}>('/api/cloudflare/shop');setGuest(!result.signedIn);
+          if(resumeId){const o=result.orders.find(x=>x.id===resumeId);if(!o||o.status!=='awaiting_payment'||Date.parse(o.hold_until)<=Date.now())throw Error(ar?'الطلب لم يعد بانتظار الدفع':'Order is no longer awaiting payment');setGuest(o.member_id==null);return {id:'',name:o.product_name,price:o.unit_price,variants:[{id:o.variant_id,color:o.color,size:o.size,stock:o.quantity,images:o.product_image?[o.product_image]:[]}],resumeOrder:o} as ShopProduct&{resumeOrder:ShopOrder};}
+          const products=await applicationRequest<{rows:ShopProduct[]}>('/api/cloudflare/catalog/shop');return products.rows.find(p=>p.variants.some(v=>v.id===variantId))??null;
+        }
+        const db = createClient(); const { data: { user } } = await db.auth.getUser(); setGuest(!user); if (resumeId) {
             let o: ShopOrder; let e: unknown;
             const memberResult = user ? await db.from('shop_orders').select('*').eq('id', resumeId).eq('member_id', user.id).maybeSingle() : null;
             if (memberResult?.data) { o=memberResult.data; e=memberResult.error; }
@@ -60,6 +68,9 @@ export function ShopCheckout() {
     useEffect(()=>{if(!orderId)return;const timer=window.setInterval(()=>setNow(Date.now()),1000);return ()=>window.clearInterval(timer);},[orderId]);
     async function createOrder(e: React.FormEvent) { e.preventDefault(); if (!variant || !request.current)
         return; setBusy(true); try {
+        if(native){
+          const result=await applicationRequest<{order:ShopOrder}>('/api/cloudflare/shop',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'create',variant:variant.id,quantity,fulfillment,name,phone,address:fulfillment==='delivery'?address:'',requestId:request.current,expectedTotalPiastres:Math.round(shopTotal(Number(product?.price),quantity,fulfillment)*100)})});setOrder(result.order);setGuest(result.order.member_id==null);return;
+        }
         const db = createClient();
         const {data:{user}}=await db.auth.getUser();
         if (!user) {
@@ -85,7 +96,7 @@ export function ShopCheckout() {
     async function upload(file: File) { if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type) || file.size > 8 * 1024 * 1024) {
         toast.error(ar ? 'ارفع صورة أو PDF بحد أقصى ٨ ميجا.' : 'Use a receipt image or PDF up to 8 MB.');
         return;
-    } if (guest) { setReceiptFile(file); setReceipt(file.name); return; } setBusy(true); try {
+    } if (native||guest) { setReceiptFile(file); setReceipt(file.name); return; } setBusy(true); try {
         const db = createClient();
         const { data: { user } } = await db.auth.getUser();
         if (!user)
@@ -106,7 +117,11 @@ export function ShopCheckout() {
     } }
     async function submitReceipt() { if (!order)
         return; setBusy(true); try {
-        if(guest) {
+        if(native){
+          if(!receiptFile)throw Error('Choose your receipt');
+          const body=new FormData();body.set('orderId',order.id);body.set('method',method);body.set('expectedTotalPiastres',String(Math.round(Number(order.total)*100)));body.set('guest',String(order.member_id===null));body.set('receipt',receiptFile);
+          await applicationRequest('/api/cloudflare/shop',{method:'PUT',body});
+        }else if(guest) {
             if(!receiptFile) throw Error('Choose your receipt');
             const body=new FormData(); body.set('order',order.id);body.set('method',method);body.set('receipt',receiptFile);
             const response=await fetch('/api/shop/guest/receipt',{method:'POST',body}); const result=await response.json();if(!response.ok)throw Error(result.error);
@@ -134,6 +149,6 @@ export function ShopCheckout() {
  <div className={styles.receiptCopy}><strong>{ar?'إيصال الدفع':'Payment receipt'}</strong><p>{receiptFile?.name || (ar?'أرفق إثبات التحويل لإكمال طلبك':'Attach your transfer receipt to complete your order')}</p><small>{ar?'صورة JPG أو PNG أو WebP أو ملف PDF · حتى ٨ ميجا':'JPG, PNG, WebP or PDF · up to 8 MB'}</small></div>
  <input ref={receiptInput} className="hidden" type="file" aria-label={ar?'اختيار إيصال الدفع':'Choose payment receipt'} accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);}}/>
  <Button type="button" variant="outline" disabled={busy} onClick={()=>receiptInput.current?.click()} className="w-full sm:w-auto"><UploadCloud size={16}/>{busy?(ar?'جاري المعالجة…':'Processing…'):receipt?(ar?'تغيير الإيصال':'Replace receipt'):(ar?'رفع إيصال الدفع':'Upload receipt')}</Button>
- {receipt&&<p role="status" className="text-xs font-medium text-success-ink">{guest?(ar?'الإيصال جاهز للإرسال':'Receipt ready to submit'):(ar?'تم رفع الإيصال بنجاح':'Receipt uploaded successfully')}</p>}
+ {receipt&&<p role="status" className="text-xs font-medium text-success-ink">{native||guest?(ar?'الإيصال جاهز للإرسال':'Receipt ready to submit'):(ar?'تم رفع الإيصال بنجاح':'Receipt uploaded successfully')}</p>}
  </div><Button onClick={() => void submitReceipt()} disabled={busy || !receipt}>{ar ? 'إرسال الإيصال للمراجعة' : 'Submit receipt for review'}</Button><Link href="/shop/orders" className="text-sm text-secondary">{ar ? 'عرض طلباتي' : 'View my orders'}</Link></div>}</div><aside className={`${styles.panel} ${styles.summary}`}><h2 className="text-xl font-bold">{ar ? 'ملخص الطلب' : 'Order summary'}</h2>{photo && <ProductPhotoPreview src={photo} alt={`${order?.product_name ?? product.name} — ${variant.color}`}><Image src={photo} alt={`${order?.product_name ?? product.name} — ${variant.color}`} width={320} height={240} unoptimized className="h-48 w-full rounded-xl bg-muted/30 object-contain"/></ProductPhotoPreview>}<p className="font-semibold">{order?.product_name ?? product.name}</p><div><span>{ar ? 'اللون / المقاس' : 'Color / size'}</span><strong>{variant.color} / {variant.size}</strong></div><div><span>{ar ? 'المنتجات' : 'Products'}</span><strong>{money(Number(order?.unit_price ?? product.price) * Number(order?.quantity ?? quantity))}</strong></div><div><span>{ar ? 'التوصيل' : 'Delivery'}</span><strong>{money(order ? Number(order.delivery_fee) : fulfillment === 'delivery' ? 90 : 0)}</strong></div><div className={styles.total}><span>{ar ? 'الإجمالي' : 'Total'}</span><strong>{money(order ? Number(order.total) : shopTotal(Number(product.price), quantity, fulfillment))}</strong></div>{order&&<div className="rounded-xl border bg-muted/30 p-3 text-sm"><p className="font-semibold">{order.customer_name}</p><p>{order.phone}</p><p>{order.fulfillment==='delivery'?order.address:(ar?'استلام من التجمع الخامس، القاهرة الجديدة — سنتواصل معك للتنسيق':'Collection — Fifth Settlement, New Cairo. We will contact you to arrange pickup.')}</p></div>}<p className={styles.muted}>{ar ? 'الدفع بالتحويل يحتاج مراجعة الإيصال.' : 'Transfer payments are confirmed after receipt review.'}</p></aside></div>}</main>;
 }

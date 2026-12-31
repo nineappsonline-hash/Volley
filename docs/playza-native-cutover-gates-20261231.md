@@ -48,6 +48,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   read of private R2 training media pass both structural tests. Full-size media
   and owner workspace/academy creation still require actual QA and parity. Never
   change a real payment status during testing.
+- Shop native member/guest checkout, verified image/PDF receipt, reserve/release
+  stock, payment reference, staff approval/rejection/fulfillment, private order
+  history and product image, product admin publish/soft-delete/stock concurrency
+  pass both structural fixtures. Actual QA pending. Source snapshot four shop
+  orders all expired without receipts; final delta may introduce live liabilities.
+  Card settlements remain disabled and ambiguous card holds are preserved.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

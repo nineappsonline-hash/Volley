@@ -1,6 +1,7 @@
 "use client";
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n';
 import { formatMoney } from '@/lib/constants';
@@ -12,7 +13,7 @@ const statuses: Record<string, [
     string,
     string
 ]> = { awaiting_payment: ['Awaiting payment', 'بانتظار الدفع'], pending_review: ['Receipt under review', 'الإيصال قيد المراجعة'], paid: ['Paid — preparing your order', 'تم الدفع — جاري تجهيز الطلب'], fulfilled: ['Fulfilled', 'تم التسليم'], rejected: ['Payment rejected', 'تم رفض الدفع'], expired: ['Payment reservation expired', 'انتهت مهلة الدفع'], review_required: ['Payment needs review — do not pay again', 'الدفع يحتاج مراجعة — لا تدفع مرة أخرى'] };
-export function ShopOrders() { const { lang } = useI18n(); const ar = lang === 'ar'; const q = useQuery({ queryKey: ['shop-my-orders'], refetchInterval: 15000, queryFn: async () => { const db = createClient(); const { data: { user } } = await db.auth.getUser(); const guestResponse=await fetch('/api/shop/guest/orders',{cache:'no-store'});const guestResult=await guestResponse.json();
+export function ShopOrders() { const { lang } = useI18n(); const ar = lang === 'ar'; const native=useCloudflareApplication(); const q = useQuery({ queryKey: ['shop-my-orders'], refetchInterval: 15000, queryFn: async () => { if(native)return (await applicationRequest<{orders:ShopOrder[]}>('/api/cloudflare/shop')).orders; const db = createClient(); const { data: { user } } = await db.auth.getUser(); const guestResponse=await fetch('/api/shop/guest/orders',{cache:'no-store'});const guestResult=await guestResponse.json();
     if(!guestResponse.ok)throw Error(guestResult.error);
     const guestOrders=guestResult.orders as ShopOrder[];
     if(!user)return guestOrders;

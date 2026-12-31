@@ -1,9 +1,11 @@
+import {applicationPreviewEnabled} from '@/lib/cloudflare/application-mode';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { guestToken, guestHash, validShopOrigin } from '@/lib/shop-guest';
 export async function POST(request:Request){
  if(!validShopOrigin(request))return NextResponse.json({error:'Invalid origin'},{status:403});
+ if(applicationPreviewEnabled())return NextResponse.json({error:'Refresh checkout and submit your existing receipt. Do not pay again.'},{status:409});
  const token=guestToken(request);if(!token)return NextResponse.json({error:'Order not found in this browser'},{status:403});
  try{
  const body=await request.formData();const id=String(body.get('order')??'');const method=String(body.get('method')??'');const file=body.get('receipt');

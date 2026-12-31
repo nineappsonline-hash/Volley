@@ -1,3 +1,4 @@
+import {shopMediaId,readNativeShopPhoto} from './shop-media.mjs';
 import {ApiError,boundedBytes,uuid,sha256} from './security.mjs';
 
 const PROJECTS=new Set(['hunnsvaodzptrvvdnrva','uhmcrsplprswkfbguguz','jqysnlkykznwdonicwsm']);
@@ -22,7 +23,7 @@ export function mediaReference(value,expectedBucket){
  const objectKey=parts.join('/');
  return {project,bucket:expectedBucket,objectKey,objectName:parts.slice(1).join('/'),sourceUrl:value};
 }
-async function verifiedMediaRecord(db,ref){
+export async function verifiedMediaRecord(db,ref){
  if(!db)return null;
  try{
   const row=await db.prepare(`SELECT source_url,source_project,bucket_id,object_name,r2_key,sha256,bytes,content_type,verified_at
@@ -96,6 +97,10 @@ export async function readPublicMedia(db,bucket,input){
   if(!academy)throw new ApiError(404,'NOT_FOUND');
   raw=input.slot==='cover'?academy.cover_url:academy.logo_url;expected='academy-media';
  }
+ if(expected==='shop-images'&&shopMediaId(raw))return readNativeShopPhoto(db,bucket,shopMediaId(raw));
+ return readVerifiedRawMedia(db,bucket,raw,expected);
+}
+export async function readVerifiedRawMedia(db,bucket,raw,expected){
  const ref=mediaReference(raw,expected);if(!ref)throw new ApiError(404,'NOT_FOUND');
  const record=await verifiedMediaRecord(db,ref);if(!record)throw new ApiError(404,'NOT_FOUND');
  const object=await bucket.get(record.r2_key);if(!provenanceMatches(object,record,ref))throw new ApiError(404,'NOT_FOUND');
@@ -105,4 +110,4 @@ export async function readPublicMedia(db,bucket,input){
 }
 
 export async function presentAcademyGallery(row,db,bucket,cache=new Map()){return {...row,photo_url:await availableUrl(db,bucket,'gallery',row.id,'photo',undefined,row.photo_url,cache)}}
-export async function presentShopVariant(row,db,bucket,cache=new Map()){const urls=await Promise.all(photoArray(row.images).slice(0,100).map((url,i)=>availableUrl(db,bucket,'shop',row.id,'photo',i,url,cache)));return {...row,images:urls.filter(Boolean)}}
+export async function presentShopVariant(row,db,bucket,cache=new Map()){const urls=await Promise.all(photoArray(row.images).slice(0,100).map(async(url,i)=>{if(shopMediaId(url)){try{const m=await db.prepare('SELECT object_key,product_id FROM playza_native_shop_media WHERE id=?').bind(shopMediaId(url)).first();if(m&&m.product_id===row.product_id&&await bucket.head(m.object_key))return url;}catch{}return null;}return availableUrl(db,bucket,'shop',row.id,'photo',i,url,cache);}));return {...row,images:urls.filter(Boolean)}}

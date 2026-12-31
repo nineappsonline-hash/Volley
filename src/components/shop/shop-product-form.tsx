@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Plus, Trash2 } from 'lucide-react';
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
@@ -65,6 +66,7 @@ function buildInitial(variants: ShopVariant[]) {
 export function ShopProductForm({ product: initialProduct, onSaved }: Props) {
     const { lang } = useI18n();
     const ar = lang === 'ar';
+    const native=useCloudflareApplication();
     const cache = useQueryClient();
     const [initial] = useState(() => buildInitial(initialProduct.variants));
     const [product, setProduct] = useState<ShopProduct>(() => ({ ...initialProduct }));
@@ -197,17 +199,18 @@ export function ShopProductForm({ product: initialProduct, onSaved }: Props) {
             return;
         setBusy(true);
         try {
-            const db = createClient();
+            const db = native?null:createClient();
             const urls: string[] = [];
             for (const file of Array.from(files)) {
                 if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type) || file.size > 8 * 1024 * 1024)
                     throw Error(text('Images only, up to 8 MB each.', 'صور فقط، بحد أقصى ٨ ميجا للصورة.'));
+                if(native){const r=await applicationRequest<{url:string}>('/api/cloudflare/shop-photo?productId='+encodeURIComponent(product.id),{method:'PUT',headers:{'content-type':file.type},body:file});urls.push(r.url);continue;}
                 const ext = file.type.split('/')[1];
                 const path = `${product.id}/${crypto.randomUUID()}.${ext}`;
-                const { error } = await db.storage.from('shop-images').upload(path, file);
+                const { error } = await db!.storage.from('shop-images').upload(path, file);
                 if (error)
                     throw error;
-                urls.push(db.storage.from('shop-images').getPublicUrl(path).data.publicUrl);
+                urls.push(db!.storage.from('shop-images').getPublicUrl(path).data.publicUrl);
             }
             setPending(list => [...list, ...urls]);
         }
@@ -281,9 +284,7 @@ export function ShopProductForm({ product: initialProduct, onSaved }: Props) {
                 };
             });
             const payloadProduct = { ...product, size_chart: product.size_chart.filter(row => row.size.trim()) };
-            const { error } = await createClient().rpc('save_shop_product', { p_product: payloadProduct, p_variants: payloadVariants });
-            if (error)
-                throw error;
+            if(native)await applicationRequest('/api/cloudflare/shop',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'save-product',product:payloadProduct,variants:payloadVariants})});else{const {error}=await createClient().rpc('save_shop_product',{p_product:payloadProduct,p_variants:payloadVariants});if(error)throw error;}
             setPending([]);
             await cache.invalidateQueries({ queryKey: ['shop-admin-products'] });
             await cache.invalidateQueries({ queryKey: ['shop-products'] });

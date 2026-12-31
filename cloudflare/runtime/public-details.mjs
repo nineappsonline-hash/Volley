@@ -1,3 +1,4 @@
+import {expireShopOrders} from './shop-orders.mjs';
 import {trainingCatalog} from './training-catalog.mjs';
 import {academyFollowerCount} from './academy-member.mjs';
 import {uuid,ApiError} from './security.mjs';
@@ -53,6 +54,7 @@ export async function publicDetails(db,bucket,input){
  throw new ApiError(404,'NOT_FOUND');
 }
 export async function shopCatalog(db,bucket){
+ await expireShopOrders(db);
  const products=await rows(db,"SELECT id,name,name_ar,description,description_ar,price,size_chart,published,gender FROM shop_products WHERE published=1 AND deleted_at IS NULL ORDER BY created_at DESC,id LIMIT 500");
  const variants=await rows(db,"SELECT v.id,v.product_id,v.color,v.color_ar,v.color_hex,v.size,v.images,v.stock,v.active FROM shop_variants v JOIN shop_products p ON p.id=v.product_id WHERE p.published=1 AND p.deleted_at IS NULL AND v.active=1 ORDER BY v.id LIMIT 5000");
  const cache=new Map(),groups=new Map();
