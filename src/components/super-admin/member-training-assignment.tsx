@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useState,useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { useI18n } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney } from "@/lib/constants";
@@ -21,6 +22,9 @@ type Row = Record<string, any>;
  * total rather than charging the wrong figure.
  */
 export function MemberTrainingAssignment({ member, academies, programs }: { member: Row; academies: Row[]; programs: Row[] }) {
+  const cloudflare=useCloudflareApplication();
+  const pendingRequest=useRef<{input:string;id:string}|null>(null);
+  const [reference,setReference]=useState("");const [method,setMethod]=useState("cash");
   const { lang } = useI18n();
   const ar = lang === "ar";
   const cache = useQueryClient();
@@ -42,14 +46,15 @@ export function MemberTrainingAssignment({ member, academies, programs }: { memb
     if (busy || !group || !sessions) return;
     setBusy(true);
     try {
-      const { error } = await createClient().rpc("admin_assign_training", {
+      if(cloudflare){const input={action:"admin-training-assign",memberId:member.id,programId:group.id,sessions,paid,expectedAmountPiastres:Math.round(amountDue*100),...(paid&&amountDue>0?{confirmed:true,reference:reference.trim(),method}:{})};const raw=JSON.stringify(input);if(!pendingRequest.current||pendingRequest.current.input!==raw)pendingRequest.current={input:raw,id:crypto.randomUUID()};await applicationRequest("/api/cloudflare/account/platform-records",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...input,requestId:pendingRequest.current.id})});pendingRequest.current=null;setReference("");}
+      else {const { error } = await createClient().rpc("admin_assign_training", {
         p_member_id: member.id,
         p_program_id: group.id,
         p_sessions: sessions,
         p_paid: paid,
         p_expected_amount: amountDue,
       });
-      if (error) throw error;
+      if (error) throw error;}
       await cache.invalidateQueries();
       setProgram("");
       setSessions(null);
@@ -87,6 +92,7 @@ export function MemberTrainingAssignment({ member, academies, programs }: { memb
 
     <label className="flex min-h-11 items-center gap-3 rounded-lg border p-3 text-sm"><input type="checkbox" checked={paid} disabled={busy} onChange={(e) => setPaid(e.target.checked)} />{ar ? "تم استلام المبلغ بالفعل" : "Payment already received"}</label>
 
+    {cloudflare&&paid&&amountDue>0&&<div className="grid gap-2 sm:grid-cols-2"><label className="text-sm">{ar?"طريقة المبلغ المستلم":"Received payment method"}<select value={method} onChange={e=>setMethod(e.target.value)} className="block w-full rounded border bg-background p-2"><option value="cash">{ar?"نقدي":"Cash"}</option><option value="instapay">InstaPay</option><option value="e_wallet">{ar?"محفظة":"E-wallet"}</option><option value="bank_transfer">{ar?"تحويل بنكي":"Bank transfer"}</option><option value="other">{ar?"أخرى":"Other"}</option></select></label><label className="text-sm">{ar?"مرجع الدفع أو رقم الإيصال الفعلي":"Actual payment or receipt reference"}<input className="block w-full rounded border bg-background p-2" required maxLength={200} value={reference} onChange={e=>setReference(e.target.value)}/></label></div>}
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="font-medium">{ar ? "المبلغ المستحق" : "Amount due"}:</span>
       <span className="font-semibold">{group && chosen ? formatMoney(amountDue, lang) : "—"}</span>
@@ -104,6 +110,7 @@ export function MemberTrainingAssignment({ member, academies, programs }: { memb
 }
 
 export function ConfirmTrainingPayment({ booking }: { booking: Row }) {
+  const cloudflare=useCloudflareApplication();const [reference,setReference]=useState("");const [method,setMethod]=useState("cash");
   const { lang } = useI18n();
   const ar = lang === "ar";
   const cache = useQueryClient();
@@ -111,12 +118,12 @@ export function ConfirmTrainingPayment({ booking }: { booking: Row }) {
   const [busy, setBusy] = useState(false);
   if (booking.details?.admin_assigned !== true || booking.status !== "awaiting_payment") return null;
   if (new Date(booking.hold_until) <= new Date()) return <p className="text-xs text-muted-foreground">{ar ? "انتهت مهلة الدفع" : "Payment hold expired"}</p>;
-  return <div className="space-y-2">{confirm && <p className="text-sm">{ar ? "تأكيد استلام" : "Confirm receipt of"} {formatMoney(Number(booking.amount), lang)}?</p>}<Button size="sm" disabled={busy} onClick={async () => {
+  return <div className="space-y-2">{confirm && <><p className="text-sm">{ar ? "تأكيد استلام" : "Confirm receipt of"} {formatMoney(Number(booking.amount), lang)}?</p>{cloudflare&&<div className="grid gap-2"><select aria-label={ar?"طريقة الدفع":"Payment method"} value={method} onChange={e=>setMethod(e.target.value)} className="rounded border bg-background p-2"><option value="cash">{ar?"نقدي":"Cash"}</option><option value="instapay">InstaPay</option><option value="e_wallet">{ar?"محفظة":"E-wallet"}</option><option value="bank_transfer">{ar?"تحويل بنكي":"Bank transfer"}</option><option value="other">{ar?"أخرى":"Other"}</option></select><input className="rounded border bg-background p-2" aria-label={ar?"مرجع الدفع الفعلي":"Actual payment reference"} placeholder={ar?"رقم الإيصال أو التحويل":"Receipt or transfer reference"} maxLength={200} value={reference} onChange={e=>setReference(e.target.value)}/></div>}</>}<Button size="sm" disabled={busy||cloudflare&&confirm&&!reference.trim()} onClick={async () => {
     if (!confirm) { setConfirm(true); return; }
     setBusy(true);
     try {
-      const { error } = await createClient().rpc("admin_confirm_training_payment", { p_booking_id: booking.id });
-      if (error) throw error;
+      if(cloudflare)await applicationRequest("/api/cloudflare/account/platform-records",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"admin-training-confirm",bookingId:booking.id,confirmed:true,method,reference:reference.trim(),expectedAmountPiastres:Math.round(Number(booking.amount)*100)})});
+      else {const { error } = await createClient().rpc("admin_confirm_training_payment", { p_booking_id: booking.id });if (error) throw error;}
       await cache.invalidateQueries();
       setConfirm(false);
       toast.success(ar ? "تم تأكيد الدفع" : "Payment confirmed");

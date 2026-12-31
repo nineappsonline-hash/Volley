@@ -1,4 +1,6 @@
 "use client";
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
+import {uploadSignupCourtPhoto} from "@/lib/court-photo-upload";
 import { splitGameParticipants } from "@/lib/games/participants";
 import { venueCardPhoto } from "@/lib/venue-media";
 import { GameCardBackground } from "@/components/games/game-card-background";
@@ -481,6 +483,7 @@ function GameParticipantRow({ participant, data }: { participant: Row; data: Rec
   </div>;
 }
 function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
+  const cloudflare=useCloudflareApplication();
   const { t, lang } = useI18n();
   const ar = lang === "ar";
   const guestMutation = useAdminGameGuest();
@@ -514,7 +517,7 @@ function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
     !p.pay_method && !p.pay_receipt_url);
   const legacyFixAttempted = useRef<string | null>(null);
   useEffect(() => {
-    if (!canManage || !needsLegacyGuestFix || legacyFixAttempted.current === game.id) return;
+    if (cloudflare || !canManage || !needsLegacyGuestFix || legacyFixAttempted.current === game.id) return;
     legacyFixAttempted.current = game.id;
     void (async () => {
       try {
@@ -537,10 +540,11 @@ function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
         toast.error(ar ? "تعذر تحديث الضيوف السابقين" : "Could not update previous admin guests");
       }
     })();
-  }, [ar, cache, canManage, game.id, needsLegacyGuestFix]);
+  }, [ar, cache, canManage, game.id, needsLegacyGuestFix,cloudflare]);
   const busy = guestMutation.isPending || addMember.isPending || removeMember.isPending || review.isPending;
   const refresh = () => cache.invalidateQueries({queryKey:["platform-records"]});
   const onReview = async (p: Row, approve: boolean) => {
+    if(cloudflare){window.location.assign("/admin?tab=Approvals");return;}
     if (workingId || p.pay_status !== "pending" || !p.pay_receipt_url) return;
     if (!approve && !window.confirm(ar ? "تأكيد رفض إثبات الدفع؟" : "Reject this payment receipt?")) return;
     setWorkingId(p.id);
@@ -618,7 +622,7 @@ function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
                 (p.role!=="organizer"&&canManage&&<Button type="button" size="sm" variant="outline" disabled={currentBusy} className="h-8 gap-1 border-rose-700/50 px-2 text-[10px] font-bold text-rose-300 hover:bg-rose-900/20 sm:text-xs" onClick={()=>void onRemove(p)}><Trash2 className="h-3.5 w-3.5"/>{ar?"حذف":"Remove"}</Button>)
               : p.pay_status==="pending" && receiptPath && !p.sponsor_participant_id ?
                 <>
-                  <Button type="button" size="sm" disabled={currentBusy} className="h-8 gap-1 bg-emerald-700 px-1.5 text-[10px] font-bold text-white hover:bg-emerald-600 sm:px-2 sm:text-xs" onClick={()=>void onReview(p,true)}><Check className="h-3 w-3"/>{ar?"موافقة":"Approve"}</Button>
+                  <Button type="button" size="sm" disabled={currentBusy} className="h-8 gap-1 bg-emerald-700 px-1.5 text-[10px] font-bold text-white hover:bg-emerald-600 sm:px-2 sm:text-xs" onClick={()=>void onReview(p,true)}><Check className="h-3 w-3"/>{cloudflare?(ar?"مراجعة الدفع":"Review payment"):(ar?"موافقة":"Approve")}</Button>
                   <Button type="button" size="sm" disabled={currentBusy} className="h-8 gap-1 bg-rose-900 px-1.5 text-[10px] font-bold text-rose-100 hover:bg-rose-800 sm:px-2 sm:text-xs" onClick={()=>void onReview(p,false)}><Ban className="h-3 w-3"/>{ar?"رفض":"Reject"}</Button>
                 </>
               : null}
@@ -681,6 +685,7 @@ function GameDetails({ game, data }: { game: Row; data: Records }) {
   </div>;
 }
 export function PlatformRecords() {
+  const cloudflare=useCloudflareApplication();
   const { t, lang } = useI18n();
   const cache = useQueryClient();
   const router = useRouter();
@@ -727,8 +732,9 @@ export function PlatformRecords() {
     if (files.length === 0 || !editingVenue) return;
     setUploadingPhoto(true);
     try {
-      const supabase = createClient();
       const urls: string[] = [];
+      if(cloudflare){for(const file of files)urls.push(await uploadSignupCourtPhoto(file));setEditingVenue(c=>c?{...c,photos:[...(c.photos??[]),...urls]}:c);return;}
+      const supabase = createClient();
       for (const file of files) {
         const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
         const path = `venues/photo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
@@ -770,14 +776,16 @@ export function PlatformRecords() {
       if (game) setSelected(game);
     }
   }, [requestedGame, tab, data]);
+  const lastNativeRequest=useRef<{body:string;id:string}|null>(null);
   const act = async (body: Row) => {
     setBusy(true);
     try {
-      const response = await fetch("/api/platform-admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const raw=JSON.stringify(body);if(!lastNativeRequest.current||lastNativeRequest.current.body!==raw)lastNativeRequest.current={body:raw,id:crypto.randomUUID()};
+      const response = await fetch("/api/platform-admin", { method: "POST", headers: { "Content-Type": "application/json","x-playza-request-id":lastNativeRequest.current.id }, body:raw });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       toast.success(body.action === "venue" ? t("sa_playground_updated") : body.action === "delete_venue" ? t("sa_playground_deleted") : body.action === "delete" ? t("sa_account_deleted") : t("sa_account_updated"));
-      if (body.action === "venue") setEditingVenue(null);
+      lastNativeRequest.current=null;if (body.action === "venue") setEditingVenue(null);
       setDeleting(null); setDeletingVenue(null); setConfirmation("");
       await cache.invalidateQueries();
     } catch (e) { toast.error(e instanceof Error ? e.message : t("sa_action_failed")); }
@@ -793,6 +801,7 @@ export function PlatformRecords() {
     setEditingVenue({
       ...row,
       id: undefined,
+      ...(cloudflare?{photos:[],cover_url:null}:{}),
       duplicate_of: row.name,
       lat: row.lat ? String(row.lat) : "",
       lng: row.lng ? String(row.lng) : "",

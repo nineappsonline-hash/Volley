@@ -13,7 +13,7 @@ const mins=col=>"(CAST(substr("+col+",1,2) AS INTEGER)*60+CAST(substr("+col+",4,
 const clash=(t,d)=>`(${t} IS NULL OR ${d} IS NULL OR (${mins(t)}<? AND ?<${mins(t)}+${d}))`;
 const bookingActive="(b.status IN('submitted','approved') OR (b.status='awaiting_payment' AND julianday(b.hold_until)>julianday('now')))";
 const clean=(v,max=300)=>typeof v==='string'&&v.trim().length<=max?v.trim():'';
-function sameProfile(p,program,today){
+export function sameProfile(p,program,today){
  if(!p||!p.is_active||!['member','admin','super_admin'].includes(p.role))fail('ACTIVE_MEMBER_REQUIRED',403);
  if(program.gender!=='mixed'&&program.gender!==p.gender)fail('TRAINING_GENDER_REQUIRED');
  if(program.min_age!=null||program.max_age!=null){

@@ -1,3 +1,7 @@
+import {applicationPreviewEnabled} from '@/lib/cloudflare/application-mode';
+import {migratedAuthFetch,MIGRATED_AUTH_COOKIE} from '@/lib/cloudflare/migrated-auth';
+import {RuntimeError,runtimeFailure} from '@/lib/cloudflare/server';
+import {NextRequest} from 'next/server';
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -14,10 +18,19 @@ function json(error: string, status: number) {
 
 // Never trust a storage path supplied by the browser. Read it from the verified
 // participant record after checking the logged-in user's super-admin privileges.
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const id = querySchema.safeParse(url.searchParams.get("participantId"));
   if (!id.success) return json("Invalid participant", 400);
+  if(applicationPreviewEnabled()){try{
+   const token=request.cookies.get(MIGRATED_AUTH_COOKIE)?.value;if(!token)throw new RuntimeError(401,'NOT_AUTHENTICATED');
+   const r=await migratedAuthFetch('/account/platform-records',{method:'POST',token,body:{action:'participant-receipt',id:id.data}});
+   if(!r.ok)return NextResponse.json(await r.json(),{status:r.status,headers:noCache});
+   if(url.searchParams.get('file')==='1')return new NextResponse(r.body,{status:200,headers:{...noCache,'content-type':r.headers.get('content-type')??'application/octet-stream','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'",'content-disposition':'inline'}});
+   await r.body?.cancel();
+   return NextResponse.json({url:'/api/platform-admin/participant-receipt?participantId='+encodeURIComponent(id.data)+'&file=1'},{headers:noCache});
+  }catch(e){return runtimeFailure(e);}}
+
 
   const client = createClient();
   const { data: { user }, error: authError } = await client.auth.getUser();

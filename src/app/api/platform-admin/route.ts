@@ -1,3 +1,8 @@
+import {applicationPreviewEnabled} from '@/lib/cloudflare/application-mode';
+import {migratedAuthFetch,MIGRATED_AUTH_COOKIE} from '@/lib/cloudflare/migrated-auth';
+import {courtDraft} from '@/lib/cloudflare/court-draft';
+import {RuntimeError,runtimeFailure,requireSameOrigin} from '@/lib/cloudflare/server';
+import {NextRequest} from 'next/server';
 import { memberDetailsAction } from "@/lib/admin/member-details";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -31,7 +36,9 @@ const orderColumns: Record<(typeof tables)[number], string> = {
   sports: "id",
   sport_settings: "sport",
 };
-export async function GET() {
+export async function GET(request:NextRequest) {
+ if(applicationPreviewEnabled()){try{const token=request.cookies.get(MIGRATED_AUTH_COOKIE)?.value;if(!token)throw new RuntimeError(401,'NOT_AUTHENTICATED');const r=await migratedAuthFetch('/account/platform-records',{method:'POST',token,body:{action:'records'}});return NextResponse.json(await r.json(),{status:r.status,headers:{'cache-control':'no-store'}});}catch(e){return runtimeFailure(e);}}
+
   const { data: { user } } = await createClient().auth.getUser();
   if (!isPlatformAdmin(user)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
@@ -131,7 +138,15 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete_venue"), id: z.string().uuid(), confirmation: z.string() }),
   z.object({ action: z.literal("delete"), id: z.string().uuid(), confirmation: z.string() }),
 ]);
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+ if(applicationPreviewEnabled()){try{
+  requireSameOrigin(request);const token=request.cookies.get(MIGRATED_AUTH_COOKIE)?.value;if(!token)throw new RuntimeError(401,'NOT_AUTHENTICATED');
+  const parsed=actionSchema.safeParse(await request.json().catch(()=>null));if(!parsed.success)throw new RuntimeError(400,'INVALID_INPUT');
+  const input=parsed.data,requestId=request.headers.get('x-playza-request-id')??crypto.randomUUID();
+  const r=await migratedAuthFetch('/account/platform-records',{method:'POST',token,body:{...input,...(input.action==='venue'?{requestId,draftHash:courtDraft(request).hash}:{})}});
+  return NextResponse.json(await r.json(),{status:r.status,headers:{'cache-control':'no-store'}});
+ }catch(e){return runtimeFailure(e);}}
+
   const { data: { user } } = await createClient().auth.getUser();
   if (!isPlatformAdmin(user)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));

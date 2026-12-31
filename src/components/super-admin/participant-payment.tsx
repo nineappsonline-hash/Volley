@@ -1,5 +1,6 @@
 "use client";
 
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 import { useState } from "react";
 import { Receipt } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 export function ParticipantPayment({ participantId, name, receiptPath, status, compact = false }: {
   participantId: string; name: string; receiptPath: string | null; status: string; compact?: boolean;
 }) {
+  const cloudflare=useCloudflareApplication();
   const { t, lang } = useI18n();
   const ar = lang === "ar";
   const [expanded, setExpanded] = useState(false);
@@ -43,6 +45,7 @@ export function ParticipantPayment({ participantId, name, receiptPath, status, c
         </>}
       </Button>}
     {status === "pending" && receiptPath && <Button size="sm" disabled={review.isPending} onClick={async () => {
+      if(cloudflare){window.location.assign("/admin?tab=Approvals");return;}
       try {
         await review.mutateAsync({ participantId, approve: true });
         await cache.invalidateQueries({ queryKey: ["platform-records"] });

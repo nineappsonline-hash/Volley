@@ -14,7 +14,7 @@ const clock=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const time=v=>clock(v?.slice(0,5))?Number(v.slice(0,2))*60+Number(v.slice(3,5)):null;
 const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const CORRECTIONS={name:['name'],photos:['photos','cover_url'],sport:['sport_id'],address:['address'],location:['country','governorate','area'],directions:['location_link'],phone:['contact_phone'],price:['rental_cost','rental_hours'],courts:['court_count'],capacity:['capacity'],hours:['court_availability','working_hours']};
-const ALLOWED=['name','address','lat','lng','capacity','sport_id','school_name','rental_cost','rental_hours','location_link','court_count','photos','cover_url','blocked_dates','working_hours','unavailable_slots','court_availability','contact_phone','country','governorate','area'];
+const ALLOWED=['name','address','lat','lng','capacity','sport_id','school_name','rental_cost','rental_hours','location_link','court_count','photos','cover_url','blocked_dates','working_hours','unavailable_slots','court_availability','contact_person','contact_phone','country','governorate','area'];
 const scheduleFields=new Set(['blocked_dates','working_hours','unavailable_slots','court_availability']);
 const scopeSQL="(v.owner_profile_id=? OR EXISTS(SELECT 1 FROM profiles p WHERE p.id=? AND p.role='admin' AND p.is_active=1 AND p.academy_id=v.academy_id))";
 const rows=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
@@ -27,7 +27,7 @@ export async function normalizedVenue(db,bucket,old,patch,id,draftHash,complete=
  const out={},count=patch.court_count??old?.court_count??1;
  for(const [k,v] of Object.entries(patch)){
   if(k==='name')out[k]=str(v,150,true);
-  else if(['address','school_name','country','governorate','area'].includes(k))out[k]=str(v,k==='address'?500:150);
+  else if(['address','school_name','contact_person','country','governorate','area'].includes(k))out[k]=str(v,k==='address'?500:150);
   else if(k==='contact_phone'){const p=str(v,40);if(p&&(!/^[+()0-9 .-]+$/.test(p)||p.replace(/\D/g,'').length<7||p.replace(/\D/g,'').length>15))fail('INVALID_PHONE',400);out[k]=p;}
   else if(k==='location_link'){const link=str(v,1000);if(link){let u;try{u=new URL(link)}catch{fail('INVALID_MAP_LINK',400)}if(!['http:','https:'].includes(u.protocol)||u.username||u.password||/\s/.test(link))fail('INVALID_MAP_LINK',400)}out[k]=link}
   else if(k==='lat'||k==='lng'){if(v!==null&&(!Number.isFinite(v)||Math.abs(v)>(k==='lat'?90:180)))fail('INVALID_LOCATION',400);out[k]=v}
@@ -120,6 +120,7 @@ export async function venueManager(db,bucket,s,input,readLegacy){
   else if(p?.role==='admin'&&p.is_active&&uuid(p.academy_id)){academy=p.academy_id;owner=null}
   else fail('VENUE_MANAGEMENT_REQUIRED',403);
  }
+ if(v&&admin&&Object.hasOwn(input,'academyId')&&input.academyId!==v.academy_id){if(v.owner_profile_id)fail('VENUE_SCOPE_RECONCILIATION_REQUIRED');academy=input.academyId??null;}
  if(owner!==null&&!uuid(owner)||academy!==null&&!uuid(academy))fail('INVALID_VENUE_SCOPE',400);
  const patch=input.details??{},hash=await sha256(JSON.stringify({venue:v?.id??null,owner,academy,action,patch}));
  const prior=await db.prepare('SELECT user_id,venue_id,input_hash FROM playza_native_venue_requests WHERE request_id=?').bind(requestId).first();if(prior){if(prior.user_id===uid&&prior.input_hash===hash)return {id:prior.venue_id,replayed:true};fail('REQUEST_ID_REUSED')}
@@ -127,7 +128,7 @@ export async function venueManager(db,bucket,s,input,readLegacy){
  else if(action==='correction')fail('CORRECTIONS_NOT_REQUIRED');
  const n=await normalizedVenue(db,bucket,v,patch,id,input.draftHash,!v||action==='correction'),keys=Object.keys(n.out).filter(k=>n.out[k]!==v?.[k]),changedListing=keys.some(k=>!scheduleFields.has(k)),status=v?(admin?v.approval_status:changedListing||action==='correction'?'pending':v.approval_status):(admin&&!owner?'approved':'pending');
  const steps=[live(db,s,admin)];
- if(v){steps.push(version(db,s,v,admin));if(keys.some(k=>scheduleFields.has(k)||k==='court_count'))steps.push(await occupancyGuard(db,v.id,n.merged));}
+ if(v){steps.push(version(db,s,v,admin));if(academy!==v.academy_id){if(academy)steps.push(check(db,'SELECT count(*) FROM academies WHERE id=?',academy));steps.push(check(db,'SELECT CASE WHEN '+references.map(([t,c])=>`NOT EXISTS(SELECT 1 FROM ${t} WHERE ${c}=?)`).join(' AND ')+' THEN 1 ELSE 0 END',...references.map(()=>v.id)),db.prepare('UPDATE venues SET academy_id=? WHERE id=?').bind(academy,v.id));}if(keys.some(k=>scheduleFields.has(k)||k==='court_count'))steps.push(await occupancyGuard(db,v.id,n.merged));}
  else{if(owner)steps.push(check(db,"SELECT count(*) FROM playground_owners WHERE profile_id=? AND status IN('approved','pending')",owner));if(academy)steps.push(check(db,'SELECT count(*) FROM academies WHERE id=?',academy));if(!admin&&academy)steps.push(check(db,"SELECT count(*) FROM profiles WHERE id=? AND academy_id=? AND role='admin' AND is_active=1",uid,academy));}
  steps.push(...venuePhotoClaimSteps(db,n.claims,input.draftHash,id));
  if(v){if(keys.length)steps.push(db.prepare('UPDATE venues SET '+keys.map(k=>k+'=?').join(',')+',approval_status=?,review_missing_fields=?,review_note=? WHERE id=?').bind(...keys.map(k=>n.out[k]),status,status==='pending'?'[]':v.review_missing_fields,status==='pending'?null:v.review_note,id));}
