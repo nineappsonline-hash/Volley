@@ -3850,9 +3850,11 @@ export function useRemoveFamilyMember() {
 }
 
 export function useSetKickoffReminder() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; enabled: boolean }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/match-settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"reminder",...input})});return;}
       const { error } = await supabase().rpc("set_kickoff_reminder", {
         p_game_id: input.gameId,
         p_enabled: input.enabled,
@@ -3870,7 +3872,7 @@ export function useSetFriendlyGameVisibility() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ gameId, isPublic }: { gameId: string; isPublic: boolean }) => {
-      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/match-settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"visibility",gameId,isPublic})});return;}
       const { error } = await supabase().rpc("set_friendly_game_visibility", {
         p_game_id: gameId,
         p_is_public: isPublic,
@@ -3904,7 +3906,7 @@ export function useUpdateFriendlyGameMaxPlayers() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; maxPlayers: number }) => {
-      if(cloudflare)throw new Error('Requires native migration; legacy payment/match writes are disabled.');
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/match-settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"capacity",...input})});return;}
       const { error } = await supabase().rpc(
         "organizer_update_friendly_game_max_players",
         { p_game_id: input.gameId, p_max_players: input.maxPlayers }
@@ -4155,7 +4157,7 @@ export function useSubmitGameScore() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; resultA: number; resultB: number }) => {
-      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/match-settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"score",...input})});return;}
       const { error } = await supabase().rpc("submit_game_score", {
         p_game_id: input.gameId,
         p_result_a: input.resultA,
@@ -4928,7 +4930,7 @@ export function useRequestGamePlayers() {
   const cloudflare=useCloudflareApplication();
   return useMutation({
     mutationFn: async (gameId: string) => {
-      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
+      if(cloudflare){return (await applicationRequest<{sent:number}>("/api/cloudflare/account/match-settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"recruit",gameId})})).sent;}
       const { data, error } = await supabase().rpc("request_game_players", { p_game_id: gameId });
       if (error) throw error;
       return Number(data ?? 0);

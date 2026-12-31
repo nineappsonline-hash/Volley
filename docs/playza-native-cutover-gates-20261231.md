@@ -63,7 +63,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   has zero direct rentals and owner payout entries.
 - Native sport-follow/alert preference route uses own account only and compare-and-set
   update preserving other preferences; fixture tests passed on both schemas. Actual
-  native web smoke, alert dispatch, push registrations and reminders still required.
+  native web smoke passed. External dispatch, push registrations and reminders still required.
+
+- Native match visibility, capacity, own reminder preference, organizer score with
+  pinned result and in-app recruitment alerts passed both fixture schemas. No external
+  dispatch, no mutation of financial entries, no synthetic push to real accounts.
+  Actual isolated D1/API/web check pending.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

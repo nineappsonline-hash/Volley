@@ -1,3 +1,4 @@
+import {matchSettings} from './runtime/match-settings.mjs';
 import {ownerRentals,ownerPayouts} from './runtime/owner-rentals.mjs';
 import {uploadShopPhoto,readNativeShopPhoto} from './runtime/shop-media.mjs';
 import {adminShopPhoto} from './runtime/shop-admin.mjs';
@@ -60,7 +61,7 @@ export default {
       if (path==='/internal/auth/password-account' && request.method==='POST') return json(await passwordAccount(db,await readJson(request)));
       if (path==='/internal/auth/session' && request.method==='POST') return json(await issueSession(db,await readJson(request)));
       if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID,env.PLAYZA_NATIVE_GOOGLE_SIGNUP_ENABLED==='true'));
-      const nativeRoute=['POST /account/match-create','POST /account/match-quote','POST /account/match-rent-quote','POST /account/match-rent','POST /account/match-book','POST /account/match-pay','POST /account/match-leave','PUT /account/match-receipt','GET /account/match-receipt','GET /account/match-review','POST /account/match-review','GET /account/match-admin','POST /account/match-admin-remove','POST /account/match-admin-add','POST /account/match-cancel'].includes(request.method+' '+path);
+      const nativeRoute=['POST /account/match-create','POST /account/match-quote','POST /account/match-rent-quote','POST /account/match-rent','POST /account/match-book','POST /account/match-pay','POST /account/match-leave','PUT /account/match-receipt','GET /account/match-receipt','GET /account/match-review','POST /account/match-review','GET /account/match-admin','POST /account/match-admin-remove','POST /account/match-admin-add','POST /account/match-cancel','POST /account/match-settings'].includes(request.method+' '+path);
       if(nativeRoute&&env.PLAYZA_NATIVE_MATCH_ENABLED==='true'&&env.PLAYZA_WALLET_PREVIEW_ENABLED==='true'){
        const session=await requireSession(db,request.headers.get('x-playza-session'));
        if(path==='/account/match-create')return json(await nativeCreateGame(db,session,await readJson(request)));
@@ -79,6 +80,7 @@ export default {
        if(path==='/account/match-admin')return json(await nativeAdminGames(db,session));
        if(path==='/account/match-admin-remove')return json(await nativeAdminRemove(db,session,await readJson(request)));
        if(path==='/account/match-admin-add')return json(await nativeAdminAdd(db,session,await readJson(request)));
+       if(path==='/account/match-settings')return json(await matchSettings(db,session,await readJson(request)));
        if(path==='/account/match-cancel')return json(await nativeCancelGame(db,session,await readJson(request)));
       }
       const walletRoute=['GET /account/wallet','POST /account/wallet-book','POST /account/wallet-cancel-request','GET /account/wallet-refunds','POST /account/wallet-refund-claim','POST /account/wallet-refund'].includes(request.method+' '+path);
