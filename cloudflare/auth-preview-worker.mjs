@@ -1,3 +1,5 @@
+import {academyAssetAction,uploadAcademyAsset} from './runtime/academy-media.mjs';
+import {readVerifiedRawMedia,presentAcademyGallery} from './runtime/public-media.mjs';
 import {matchSettings} from './runtime/match-settings.mjs';
 import {ownerRentals,ownerPayouts} from './runtime/owner-rentals.mjs';
 import {uploadShopPhoto,readNativeShopPhoto} from './runtime/shop-media.mjs';
@@ -48,6 +50,7 @@ export default {
       if(path==='/guest/shop'&&request.method==='POST'){const result=await shopOrders(db,env.PLAYZA_FILES,null,await readJson(request));return result instanceof Response?result:json(result);}
       if(path==='/guest/shop-receipt'&&request.method==='PUT')return json(await submitShopReceipt(db,env.PLAYZA_FILES,null,request));
       if(path==='/public/training-media'&&request.method==='POST')return await readTrainingMedia(db,env.PLAYZA_FILES,await readJson(request));
+      if(path==='/public/academy-gallery'&&request.method==='POST'){const input=await readJson(request);const a=await db.prepare('SELECT id FROM academies WHERE id=? AND is_public=1').bind(input.academyId??'').first();if(!a)throw new ApiError(404,'NOT_FOUND');const {results}=await db.prepare('SELECT id,academy_id,photo_url,caption,created_at FROM academy_photos WHERE academy_id=? ORDER BY created_at,id LIMIT 100').bind(a.id).all();return json({rows:(await Promise.all(results.map(p=>presentAcademyGallery(p,db,env.PLAYZA_FILES)))).filter(p=>p.photo_url)});}
       if(path==='/public/details'&&request.method==='POST')return json(await publicDetails(db,env.PLAYZA_FILES,await readJson(request)));
       if(path==='/catalog/shop'&&request.method==='GET')return json(await shopCatalog(db,env.PLAYZA_FILES));
       if(path==='/public/games'&&request.method==='POST')return json(await publicGamesQuery(db,await readJson(request),env.RUNTIME_SERVICE_KEY,env.PLAYZA_FILES));
@@ -100,6 +103,7 @@ export default {
       }
       if(path==='/account/owner-rentals'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await ownerRentals(db,session,await readJson(request)));}
       if(path==='/account/owner-payouts'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await ownerPayouts(db,session,await readJson(request)));}
+      if(path==='/account/academy-media'&&['POST','PUT'].includes(request.method)){const session=await requireSession(db,request.headers.get('x-playza-session'));if(request.method==='PUT')return json(await uploadAcademyAsset(db,env.PLAYZA_FILES,session,request),201);const r=await academyAssetAction(db,env.PLAYZA_FILES,session,await readJson(request),readVerifiedRawMedia);return r instanceof Response?r:json(r);}
       if(path==='/account/shop-photo'&&['POST','PUT'].includes(request.method)){const session=await requireSession(db,request.headers.get('x-playza-session'));return request.method==='PUT'?json(await uploadShopPhoto(db,env.PLAYZA_FILES,session,request),201):await adminShopPhoto(db,env.PLAYZA_FILES,session,await readJson(request));}
       if(path==='/account/shop'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));const input=await readJson(request);if(input.action==='receipt')return await readShopReceipt(db,env.PLAYZA_FILES,session,input);const result=await shopOrders(db,env.PLAYZA_FILES,session,input);return result instanceof Response?result:json(result);}
       if(path==='/account/shop-receipt'&&request.method==='PUT'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await submitShopReceipt(db,env.PLAYZA_FILES,session,request));}

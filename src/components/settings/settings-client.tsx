@@ -14,6 +14,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import {useCloudflareApplication,uploadAcademyAsset} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ export function SettingsClient({
   canDelete?: boolean;
 }) {
   const { t, lang } = useI18n();
+  const cloudflare=useCloudflareApplication();
   const academyQuery = useAcademy();
   const { data: academy, isLoading, isError } = academyQuery;
   const update = useUpdateAcademy();
@@ -138,6 +140,7 @@ export function SettingsClient({
     if (!file) return;
     setUploadingCover(true);
     try {
+      if(cloudflare){if(!academy)throw new Error("ACADEMY_REQUIRED");const asset=await uploadAcademyAsset(academy.id,"cover",file);setCoverUrl(asset.url);toast.success(t("settings_cover_upload"));return;}
       const supabase = createClient();
       const fileExt = file.name.split(".").pop();
       const filePath = `covers/${Date.now()}.${fileExt}`;

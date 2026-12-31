@@ -1,3 +1,4 @@
+import {privateAcademyAsset} from './academy-media.mjs';
 import { ApiError,uuid } from './security.mjs';
 import { accountRole,profileJson,completionInput } from './account.mjs';
 
@@ -55,7 +56,7 @@ export async function accountAcademy(db,session){
  const fields='id,name,slug,description,is_public,is_trial,trial_ends_at,trial_extended_at,created_at,address,governorate,area,cover_url,country,session_booking_enabled,platform_fee_percent,lat,lng,plan,logo_url,monthly_sessions,monthly_price,tryout_price';
  const manager=!!p.is_active&&['admin','super_admin'].includes(accountRole(session.account));
  const row=await db.prepare(`SELECT ${fields}${manager?',calendar_token,invite_code':''} FROM academies WHERE id=?`).bind(p.academy_id).first();
- if(!row)return {academy:null};for(const key of ['is_public','is_trial','session_booking_enabled'])row[key]=!!row[key];return {academy:row};
+ if(!row)return {academy:null};for(const key of ['is_public','is_trial','session_booking_enabled'])row[key]=!!row[key];if(row.cover_url)row.cover_url=privateAcademyAsset(row.id,'cover');if(row.logo_url)row.logo_url=privateAcademyAsset(row.id,'logo');return {academy:row};
 }
 
 // Sport-follow settings preserve unrelated profile fields and concurrent edits.

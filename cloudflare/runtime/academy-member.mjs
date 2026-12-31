@@ -1,3 +1,4 @@
+import {academySettings} from './academy-settings.mjs';
 import {saveTrainingProgram} from './training-admin.mjs';
 import {requireAcademyPermission} from './academy-permissions.mjs';
 import {reserveTraining,trainingPayment,rateTraining,trainingReceipt} from './training-booking.mjs';
@@ -7,6 +8,7 @@ import {presentAcademyMedia} from './public-media.mjs';
 const rows=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
 export async function academyMember(db,bucket,session,input){
  const owner=session.account.id;
+ if(['branches','venues','save-academy','create-branch','update-branch','delete-branch'].includes(input.action))return academySettings(db,session,input);
  if(input.action==='save-training-program')return saveTrainingProgram(db,session,input);
  if(input.action==='training-receipt')return trainingReceipt(db,bucket,session,input);
  if(input.action==='rate-training')return rateTraining(db,session,input);

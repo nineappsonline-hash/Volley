@@ -1,6 +1,6 @@
 import {ApiError,isPlatformAdmin,uuid} from './security.mjs';
 const active="json_extract(u.record_json,'$.deleted_at') IS NULL AND (json_extract(u.record_json,'$.banned_until') IS NULL OR julianday(json_extract(u.record_json,'$.banned_until'))<=julianday('now')) AND coalesce(json_extract(u.record_json,'$.is_anonymous'),0)=0";
-const map={read:['manager','receptionist','coach','finance'],training:['manager'],bookings:['manager','receptionist'],finance:['manager','finance'],attendance:['manager','receptionist','coach'],members:['manager','receptionist'],leads:['manager','receptionist'],audit:['manager']};
+const map={owner:[],read:['manager','receptionist','coach','finance'],training:['manager'],bookings:['manager','receptionist'],finance:['manager','finance'],attendance:['manager','receptionist','coach'],members:['manager','receptionist'],leads:['manager','receptionist'],audit:['manager']};
 export function academyPermissionQuery(session,academy,cap){
  const uid=session.account.id;if(!uuid(academy)||!map[cap])throw new ApiError(403,'ACADEMY_PERMISSION_REQUIRED');
  const roles=map[cap],admin=isPlatformAdmin(session.account);

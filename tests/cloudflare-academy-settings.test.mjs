@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import worker from '../cloudflare/auth-preview-worker.mjs';
+import {TestD1,TestR2,TEST_KEY,seedAccount} from './helpers/runtime-db.mjs';
+import {issueSession} from '../cloudflare/runtime/auth.mjs';
+const id=()=>crypto.randomUUID();
+test('academy owner settings, scope, validation, branch replay and referenced-data guard',async()=>{
+ const db=new TestD1(),env={PLAYZA_DB:db,PLAYZA_FILES:new TestR2(),RUNTIME_SERVICE_KEY:TEST_KEY};
+ try{
+ db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0020_native_academy_settings.sql',import.meta.url),'utf8'));
+ const a=id(),other=id();await db.prepare("INSERT INTO academies(id,name,slug,is_public) VALUES(?,'QA Academy','qa-academy',1),(?,'Other','other',1)").bind(a,other).run();
+ const [owner,staff,player,outsider,platform]=await Promise.all([seedAccount(db),seedAccount(db),seedAccount(db),seedAccount(db),seedAccount(db,{email:'mo.dowaik@gmail.com'})]);
+ for(const [x,aid,role] of [[owner,a,'admin'],[staff,a,'member'],[player,a,'member'],[outsider,other,'admin']])await db.prepare('UPDATE profiles SET academy_id=?,role=?,is_active=1 WHERE id=?').bind(aid,role,x.id).run();
+ await db.prepare("INSERT INTO academy_staff(academy_id,profile_id,role,active) VALUES(?,?,'manager',1)").bind(a,staff.id).run();
+ const [os,ss,ps,xs,as]=await Promise.all([owner,staff,player,outsider,platform].map(x=>issueSession(db,{userId:x.id,verifiedHash:x.encrypted_password})));
+ const req=(s,input)=>worker.fetch(new Request('https://test.invalid/account/academy-member',{method:'POST',headers:{'x-playza-service-key':TEST_KEY,'x-playza-session':s.token,'content-type':'application/json'},body:JSON.stringify(input)}),env);
+ const check=async(r,status=200)=>{assert.equal(r.status,status,await r.clone().text());return r.json()};
+ await check(await req(xs,{action:'save-academy',academyId:a,updates:{name:'No'}}),403);
+ await check(await req(ss,{action:'save-academy',academyId:a,updates:{name:'No'}}),403);
+ await check(await req(os,{action:'save-academy',updates:{monthly_sessions:10}}),400);
+ await check(await req(os,{action:'save-academy',updates:{logo_url:'https://external.invalid/image.png'}}),400);
+ await check(await req(os,{action:'save-academy',updates:{plan:'enterprise'}}),400);
+ await check(await req(os,{action:'save-academy',updates:{slug:'other'}}),409);
+ await check(await req(os,{action:'save-academy',updates:{name:'Premium Academy',monthly_sessions:8,monthly_price:450,tryout_price:50,is_public:true,platform_fee_percent:5}}));
+ const row=await db.prepare('SELECT name,monthly_price FROM academies WHERE id=?').bind(a).first();assert.equal(row.name,'Premium Academy');assert.equal(row.monthly_price,450);
+ const b1=id(),b2=id();const form={action:'create-branch',requestId:b1,branch:{name:'Main',phone:'01000000000'}};
+ await check(await req(ps,form),403);await check(await req(os,form));assert.ok((await check(await req(os,form))).replayed);
+ await check(await req(os,{...form,branch:{name:'Changed'}}),409);
+ await check(await req(os,{action:'create-branch',requestId:b2,branch:{name:'Second',is_main:true}}));
+ const list=await check(await req(ss,{action:'branches'}));assert.equal(list.rows.length,2);assert.equal(list.rows.filter(x=>x.is_main).length,1);
+ assert.equal((await check(await req(xs,{action:'branches'}))).rows.length,0);
+ await check(await req(os,{action:'update-branch',branchId:b2,updates:{name:'Second updated'}}));
+ await check(await req(xs,{action:'update-branch',branchId:b2,updates:{name:'No'}}),404);
+ await db.prepare('UPDATE profiles SET branch_id=? WHERE id=?').bind(b1,player.id).run();
+ await check(await req(os,{action:'delete-branch',branchId:b1}),409);
+ await db.prepare('UPDATE profiles SET branch_id=NULL WHERE id=?').bind(player.id).run();
+ await check(await req(os,{action:'delete-branch',branchId:b1}));assert.equal((await check(await req(os,{action:'branches'}))).rows[0].is_main,true);
+ await check(await req(as,{action:'save-academy',academyId:other,updates:{name:'Other QA'}}));
+ assert.ok((await db.prepare('SELECT count(*) n FROM academy_audit_log WHERE academy_id=?').bind(a).first()).n>=5);
+ }finally{db.close()}
+});

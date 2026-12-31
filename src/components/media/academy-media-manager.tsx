@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
+import {useCloudflareApplication,uploadAcademyAsset} from "@/lib/cloudflare/application-client";
+import {useQueryClient} from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +21,7 @@ import {
 
 export function AcademyMediaManager() {
   const { t } = useI18n();
+  const cloudflare=useCloudflareApplication();const qc=useQueryClient();
   const { data: academy } = useAcademy();
   const update = useUpdateAcademy();
   const { data: photos = [], isLoading: loadingPhotos } = useAcademyPhotos(
@@ -38,6 +41,7 @@ export function AcademyMediaManager() {
     if (!file || !academy) return;
     setLogoUploading(true);
     try {
+      if(cloudflare){await uploadAcademyAsset(academy.id,"logo",file);await qc.invalidateQueries({queryKey:["academy"]});await qc.invalidateQueries({queryKey:["academy-logo"]});toast.success(t("media_logo_uploaded"));return;}
       const supabase = createClient();
       const fileExt = file.name.split(".").pop();
       const filePath = `academies/${academy.id}/logo-${Date.now()}.${fileExt}`;
@@ -63,6 +67,7 @@ export function AcademyMediaManager() {
     if (!file || !academy) return;
     setPhotoUploading(true);
     try {
+      if(cloudflare){await uploadAcademyAsset(academy.id,"photo",file,caption.trim());await qc.invalidateQueries({queryKey:["academy-photos"]});setCaption("");toast.success(t("media_photo_added"));return;}
       const supabase = createClient();
       const fileExt = file.name.split(".").pop();
       const filePath = `academies/${academy.id}/gallery-${Date.now()}-${Math.random()

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { errorMessage } from "@/lib/utils";
@@ -29,7 +30,7 @@ export function AcademyTrainingPrices({ academy }: { academy: Offering & { id: s
   const { lang } = useI18n();
   const ar = lang === "ar";
   const id = useId();
-  const qc = useQueryClient();
+  const qc = useQueryClient();const cloudflare=useCloudflareApplication();
   const [sessions, setSessions] = useState("");
   const [monthly, setMonthly] = useState("");
   const [tryout, setTryout] = useState("");
@@ -43,6 +44,7 @@ export function AcademyTrainingPrices({ academy }: { academy: Offering & { id: s
       let prices;
       try { prices = parseAcademyPrices(sessions, monthly, tryout); }
       catch { throw new Error(ar ? "اكتب عدد حصص صحيح وسعر شهري معاه. الأسعار لازم تكون صفر أو أكتر." : "Enter a valid session count with a monthly price. Prices must be zero or greater."); }
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"save-academy",academyId:academy.id,updates:prices})});return;}
       const { error } = await createClient().rpc("set_academy_training_prices", {
         p_academy_id: academy.id, p_monthly_sessions: prices.monthly_sessions, p_monthly_price: prices.monthly_price, p_tryout_price: prices.tryout_price,
       });

@@ -75,6 +75,13 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   Existing Resend team does not list Playza and has reached its domain limit.
   No paid upgrade or DNS change made. Real sender credential and delivery test required.
 
+- Academy owner settings, training prices, branches and linked venues: scoped reads,
+  owner-only changes, validated text/prices/slug, branch create replay, audit log,
+  and branch deletion rejects all dependent references. Native R2 cover/logo/gallery
+  uploads validate bytes and scope; private previews, public-only display, deletion
+  and historical reference preservation. Both structural fixtures passed. Actual
+  isolated API/web smoke pending.
+
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.
    Current legacy dependencies include owner workflows, academy training, store

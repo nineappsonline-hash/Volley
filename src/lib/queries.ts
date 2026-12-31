@@ -920,10 +920,12 @@ export function useAcademy() {
 }
 
 export function useAcademyVenues(academyId: string | null | undefined) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.academyVenues, academyId ?? "none"],
     enabled: Boolean(academyId),
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:Venue[]}>("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"venues",academyId})})).rows;
       const client = supabase();
       const [{ data: owned, error: ownedError }, { data: links, error: linksError }] =
         await Promise.all([
@@ -950,9 +952,11 @@ export function useAcademyVenues(academyId: string | null | undefined) {
 }
 
 export function useUpdateAcademy() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Academy> & { id: string }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"save-academy",academyId:id,updates})});return;}
       const { error } = await supabase()
         .from("academies")
         .update(updates)
@@ -968,9 +972,11 @@ export function useUpdateAcademy() {
 }
 
 export function useBranches() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.branches,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:AcademyBranch[]}>("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"branches"})})).rows;
       const { data, error } = await supabase()
         .from("academy_branches")
         .select("*")
@@ -983,6 +989,7 @@ export function useBranches() {
 }
 
 export function useCreateBranch() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -993,6 +1000,7 @@ export function useCreateBranch() {
       area?: string | null;
       phone?: string | null;
     }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"create-branch",requestId:crypto.randomUUID(),branch:input})});return;}
       const { error } = await supabase().from("academy_branches").insert(input);
       if (error) throw error;
     },
@@ -1003,12 +1011,14 @@ export function useCreateBranch() {
 }
 
 export function useUpdateBranch() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
       id,
       ...updates
     }: Partial<AcademyBranch> & { id: string }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"update-branch",branchId:id,updates})});return;}
       const { error } = await supabase()
         .from("academy_branches")
         .update(updates)
@@ -1022,9 +1032,11 @@ export function useUpdateBranch() {
 }
 
 export function useDeleteBranch() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"delete-branch",branchId:id})});return;}
       const { error } = await supabase()
         .from("academy_branches")
         .delete()
@@ -3163,10 +3175,12 @@ export function useDeletePhoto() {
 // ── Academy Photos (logo & gallery) ───────────────────────
 
 export function useAcademyPhotos(academyId?: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: academyId ? ["academy-photos", academyId] : ["academy-photos"],
     enabled: !!academyId,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:AcademyPhoto[]}>("/api/cloudflare/academy-media?"+new URLSearchParams({academyId:academyId??"",slot:"gallery"}))).rows;
       let q = supabase()
         .from("academy_photos")
         .select("*")
@@ -3205,9 +3219,11 @@ export function useAddAcademyPhoto() {
 }
 
 export function useDeleteAcademyPhoto() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/academy-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"delete-photo",photoId:id})});return;}
       const { error } = await supabase()
         .from("academy_photos")
         .delete()

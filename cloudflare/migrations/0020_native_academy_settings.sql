@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS playza_native_branch_requests(request_id TEXT PRIMARY KEY,academy_id TEXT NOT NULL,input_hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS playza_native_academy_media(id TEXT PRIMARY KEY,academy_id TEXT NOT NULL,slot TEXT NOT NULL CHECK(slot IN('cover','logo','photo')),object_key TEXT NOT NULL UNIQUE,content_type TEXT NOT NULL,byte_length INTEGER NOT NULL,sha256 TEXT NOT NULL,caption TEXT NOT NULL,uploader_id TEXT NOT NULL,created_at TEXT NOT NULL);
