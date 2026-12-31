@@ -1,3 +1,4 @@
+import {academyOperations} from './academy-operations.mjs';
 import {trainingCatalog} from './training-catalog.mjs';
 import {ApiError,uuid} from './security.mjs';
 import {academyPermissionQuery,requireAcademyPermission,academyPermissionGuard} from './academy-permissions.mjs';
@@ -16,6 +17,7 @@ async function caps(db,s,aid){
 }
 export async function academyWorkspace(db,s,input){
  const aid=await aidFor(db,s),action=input.action;
+ if(['set-staff','member-details','save-lead','renewal-reminder'].includes(action))return academyOperations(db,s,input,aid);
  if(action==='access'){await requireAcademyPermission(db,s,aid,'read');return {allowed:true}}
  if(action==='checkin'){
   const id=input.bookingId,date=input.date,time=input.time,present=input.present;

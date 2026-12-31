@@ -84,8 +84,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
 - Native academy workspace reads both structural schemas, member contact and finance
   data restricted by capability, approved booking attendance and scoped branch
   assignment guarded without altering existing package credits or financial history.
-  Remaining workspace actions (finance adjustments, staff management, leads, renewal,
-  import and rescheduling) remain explicitly blocked rather than writing legacy data.
+  Native staff delegation, member details and verified adult guardian links, leads and
+  in-app renewal reminder (idempotent, 24-hour cooldown and payment preference)
+  now pass both structural schemas; actual isolated API pending. Source notification
+  preference filter also preserved for all native inserts. Remaining workspace actions
+  (finance adjustments, renewal collection, import and rescheduling) remain explicitly
+  blocked rather than writing legacy data.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

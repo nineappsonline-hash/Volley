@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import worker from '../cloudflare/auth-preview-worker.mjs';
+import {TestD1,TestR2,TEST_KEY,seedAccount} from './helpers/runtime-db.mjs';
+import {issueSession} from '../cloudflare/runtime/auth.mjs';
+const id=()=>crypto.randomUUID();
+test('scoped academy staff, guardian links, leads and opt-in reminder replay',async()=>{
+ const db=new TestD1(),env={PLAYZA_DB:db,PLAYZA_FILES:new TestR2(),RUNTIME_SERVICE_KEY:TEST_KEY};
+ try{
+ db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0022_native_academy_operations.sql',import.meta.url),'utf8'));
+ const a=id(),other=id(),branch=id(),otherB=id();
+ await db.prepare("INSERT INTO academies(id,name,slug,is_public) VALUES(?,'QA Academy','qa',1),(?,'Other','other',1)").bind(a,other).run();
+ await db.prepare("INSERT INTO academy_branches(id,academy_id,name) VALUES(?,?,'Main'),(?,?,'Other')").bind(branch,a,otherB,other).run();
+ const [owner,staff,member,guardian,outsider]=await Promise.all(Array.from({length:5},()=>seedAccount(db)));
+ for(const [x,aid,role] of [[owner,a,'admin'],[staff,a,'member'],[member,a,'member'],[guardian,a,'member'],[outsider,other,'admin']])await db.prepare('UPDATE profiles SET academy_id=?,role=?,is_active=1 WHERE id=?').bind(aid,role,x.id).run();
+ const [os,ss,ms,gs,xs]=await Promise.all([owner,staff,member,guardian,outsider].map(x=>issueSession(db,{userId:x.id,verifiedHash:x.encrypted_password})));
+ const req=(s,input)=>worker.fetch(new Request('https://test.invalid/account/academy-member',{method:'POST',headers:{'x-playza-service-key':TEST_KEY,'x-playza-session':s.token,'content-type':'application/json'},body:JSON.stringify(input)}),env);
+ const read=async(r,status=200)=>{assert.equal(r.status,status,await r.clone().text());return r.json()};
+ const grant={action:'set-staff',profileId:staff.id,role:'manager',active:true};await read(await req(ss,grant),403);await read(await req(os,grant));assert.ok((await read(await req(os,grant))).replayed);
+ await read(await req(os,{...grant,profileId:outsider.id}),403);
+ const details={action:'member-details',memberId:member.id,details:{branch_id:branch,contact_email:'qa@example.test',emergency_name:'QA contact',consent_status:'granted'}};
+ await read(await req(xs,details),404);await read(await req(ss,details));
+ await read(await req(ss,{...details,details:{guardian_id:guardian.id}}),403);
+ await read(await req(os,{...details,details:{guardian_id:guardian.id}}));
+ assert.equal((await db.prepare('SELECT guardian_id FROM profiles WHERE id=?').bind(member.id).first()).guardian_id,guardian.id);
+ await read(await req(os,{...details,memberId:guardian.id,details:{guardian_id:member.id}}),409);
+ await read(await req(os,{...details,details:{branch_id:otherB}}),409);
+ const leadId=id(),lead={action:'save-lead',requestId:leadId,details:{name:'QA Lead',email:'lead@example.test',phone:'01000000000',branch_id:branch,stage:'new'}};
+ await read(await req(ss,lead));assert.ok((await read(await req(ss,lead))).replayed);
+ await read(await req(xs,{...lead,leadId}),404);
+ await read(await req(ss,{...lead,leadId,details:{...lead.details,stage:'joined'}}),400);
+ await read(await req(ss,{...lead,leadId,details:{...lead.details,stage:'joined',member_id:member.id}}));
+ await db.prepare('INSERT INTO notification_preferences(user_id,payments,games,training) VALUES(?,0,0,0)').bind(member.id).run();
+ const reminder={action:'renewal-reminder',memberId:member.id,requestId:id()};await read(await req(ss,reminder),409);
+ const r=await db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body) VALUES(?,?,'game_alert','QA','QA')").bind(id(),member.id).run();assert.equal(r.meta.changes,0);
+ await db.prepare('UPDATE notification_preferences SET payments=1 WHERE user_id=?').bind(member.id).run();
+ const sent=await read(await req(ss,reminder));assert.equal((await read(await req(ss,reminder))).id,sent.id);
+ await read(await req(ss,{...reminder,requestId:id()}),409);
+ await read(await req(os,{...grant,active:false}));await read(await req(ss,details),403);
+ assert.equal((await db.prepare("SELECT count(*) n FROM notifications WHERE type='renewal'").first()).n,1);
+ }finally{db.close()}
+});
