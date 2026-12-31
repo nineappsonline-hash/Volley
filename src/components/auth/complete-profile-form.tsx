@@ -20,10 +20,12 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { authDestination } from "@/lib/auth-redirect";
+import { useAuth } from "@/lib/auth";
 
 export function CompleteProfileForm() {
   const { t, lang } = useI18n();
   const router = useRouter();
+  const { signOut } = useAuth();
   const searchParams = useSearchParams();
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState("");
@@ -51,11 +53,25 @@ export function CompleteProfileForm() {
   const birthDate = validBirthDate ? dateCandidate : "";
 
   const [loading, setLoading] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const onSignOut = async () => {
+    if (loading || signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      toast.error(lang === "ar" ? "تعذّر تسجيل الخروج، جرّب مرة تانية." : "Could not sign out. Please try again.");
+      setSigningOut(false);
+    }
+  };
 
   const canSubmit = phone.trim().length > 0 && !!gender && validBirthDate;
 
   const onSubmit = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || signingOut) return;
     setLoading(true);
     try {
       const response = await fetch("/api/profile/complete", {
@@ -174,9 +190,13 @@ export function CompleteProfileForm() {
                   </p>
                 )}
               </div>
-              <Button className="w-full" disabled={!canSubmit || loading} onClick={onSubmit}>
+              <Button className="w-full" disabled={!canSubmit || loading || signingOut} onClick={onSubmit}>
                 {loading && <Loader2 className="animate-spin" />}
                 {loading ? t("complete_profile_loading") : t("complete_profile_button")}
+              </Button>
+              <Button type="button" variant="ghost" className="w-full" disabled={loading || signingOut} onClick={onSignOut}>
+                {signingOut && <Loader2 className="animate-spin" />}
+                {t("common_logout")}
               </Button>
             </div>
           </CardContent>
