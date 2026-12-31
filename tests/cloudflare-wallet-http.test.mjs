@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import worker from '../cloudflare/auth-preview-worker.mjs';
 import {issueSession} from '../cloudflare/runtime/auth.mjs';
-import {TestD1,TEST_KEY,seedAccount,seedGame} from './helpers/runtime-db.mjs';
+import {TestD1,TEST_KEY,seedAccount,seedGame,seedReceiptProvenance} from './helpers/runtime-db.mjs';
 test('preview gate, authenticated player and admin HTTP paths, cancellation and wallet booking',async()=>{
  const db=new TestD1();try{
  const admin=await seedAccount(db,{email:'mo.dowaik@gmail.com'}),player=await seedAccount(db);
@@ -18,6 +18,8 @@ test('preview gate, authenticated player and admin HTTP paths, cancellation and 
  const game=await seedGame(db,{host_pays:0,share_price:100,max_players:3});
  const participantId=crypto.randomUUID();
  await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,role,is_waitlisted,share_amount,pay_method,pay_receipt_url,pay_status,player_name) VALUES(?,?,?,'player',0,100,'instapay','verified-synthetic-receipt','approved','QA player')").bind(participantId,game.id,player.id).run();
+ assert.equal((await req('wallet-cancel-request',memberToken,{participantId})).status,409);
+ await seedReceiptProvenance(db,'verified-synthetic-receipt',player.id,participantId);
  assert.equal((await req('wallet-cancel-request',memberToken,{participantId})).status,200);
  const candidates=await (await req('wallet-refunds',adminToken)).json();assert.equal(candidates.candidates[0].participantId,participantId);
  const refund={participantId,resolution:'wallet',confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:'synthetic-original-reference',reason:'Test'};
@@ -29,6 +31,7 @@ test('preview gate, authenticated player and admin HTTP paths, cancellation and 
  assert.equal((await (await req('wallet',memberToken)).json()).balancePiastres,0);
  const game3=await seedGame(db,{host_pays:0,share_price:100,max_players:3});const second=crypto.randomUUID();
  await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,role,is_waitlisted,share_amount,pay_method,pay_receipt_url,pay_status) VALUES(?,?,?,'player',0,100,'instapay','verified-synthetic-receipt-2','approved')").bind(second,game3.id,player.id).run();
+ await seedReceiptProvenance(db,'verified-synthetic-receipt-2',player.id,second);
  const claim={participantId:second,confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:'synthetic-original-reference-2',reason:'Test'};
  assert.equal((await req('wallet-refund-claim',memberToken,claim)).status,403);
  assert.equal((await req('wallet-refund-claim',adminToken,claim)).status,200);

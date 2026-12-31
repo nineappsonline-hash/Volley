@@ -12,6 +12,33 @@ const balance=async(db,uid)=>Number((await db.prepare('SELECT coalesce(sum(delta
 const upcoming=game=>!!game&&['open','full'].includes(game.status)&&cairoStart(game.game_date,game.start_time)>Date.now();
 const string=(value,max=200)=>typeof value==='string'?value.trim().slice(0,max):'';
 
+// Storage migration uses the exact private object key. The old refund archive
+// may retain the unprefixed source key, so compare both names and the verified
+// digest, not just the current path spelling.
+const receiptAlias=(a,b)=>`(${a}=${b} OR ${a}='game-fee-receipts/'||${b} OR 'game-fee-receipts/'||${a}=${b})`;
+const evidenceSQL=`SELECT u.object_key,u.owner_id,u.byte_length,u.content_type,h.sha256,c.participant_id,c.user_id,
+ (EXISTS(SELECT 1 FROM playza_runtime_receipt_hashes h2 JOIN playza_runtime_receipt_claims c2 ON c2.object_key=h2.object_key WHERE h2.sha256=h.sha256 AND (c2.participant_id<>c.participant_id OR c2.user_id<>c.user_id)) OR EXISTS(SELECT 1 FROM playza_runtime_receipt_claims c2 WHERE c2.participant_id=c.participant_id AND c2.object_key<>c.object_key)) AS duplicate_claim,
+ EXISTS(SELECT 1 FROM friendly_game_participants p WHERE coalesce(p.sponsor_participant_id,p.id)<>c.participant_id AND
+   (${receiptAlias('p.pay_receipt_url','u.object_key')} OR EXISTS(SELECT 1 FROM playza_runtime_receipt_hashes h2 WHERE h2.sha256=h.sha256 AND ${receiptAlias('p.pay_receipt_url','h2.object_key')}))) AS duplicate_group,
+ EXISTS(SELECT 1 FROM game_waitlist_refund_records r WHERE ${receiptAlias('r.receipt_url','u.object_key')} OR EXISTS(SELECT 1 FROM playza_runtime_receipt_hashes h2 WHERE h2.sha256=h.sha256 AND ${receiptAlias('r.receipt_url','h2.object_key')})) AS legacy_refunded,
+ EXISTS(SELECT 1 FROM playza_wallet_refunds r WHERE ${receiptAlias('r.source_receipt_reference','u.object_key')} OR EXISTS(SELECT 1 FROM playza_runtime_receipt_hashes h2 WHERE h2.sha256=h.sha256 AND ${receiptAlias('r.source_receipt_reference','h2.object_key')})) AS wallet_refunded
+ FROM playza_runtime_uploads u
+ JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id
+ JOIN playza_runtime_receipt_claims c ON c.object_key=u.object_key AND c.user_id=u.owner_id
+ WHERE u.object_key=?`;
+async function verifiedReceipt(db,root){
+ const proof=await db.prepare(evidenceSQL).bind(root.pay_receipt_url).first();
+ if(!proof||proof.owner_id!==root.member_id||proof.user_id!==root.member_id||proof.participant_id!==root.id||
+   !Number.isSafeInteger(proof.byte_length)||proof.byte_length<=0||!['image/jpeg','image/png','image/webp'].includes(proof.content_type)||!(/^[a-f0-9]{64}$/.test(proof.sha256??'')))fail('RECEIPT_PROVENANCE_REQUIRED');
+ if(proof.duplicate_claim||proof.duplicate_group)fail('AMBIGUOUS_RECEIPT');
+ if(proof.legacy_refunded||proof.wallet_refunded)fail('REFUND_PREVIOUSLY_RECORDED');
+ return proof;
+}
+function receiptGuard(db,root,proof){
+ // Repeat all evidence tests on the primary D1 transaction, including owner,
+ // group, digest and previous-refund aliases; metadata cannot race the claim.
+ return assert(db,`SELECT count(*) FROM (${evidenceSQL}) e WHERE e.owner_id=? AND e.user_id=? AND e.participant_id=? AND e.byte_length=? AND e.content_type=? AND e.sha256=? AND e.duplicate_claim=0 AND e.duplicate_group=0 AND e.legacy_refunded=0 AND e.wallet_refunded=0`,root.pay_receipt_url,root.member_id,root.member_id,root.id,proof.byte_length,proof.content_type,proof.sha256);
+}
 async function verifiedGroup(db,participantId){
  const root=await db.prepare('SELECT * FROM friendly_game_participants WHERE id=?').bind(participantId).first();
  if(!root||!uuid(root.member_id)||root.role!=='player'||root.sponsor_participant_id!==null||root.is_waitlisted!==0||root.pay_status!=='approved')fail('NOT_REFUNDABLE_BOOKING');
@@ -31,23 +58,19 @@ async function verifiedGroup(db,participantId){
  const ids=rows.map(row=>row.id),slots=ids.map(()=>'?').join(',');
  const prior=await db.prepare('SELECT participant_id FROM game_waitlist_refund_records WHERE participant_id IN('+slots+') UNION ALL SELECT participant_id FROM playza_wallet_refunds WHERE participant_id IN('+slots+') LIMIT 1').bind(...ids,...ids).first();
  if(prior)fail('REFUND_PREVIOUSLY_RECORDED');
+ let provenance=null;
  if(method==='wallet'){
   const debit=await db.prepare("SELECT user_id,game_id,delta_piastres FROM playza_wallet_entries WHERE participant_id=? AND kind='booking_debit'").bind(root.id).first();
   if(!debit||debit.user_id!==root.member_id||debit.game_id!==game.id||debit.delta_piastres!==-total||receipt!==null)fail('WALLET_PAYMENT_UNVERIFIED');
  }else{
   if(typeof receipt!=='string'||!receipt.trim())fail('RECEIPT_REQUIRED');
-  // Receipt approval is the only supported imported-payment provenance. Require
-  // admin confirmation against the actual transfer and reject reused evidence.
-  const other=await db.prepare('SELECT id FROM friendly_game_participants WHERE pay_receipt_url=? AND id<>? AND (sponsor_participant_id IS NULL OR sponsor_participant_id<>?) LIMIT 1').bind(receipt,root.id,root.id).first();
-  if(other)fail('AMBIGUOUS_RECEIPT');
-  if(await db.prepare('SELECT participant_id FROM game_waitlist_refund_records WHERE receipt_url=? LIMIT 1').bind(receipt).first())fail('REFUND_PREVIOUSLY_RECORDED');
-  if(await db.prepare('SELECT participant_id FROM playza_wallet_refunds WHERE source_receipt_reference=? LIMIT 1').bind(receipt).first())fail('REFUND_PREVIOUSLY_RECORDED');
-  const claim=await db.prepare('SELECT user_id,participant_id FROM playza_runtime_receipt_claims WHERE object_key=?').bind(receipt).first();
-  if(claim&&(claim.user_id!==root.member_id||claim.participant_id!==root.id))fail('AMBIGUOUS_RECEIPT');
+  // A legacy approval alone is not evidence. Require the exact reconciled
+  // private receipt, verified digest and immutable payer-group claim.
+  provenance=await verifiedReceipt(db,root);
  }
  const verified=await db.prepare('SELECT * FROM playza_manual_match_payments WHERE participant_id=?').bind(root.id).first();
- if(verified&&(verified.status!=='approved'||verified.method!==method||verified.receipt_key!==receipt||verified.amount_piastres!==total||verified.user_id!==root.member_id||verified.game_id!==game.id||!verified.payment_reference))fail('PAYMENT_RECONCILIATION_REQUIRED');
- return {root,game,rows,total,method,verifiedReference:verified?.payment_reference??null};
+ if(verified&&(verified.status!=='approved'||verified.method!==method||verified.receipt_key!==receipt||verified.amount_piastres!==total||verified.user_id!==root.member_id||verified.game_id!==game.id||!verified.payment_reference||!provenance||verified.receipt_sha256!==provenance.sha256))fail('PAYMENT_RECONCILIATION_REQUIRED');
+ return {root,game,rows,total,method,provenance,verifiedReference:verified?.payment_reference??null};
 }
 function publicCandidate(group,requestedAt=null,admin=false){
  const {root,game,rows,total,method}=group;
@@ -108,13 +131,13 @@ export async function adminRefundCandidates(db,session){
  return {candidates,refunds:audit.results,pendingClaims:pendingClaims.results.map(c=>({participantId:c.participant_id,gameId:c.game_id,totalPiastres:c.total_piastres,claimedAt:c.claimed_at,ownedByMe:c.admin_id===session.account.id}))};
 }
 function groupGuards(db,session,group){
- const {root,game,rows,total,method}=group;
+ const {root,game,rows,total,method,provenance,verifiedReference}=group;
  return [activeSession(db,session,true),
   assert(db,"SELECT count(*) FROM friendly_games WHERE id=? AND creator_id IS ? AND status IN ('open','full') AND host_pays=0 AND game_date IS ? AND start_time IS ?",game.id,game.creator_id,game.game_date,game.start_time),
   assert(db,"SELECT CASE WHEN count(*)=? THEN 1 ELSE 0 END FROM friendly_game_participants WHERE sponsor_participant_id=?",rows.length-1,root.id),
-  ...rows.map(p=>assert(db,"SELECT count(*) FROM friendly_game_participants WHERE id=? AND game_id IS ? AND member_id IS ? AND sponsor_participant_id IS ? AND role='player' AND pay_status='approved' AND is_waitlisted=0 AND pay_method IS ? AND pay_receipt_url IS ? AND share_amount IS ? AND NOT EXISTS(SELECT 1 FROM game_waitlist_refund_records WHERE participant_id=friendly_game_participants.id)",p.id,p.game_id,p.member_id,p.sponsor_participant_id,p.pay_method,p.pay_receipt_url,p.share_amount)),
+  ...rows.map(p=>assert(db,"SELECT count(*) FROM friendly_game_participants WHERE id=? AND game_id IS ? AND member_id IS ? AND sponsor_participant_id IS ? AND role='player' AND pay_status='approved' AND is_waitlisted=0 AND pay_method IS ? AND pay_receipt_url IS ? AND share_amount IS ? AND NOT EXISTS(SELECT 1 FROM game_waitlist_refund_records WHERE participant_id=friendly_game_participants.id) AND NOT EXISTS(SELECT 1 FROM playza_wallet_refunds WHERE participant_id=friendly_game_participants.id)",p.id,p.game_id,p.member_id,p.sponsor_participant_id,p.pay_method,p.pay_receipt_url,p.share_amount)),
   assert(db,`SELECT count(*) FROM _playza_auth_users u WHERE id=? AND ${activeAccount}`,root.member_id),
-  ...(method==='wallet'?[assert(db,"SELECT count(*) FROM playza_wallet_entries WHERE user_id=? AND game_id=? AND participant_id=? AND kind='booking_debit' AND delta_piastres=?",root.member_id,game.id,root.id,-total)]:[assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM friendly_game_participants WHERE pay_receipt_url=? AND id<>? AND (sponsor_participant_id IS NULL OR sponsor_participant_id<>?)",root.pay_receipt_url,root.id,root.id)]),
+  ...(method==='wallet'?[assert(db,"SELECT count(*) FROM playza_wallet_entries WHERE user_id=? AND game_id=? AND participant_id=? AND kind='booking_debit' AND delta_piastres=?",root.member_id,game.id,root.id,-total)]:[receiptGuard(db,root,provenance),...(verifiedReference?[assert(db,"SELECT count(*) FROM playza_manual_match_payments WHERE participant_id=? AND status='approved' AND user_id=? AND game_id=? AND method=? AND receipt_key=? AND receipt_sha256=? AND amount_piastres=? AND payment_reference=?",root.id,root.member_id,game.id,method,root.pay_receipt_url,provenance.sha256,total,verifiedReference)]:[assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM playza_manual_match_payments WHERE participant_id=?",root.id)])]),
  ];
 }
 function sameClaim(claim,session,input,originalRef,reason){
@@ -126,9 +149,9 @@ export async function claimExternalRefund(db,session,input){
  const originalRef=string(input.originalPaymentReference),reason=string(input.reason,500);
  if(!originalRef||!reason)fail('PAYMENT_REFERENCE_REQUIRED',400);
  if(await db.prepare('SELECT participant_id FROM playza_wallet_refunds WHERE participant_id=?').bind(input.participantId).first())fail('ALREADY_REFUNDED');
+ const group=await verifiedGroup(db,input.participantId),{root,game,total,method}=group;
  const existing=await db.prepare('SELECT * FROM playza_wallet_external_claims WHERE participant_id=?').bind(input.participantId).first();
  if(existing){if(sameClaim(existing,session,input,originalRef,reason))return {ok:true,replayed:true};fail('EXTERNAL_REFUND_LOCKED');}
- const group=await verifiedGroup(db,input.participantId),{root,game,total,method}=group;
  if(method==='wallet')fail('WALLET_REFUND_ONLY');
  if(total!==input.confirmedAmountPiastres)fail('REFUND_AMOUNT_MISMATCH');
  if(group.verifiedReference&&originalRef!==group.verifiedReference)fail('PAYMENT_REFERENCE_MISMATCH');

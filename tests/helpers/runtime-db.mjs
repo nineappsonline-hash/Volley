@@ -49,3 +49,16 @@ export async function seedGame(db,overrides={}){
   const keys=Object.keys(game);await db.prepare(`INSERT INTO friendly_games(${keys.join(',')}) VALUES (${keys.map(()=>'?').join(',')})`).bind(...keys.map(k=>game[k])).run();
   return game;
 }
+
+// Synthetic backfill fixture: no real receipt or user data. The checksum is
+// calculated from unique fixture bytes, not invented in production.
+export async function seedReceiptProvenance(db,key,userId,participantId,digest){
+ const bytes=new TextEncoder().encode('synthetic receipt '+key);
+ const sha=digest??Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
+ await db.batch([
+   db.prepare('INSERT INTO playza_runtime_uploads(object_key,owner_id,content_type,byte_length,created_at) VALUES(?,?,?,?,?)').bind(key,userId,'image/jpeg',bytes.length,new Date().toISOString()),
+   db.prepare('INSERT INTO playza_runtime_receipt_hashes(object_key,owner_id,sha256) VALUES(?,?,?)').bind(key,userId,sha),
+   db.prepare('INSERT INTO playza_runtime_receipt_claims(object_key,participant_id,user_id) VALUES(?,?,?)').bind(key,participantId,userId)
+ ]);
+ return sha;
+}
