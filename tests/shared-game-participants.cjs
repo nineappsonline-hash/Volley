@@ -7,7 +7,7 @@ const ast = ts.createSourceFile('public-games.ts',source,ts.ScriptTarget.Latest,
 const fn = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'getGameByInviteCode');
 const js = ts.transpileModule(fn.getText(ast),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
 const helper = {};
-new Function('exports', ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/lib/games/participant-avatars.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(helper);
+new Function('exports', ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/lib/games/participant-avatars.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText)(helper);
 let requestedCode;
 let selected;
 let excluded;
