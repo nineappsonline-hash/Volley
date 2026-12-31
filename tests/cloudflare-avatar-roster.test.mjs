@@ -84,3 +84,22 @@ test('native game discovery lists published active sports only and never emits i
   const ids=await jsonOk(await call(env,'/public/games','POST',{action:'ids'}));assert.deepEqual(new Set(ids.ids),new Set([future.id,past.id]));assert.ok(!ids.ids.includes(privateGame.id));assert.ok(!ids.ids.includes(football.id));assert.ok(!ids.ids.includes(unpublished.id));
  }finally{db.close();}
 });
+
+
+test('deferred archived avatar bytes fail closed with preset fallback; copied owner-scoped object works',async()=>{
+ const {db,bucket,a,loginA,env}=await fixture();try{
+  const game=await seedGame(db,{max_players:8});
+  const participant=await add(db,game,a),path=a.id+'/archived-photo.png';
+  await db.prepare('UPDATE profiles SET avatar_url=?,avatar_id=? WHERE id=?').bind(path,'char-07',a.id).run();
+  const before=await jsonOk(await call(env,'/public/games','POST',{action:'roster',gameId:game.id}));
+  const row=before.participants.find(p=>p.id===participant);
+  assert.equal(row.avatar_id,'char-07');
+  assert.equal((await call(env,'/public/roster-avatar','POST',signedParams(row.avatar_url))).status,404);
+  assert.equal((await call(env,'/account/avatar-read','POST',{path},loginA.token)).status,404);
+  // Existing storage transfer layout and metadata, not a new production write.
+  await bucket.put('avatars/'+path,png,{httpMetadata:{contentType:'application/octet-stream'},customMetadata:{'source-sha256':'test'}});
+  const copied=await call(env,'/public/roster-avatar','POST',signedParams(row.avatar_url));assert.equal(copied.status,200);assert.equal(copied.headers.get('content-type'),'image/png');
+  assert.deepEqual(new Uint8Array(await copied.arrayBuffer()),png);
+  const own=await call(env,'/account/avatar-read','POST',{path},loginA.token);assert.equal(own.status,200);
+ }finally{db.close();}
+});
