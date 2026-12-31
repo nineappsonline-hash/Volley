@@ -68,7 +68,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
 - Native match visibility, capacity, own reminder preference, organizer score with
   pinned result and in-app recruitment alerts passed both fixture schemas. No external
   dispatch, no mutation of financial entries, no synthetic push to real accounts.
-  Actual isolated D1/API/web check pending.
+  Actual isolated D1/API visibility, capacity, opt-in, recruitment cooldown and score replay passed. Exact web build passed.
+- Password recovery requires confirmed email, revokes all outstanding reset tokens
+  after successful change and revokes old sessions. Branded bilingual reset template,
+  canonical host and Playza sender allowlist; can retain existing EMAIL_FROM secret.
+  Existing Resend team does not list Playza and has reached its domain limit.
+  No paid upgrade or DNS change made. Real sender credential and delivery test required.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.
