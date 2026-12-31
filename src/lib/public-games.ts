@@ -1,6 +1,5 @@
 import { ACTIVE_SPORTS, isActiveSport } from "@/lib/active-sports";
 import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
-import { migratedAuthFetch } from "@/lib/cloudflare/migrated-auth";
 import { cache } from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -26,6 +25,7 @@ import { loadParticipantAvatars, publicParticipant, type ParticipantIdentity, ty
 
 async function nativeGameQuery<T>(body:Record<string,unknown>,fallback:T):Promise<T>{
   try{
+    const {migratedAuthFetch}=await import("@/lib/cloudflare/migrated-auth");
     const response=await migratedAuthFetch('/public/games',{method:'POST',body});
     return response.ok?await response.json() as T:fallback;
   }catch{return fallback;}
