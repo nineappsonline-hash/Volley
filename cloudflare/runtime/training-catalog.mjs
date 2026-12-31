@@ -8,7 +8,7 @@ function arr(raw){try{const a=typeof raw==='string'?JSON.parse(raw):raw??[];retu
 function time(value){if(typeof value!=='string'||!/^([01]\d|2[0-3]):[0-5]\d(?::00(?:\.0+)?)?$/.test(value))return null;return Number(value.slice(0,2))*60+Number(value.slice(3,5));}
 const endTime=value=>value==='24:00'||value==='24:00:00'?1440:time(value);
 const overlaps=(a,b,c,d)=>a<d&&c<b;
-function candidates(v,date,start,end){
+export function candidates(v,date,start,end){
  const count=v.court_count,weekday=new Date(date+'T00:00:00Z').getUTCDay(),hours=arr(v.working_hours),blocked=arr(v.unavailable_slots),courtHours=arr(v.court_availability),dates=arr(v.blocked_dates);
  if(!Number.isInteger(count)||count<1||count>100||[hours,blocked,courtHours,dates].some(x=>!x))return [];
  const sameDay=w=>Number(w?.weekday)===weekday;

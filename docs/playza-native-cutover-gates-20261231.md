@@ -51,9 +51,15 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
 - Shop native member/guest checkout, verified image/PDF receipt, reserve/release
   stock, payment reference, staff approval/rejection/fulfillment, private order
   history and product image, product admin publish/soft-delete/stock concurrency
-  pass both structural fixtures. Actual QA pending. Source snapshot four shop
+  pass both structural fixtures. Actual isolated API and web guest checkout, cookie/CSRF,
+  receipt approval, stock restore and historical image access passed. Source snapshot four shop
   orders all expired without receipts; final delta may introduce live liabilities.
   Card settlements remain disabled and ambiguous card holds are preserved.
+- Native venue-owner direct rentals and payout recording: scoped owner/admin,
+  court-capacity conflict guards, idempotent rental requests, immutable paid entries,
+  due-date and verified manual reference gates. No transfer execution. Synthetic
+  structural tests passed; actual isolated API and frontend QA pending. Source snapshot
+  has zero direct rentals and owner payout entries.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

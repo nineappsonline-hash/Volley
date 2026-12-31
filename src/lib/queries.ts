@@ -5,6 +5,7 @@ import { fetchMyGames } from "./my-games";
 import { avatarForParticipant, loadParticipantAvatars, type PublicGameParticipant } from "@/lib/games/participant-avatars";
 
 import { ACTIVE_SPORTS } from "@/lib/active-sports";
+import {useRef} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
@@ -3222,9 +3223,11 @@ export function useDeleteAcademyPhoto() {
 // ── Venue rentals (playground sub-rentals) ────────────────
 
 export function useVenueRentals() {
+  const native=useCloudflareApplication();
   return useQuery({
     queryKey: ["venue-rentals"],
     queryFn: async () => {
+      if(native)return (await applicationRequest<{rows:VenueRental[]}>("/api/cloudflare/account/owner-rentals",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"rentals"})})).rows;
       const { data, error } = await supabase()
         .from("venue_rentals")
         .select("*, venues(name)")
@@ -3239,6 +3242,7 @@ export function useVenueRentals() {
 }
 
 export function useSaveVenueRental() {
+  const native=useCloudflareApplication(),attempt=useRef<{key:string;id:string}|null>(null);
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -3250,6 +3254,7 @@ export function useSaveVenueRental() {
       rental_date: string;
       start_time: string;
     }) => {
+      if(native){const key=JSON.stringify({id,...rental});if(attempt.current?.key!==key)attempt.current={key,id:crypto.randomUUID()};await applicationRequest("/api/cloudflare/account/owner-rentals",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"save-rental",id,...rental,requestId:attempt.current.id})});attempt.current=null;return;}
       const { error } = await supabase().rpc("save_venue_rental", {
         p_id: id ?? null,
         p_venue_id: rental.venue_id ?? null,
@@ -3273,9 +3278,11 @@ export function useSaveVenueRental() {
 }
 
 export function useDeleteVenueRental() {
+  const native=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if(native){await applicationRequest("/api/cloudflare/account/owner-rentals",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"delete-rental",id})});return;}
       const { error } = await supabase().from("venue_rentals").delete().eq("id", id);
       if (error) throw error;
     },

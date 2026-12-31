@@ -1,3 +1,4 @@
+import {ownerRentals,ownerPayouts} from './runtime/owner-rentals.mjs';
 import {uploadShopPhoto,readNativeShopPhoto} from './runtime/shop-media.mjs';
 import {adminShopPhoto} from './runtime/shop-admin.mjs';
 import {shopOrders,submitShopReceipt,readShopReceipt} from './runtime/shop-orders.mjs';
@@ -95,6 +96,8 @@ export default {
         const result=await gameChat(db,env.PLAYZA_FILES,session,request);
         return result instanceof Response?result:json(result);
       }
+      if(path==='/account/owner-rentals'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await ownerRentals(db,session,await readJson(request)));}
+      if(path==='/account/owner-payouts'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await ownerPayouts(db,session,await readJson(request)));}
       if(path==='/account/shop-photo'&&['POST','PUT'].includes(request.method)){const session=await requireSession(db,request.headers.get('x-playza-session'));return request.method==='PUT'?json(await uploadShopPhoto(db,env.PLAYZA_FILES,session,request),201):await adminShopPhoto(db,env.PLAYZA_FILES,session,await readJson(request));}
       if(path==='/account/shop'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));const input=await readJson(request);if(input.action==='receipt')return await readShopReceipt(db,env.PLAYZA_FILES,session,input);const result=await shopOrders(db,env.PLAYZA_FILES,session,input);return result instanceof Response?result:json(result);}
       if(path==='/account/shop-receipt'&&request.method==='PUT'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await submitShopReceipt(db,env.PLAYZA_FILES,session,request));}

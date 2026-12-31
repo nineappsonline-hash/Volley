@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useState } from "react";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { formatMoney, AR_NUMERIC_LOCALE } from "@/lib/constants";
@@ -13,10 +14,10 @@ import { QueryState } from "@/components/shared/query-state";
 
 type Payout = {id:string;game_title:string;venue_name:string;sport:string;start_time:string;court_number:number;hours:number;owner_name:string;owner_phone:string;due_date:string;rental_amount:number;paid_at:string|null;payment_reference:string|null;payable:boolean};
 export function CourtPayouts({ admin = false }: { admin?: boolean }) {
-  const { lang } = useI18n(); const ar = lang === "ar"; const cache = useQueryClient();
+  const { lang } = useI18n(); const ar = lang === "ar"; const native=useCloudflareApplication(); const cache = useQueryClient();
   const [references, setReferences] = useState<Record<string,string>>({});
-  const query = useQuery({queryKey:["court-payouts"],refetchInterval:30_000,queryFn:async()=>{const {data,error}=await createClient().rpc("court_payout_ledger");if(error)throw error;return (data??[]) as Payout[];}});
-  const record=useMutation({mutationFn:async(p:Payout)=>{const {error}=await createClient().rpc("record_court_payout",{p_id:p.id,p_reference:references[p.id]?.trim()});if(error)throw error;},onSuccess:()=>{cache.invalidateQueries({queryKey:["court-payouts"]});toast.success(ar?"تم تسجيل الصرف":"Payout recorded");},onError:e=>toast.error(errorMessage(e,ar?"تعذر تسجيل الصرف":"Could not record payout"))});
+  const query = useQuery({queryKey:["court-payouts"],refetchInterval:30_000,queryFn:async()=>{if(native)return (await applicationRequest<{rows:Payout[]}>("/api/cloudflare/account/owner-payouts",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"payouts"})})).rows;const {data,error}=await createClient().rpc("court_payout_ledger");if(error)throw error;return (data??[]) as Payout[];}});
+  const record=useMutation({mutationFn:async(p:Payout)=>{if(native){if(!window.confirm(ar?"أكد إن التحويل الفعلي لصاحب الملعب تم بالفعل. التسجيل لا يرسل فلوس.":"Confirm the actual transfer is already complete. This records it; it does not send money."))throw new Error("PAYOUT_CANCELLED");await applicationRequest("/api/cloudflare/account/owner-payouts",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"record-payout",id:p.id,paymentReference:references[p.id]?.trim(),expectedAmountPiastres:Math.round(Number(p.rental_amount)*100),confirmed:true})});return;}const {error}=await createClient().rpc("record_court_payout",{p_id:p.id,p_reference:references[p.id]?.trim()});if(error)throw error;},onSuccess:()=>{cache.invalidateQueries({queryKey:["court-payouts"]});toast.success(ar?"تم تسجيل الصرف":"Payout recorded");},onError:e=>{if((e as Error).message!=="PAYOUT_CANCELLED")toast.error(errorMessage(e,ar?"تعذر تسجيل الصرف":"Could not record payout"));}});
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   return <section className="space-y-4"><div><h2 className="text-xl font-bold">{ar?"مستحقات أصحاب الملاعب":"Court owner payouts"}</h2><p className="text-sm text-muted-foreground">{ar?"قيمة الإيجار كاملة من غير خصم، ومستحقة يوم الحجز. سجّل الصرف بس بعد ما تحوّل المبلغ فعلًا.":"Full rental amount, with no deductions. Payouts are due on the booking date. Record a payout only after the transfer has been made."}</p></div>
     <QueryState queries={[query]}>{null}</QueryState>
