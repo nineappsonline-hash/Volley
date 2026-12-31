@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync,sign } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
-import { googleAuthorization,readGoogleState,signGoogleState,verifiedGoogleIdentity } from '../src/lib/cloudflare/google.mjs';
+import { exchangeGoogleCode,googleAuthorization,readGoogleState,signGoogleState,verifiedGoogleIdentity } from '../src/lib/cloudflare/google.mjs';
 import { googleSession } from '../cloudflare/runtime/auth.mjs';
 import { requireSession } from '../cloudflare/runtime/security.mjs';
 import { TestD1,seedAccount } from './helpers/runtime-db.mjs';
@@ -27,7 +27,7 @@ test('Google authorization uses PKCE and signed expiring state without putting c
   const secret='state-signing-key-for-validation-only';
   const auth=await googleAuthorization({clientId,clientSecret:'validation-client-secret',redirectURI:'https://preview.example.test/api/cloudflare/google/callback',stateSecret:secret});
   const url=new URL(auth.url),state=url.searchParams.get('state'),stored=readGoogleState(auth.cookie,state,secret);
-  assert.ok(stored);assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.equal(url.searchParams.get('nonce'),stored.nonce);assert.equal(url.searchParams.has('client_secret'),false);assert.equal(url.toString().includes(stored.verifier),false);
+  assert.ok(stored);assert.deepEqual(url.searchParams.get('scope').split(' ').sort(),['email','openid','profile']);assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.equal(url.searchParams.get('nonce'),stored.nonce);assert.equal(url.searchParams.has('client_secret'),false);assert.equal(url.toString().includes(stored.verifier),false);
   assert.equal(readGoogleState(auth.cookie,'wrong-state',secret),null);
   assert.equal(readGoogleState(auth.cookie+'x',state,secret),null);
   assert.equal(readGoogleState(signGoogleState({...stored,expiresAt:Date.now()-1},secret),state,secret),null);
@@ -44,4 +44,28 @@ test('migrated Google subject keeps the same user ID and never merges accounts u
     assert.equal((await db.prepare('SELECT count(*) n FROM _playza_auth_users').first()).n,1);
     assert.equal((await db.prepare('SELECT count(*) n FROM _playza_auth_identities').first()).n,1);
   }finally{db.close();}
+});
+
+test('native fetch exchanges the code with PKCE and verifies the signed ID token',async()=>{
+  const config={clientId,clientSecret:'validation-client-secret',redirectURI:'https://preview.example.test/api/cloudflare/migrated-google/callback'};
+  const state={verifier:'validation-code-verifier',nonce};
+  const fetcher=async(url,options)=>{
+    assert.equal(url,'https://oauth2.googleapis.com/token');assert.equal(options.method,'POST');assert.equal(options.redirect,'error');
+    assert.equal(options.headers['content-type'],'application/x-www-form-urlencoded');
+    const body=new URLSearchParams(options.body);
+    assert.equal(body.get('grant_type'),'authorization_code');assert.equal(body.get('code'),'validation-code');
+    assert.equal(body.get('client_id'),clientId);assert.equal(body.get('client_secret'),config.clientSecret);
+    assert.equal(body.get('redirect_uri'),config.redirectURI);assert.equal(body.get('code_verifier'),state.verifier);
+    return Response.json({id_token:token(),access_token:'unused-test-token'});
+  };
+  const result=await exchangeGoogleCode('validation-code',state,config,{fetcher,verifier:verifier()});
+  assert.equal(result.subject,'1234567890');
+  for(const [response,expected] of [
+    [Response.json({access_token:'test'}),'GOOGLE_ID_TOKEN_MISSING'],
+    [Response.json({error:'invalid_client',error_description:'test-sensitive-detail'},{status:401}),'GOOGLE_TOKEN_INVALID_CLIENT'],
+    [Response.json({id_token:token({nonce:'wrong-nonce'})}),'GOOGLE_ID_TOKEN_NONCE_INVALID'],
+    [Response.json({id_token:token({aud:'wrong-audience'})}),'GOOGLE_ID_TOKEN_VERIFY_FAILED'],
+  ]){
+    await assert.rejects(exchangeGoogleCode('validation-code',state,config,{fetcher:async()=>response,verifier:verifier()}),{message:expected});
+  }
 });
