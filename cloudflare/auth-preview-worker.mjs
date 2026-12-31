@@ -1,3 +1,5 @@
+import {dispatchTransactionEmails} from './runtime/transaction-email.mjs';
+import {dispatchPush,queueBroadcast} from './runtime/push-dispatch.mjs';
 import {generateReminders} from './runtime/reminders.mjs';
 import {pushRegistration} from './runtime/push-registration.mjs';
 import {registerOwner} from './runtime/owner-registration.mjs';
@@ -46,7 +48,7 @@ import {readPublicMedia} from './runtime/public-media.mjs';
 
 // Scoped account API. Booking, payment, upload and signup routes are not exposed.
 export default {
-  async scheduled(_event,env,ctx){if(env.PLAYZA_NATIVE_CRON_ENABLED==='true')ctx.waitUntil(generateReminders(env.PLAYZA_DB.withSession('first-primary')));},
+  async scheduled(_event,env,ctx){if(env.PLAYZA_NATIVE_CRON_ENABLED==='true')ctx.waitUntil((async()=>{const db=env.PLAYZA_DB.withSession('first-primary');await generateReminders(db);await dispatchPush(db,env);await dispatchTransactionEmails(db,env);})());},
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (!await secretMatches(request.headers.get('x-playza-service-key'), env.RUNTIME_SERVICE_KEY)) return json({error:'NOT_FOUND'},404);
@@ -120,8 +122,9 @@ export default {
       if(path==='/account/shop'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));const input=await readJson(request);if(input.action==='receipt')return await readShopReceipt(db,env.PLAYZA_FILES,session,input);const result=await shopOrders(db,env.PLAYZA_FILES,session,input);return result instanceof Response?result:json(result);}
       if(path==='/account/shop-receipt'&&request.method==='PUT'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await submitShopReceipt(db,env.PLAYZA_FILES,session,request));}
       if(path==='/account/training-media'&&['POST','PUT'].includes(request.method)){const session=await requireSession(db,request.headers.get('x-playza-session'));return request.method==='PUT'?json(await uploadTrainingMedia(db,env.PLAYZA_FILES,session,request),201):await readTrainingMedia(db,env.PLAYZA_FILES,await readJson(request),session);}
-      if (!['POST /account/push-registration','POST /account/academy-member','POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/game-alerts','PATCH /account/game-alerts','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      if (!['POST /account/push-broadcast','POST /account/push-registration','POST /account/academy-member','POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/game-alerts','PATCH /account/game-alerts','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
+      if(path==='/account/push-broadcast')return json(await queueBroadcast(db,session,await readJson(request),env));
       if(path==='/account/push-registration')return json(await pushRegistration(db,session,await readJson(request),env));
       if(path==='/account/academy-member'){const result=await academyMember(db,env.PLAYZA_FILES,session,await readJson(request,512*1024));return result instanceof Response?result:json(result);}
       if(path==='/account/moderation')return json(await communityModeration(db,session,await readJson(request)));

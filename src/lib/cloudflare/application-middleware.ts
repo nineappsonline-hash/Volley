@@ -11,6 +11,18 @@ export async function updateApplicationSession(request:NextRequest){
  // API authorization is enforced by its route; OAuth cookies must not be
  // confused with the application's session, and callbacks must stay reachable.
  if(path.startsWith('/api/')||path.startsWith('/auth/'))return next();
+ // Vinext can stream a missing dynamic route with a 200 status. Check the
+ // exact published identifier before rendering this narrow public family.
+ const publicRecord=path.match(/^\/(p|a)\/([^/]+)\/?$/);
+ if(publicRecord&&(request.method==='GET'||request.method==='HEAD')){
+  try{
+   const q=new URL('/api/cloudflare/public-route-check',request.url);q.searchParams.set('kind',publicRecord[1]==='p'?'court':'academy');q.searchParams.set('id',decodeURIComponent(publicRecord[2]));
+   const r=await fetch(q,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+   if(r.status===404)return new NextResponse(request.method==='HEAD'?null:'<!doctype html><html lang="en"><head><meta name="robots" content="noindex"><title>Not found | Playza</title></head><body style="font-family:system-ui;padding:3rem"><h1>Page not found · الصفحة غير موجودة</h1><p><a href="/">Playza</a> · <a href="/games">Games</a> · <a href="/book-courts">Courts</a></p></body></html>',{status:404,headers:{'content-type':'text/html; charset=utf-8','x-robots-tag':'noindex','cache-control':'private, no-store'}});
+   if(!r.ok)throw new Error('PUBLIC_LOOKUP_UNAVAILABLE');
+  }catch{return new NextResponse('Service temporarily unavailable',{status:503,headers:{'cache-control':'no-store'}});}
+ }
+ 
  let session:any=null;
  if(token){
   try{

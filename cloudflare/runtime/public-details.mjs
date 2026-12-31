@@ -14,6 +14,11 @@ async function programs(db,academyId=null){
  return data;
 }
 export async function publicDetails(db,bucket,input){
+ if(input.view==='route-exists'){
+  if(input.kind==='court'&&uuid(input.id))return {exists:!!await db.prepare(`SELECT 1 ok FROM venues v WHERE v.id=? AND ${PUBLIC_VENUE}`).bind(input.id).first()};
+  if(input.kind==='academy'&&typeof input.slug==='string'&&input.slug.length<=200)return {exists:!!await db.prepare('SELECT 1 ok FROM academies WHERE slug=? AND is_public=1').bind(input.slug).first()};
+  return {exists:false};
+ }
  if(input.view==='sitemap-academies'||input.view==='sitemap-venues'){
   const after=typeof input.after==='string'?input.after:'';
   if(after&&!uuid(after))throw new ApiError(400,'INVALID_CURSOR');

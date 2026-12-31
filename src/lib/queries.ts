@@ -4701,6 +4701,7 @@ export function usePendingRentPayments() {
 // ── Broadcast push (super admin) ─────────────
 // Returns the number of subscribed devices the push was dispatched to.
 export function useSendBroadcast() {
+  const cloudflare=useCloudflareApplication();
   return useMutation({
     mutationFn: async ({
       title,
@@ -4711,6 +4712,7 @@ export function useSendBroadcast() {
       body?: string;
       link?: string | null;
     }) => {
+      if(cloudflare){return (await applicationRequest<{queued:number}>('/api/cloudflare/account/push-broadcast',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title,body:body??'',link:link??'/community',requestId:crypto.randomUUID()})})).queued;}
       const { data, error } = await supabase().rpc("send_broadcast_push", {
         p_title: title,
         p_body: body ?? "",

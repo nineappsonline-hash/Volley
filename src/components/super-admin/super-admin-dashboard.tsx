@@ -1,4 +1,6 @@
 "use client";
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
+
 
 import Link from "next/link";
 import { ArrowUpRight, Building2, Users, LandPlot, Trophy, Sparkles, Volleyball, Ticket, BarChart3, Mail, CreditCard, HandCoins, Gamepad2 } from "lucide-react";
@@ -94,6 +96,7 @@ export function SuperAdminDashboard() {
 }
 
 function Management({tab}:{tab:string|null}) {
+  const cloudflare=useCloudflareApplication();
   const { t, lang, locale } = useI18n();
   const { data: academies, isLoading } = useAllAcademies();
   const extendTrial = useExtendTrial();
@@ -172,7 +175,7 @@ function Management({tab}:{tab:string|null}) {
         body: broadcastBody.trim(),
         link: broadcastLink.trim() || null,
       });
-      toast.success(t("super_admin_broadcast_sent").replace("{n}", String(n)));
+      toast.success(cloudflare?(lang==="ar"?`تمت جدولة الإشعار لـ ${n} مستخدم؛ لم يتم تأكيد التسليم بعد.`:`Queued for ${n} users; delivery not confirmed yet.`):t("super_admin_broadcast_sent").replace("{n}", String(n)));
       setBroadcastTitle("");
       setBroadcastBody("");
       setBroadcastLink("");

@@ -1,7 +1,7 @@
 import {ApiError,sha256} from './security.mjs';
 const fail=(code,status=400)=>{throw new ApiError(status,code)};
 const allowedHosts=new Set(['fcm.googleapis.com','android.googleapis.com','updates.push.services.mozilla.com','push.services.mozilla.com','web.push.apple.com','wns.windows.com','notify.windows.com']);
-function endpoint(raw){
+export function validatePushEndpoint(raw){
  if(typeof raw!=='string'||raw.length>2048)fail('INVALID_PUSH_ENDPOINT');
  let url;try{url=new URL(raw)}catch{fail('INVALID_PUSH_ENDPOINT')}
  if(url.protocol!=='https:'||url.username||url.password||url.hash||url.port||!url.pathname||url.pathname==='/'||!(allowedHosts.has(url.hostname)||url.hostname.endsWith('.notify.windows.com')||url.hostname.endsWith('.push.apple.com')))fail('INVALID_PUSH_ENDPOINT');
@@ -13,9 +13,9 @@ const guard=(db,s)=>db.prepare("INSERT OR REPLACE INTO playza_runtime_assert(id,
 export async function pushRegistration(db,s,input,environment={}){
  const kind=input.kind,op=input.action,uid=s.account.id,now=new Date().toISOString();
  if(!['register','remove','status'].includes(op)||!['web','mobile'].includes(kind))fail('INVALID_PUSH_ACTION');
- const item=kind==='web'?endpoint(input.endpoint):token(input.token),device=await sha256(item);
+ const item=kind==='web'?validatePushEndpoint(input.endpoint):token(input.token),device=await sha256(item);
  const registered=kind==='web'?'push_subscriptions':'mobile_push_tokens',column=kind==='web'?'endpoint':'token';
- const config=kind==='web'?Boolean(environment.PLAYZA_VAPID_PUBLIC_KEY&&environment.PLAYZA_VAPID_PRIVATE_KEY&&environment.PLAYZA_VAPID_SUBJECT):Boolean(environment.PLAYZA_FCM_SERVICE_ACCOUNT);
+ const config=environment.PLAYZA_PUSH_DISPATCH_ENABLED==='true'&&Number.isFinite(Date.parse(environment.PLAYZA_PUSH_ENABLED_AT??''))&&Date.parse(environment.PLAYZA_PUSH_ENABLED_AT)<=Date.now()&&(kind==='web'?Boolean(environment.PLAYZA_VAPID_PUBLIC_KEY&&environment.PLAYZA_VAPID_PRIVATE_KEY&&environment.PLAYZA_VAPID_SUBJECT):Boolean(environment.PLAYZA_FCM_SERVICE_ACCOUNT));
  if(op==='status'){const r=await db.prepare(`SELECT 1 ok FROM ${registered} d JOIN playza_native_push_sessions p ON p.kind=? AND p.device_key=? AND p.user_id=d.user_id WHERE d.${column}=? AND d.user_id=? AND p.session_hash=?`).bind(kind,device,item,uid,s.hash).first();return {registered:!!r,deliveryConfigured:config};}
  const b=[guard(db,s)];
  if(op==='remove'){
@@ -27,7 +27,7 @@ export async function pushRegistration(db,s,input,environment={}){
   if(!['android','ios'].includes(input.platform))fail('INVALID_PLATFORM');
   b.push(db.prepare('INSERT INTO mobile_push_tokens(token,user_id,platform,updated_at) VALUES(?,?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,platform=excluded.platform,updated_at=excluded.updated_at').bind(item,uid,input.platform,now));
  }
- if(op==='register')b.push(db.prepare('INSERT INTO playza_native_push_sessions(kind,device_key,user_id,session_hash,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(kind,device_key) DO UPDATE SET user_id=excluded.user_id,session_hash=excluded.session_hash,updated_at=excluded.updated_at').bind(kind,device,uid,s.hash,now));
+ if(op==='register')b.push(db.prepare('INSERT INTO playza_native_push_sessions(kind,device_key,user_id,session_hash,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(kind,device_key) DO UPDATE SET user_id=excluded.user_id,session_hash=excluded.session_hash,updated_at=CASE WHEN playza_native_push_sessions.user_id=excluded.user_id AND playza_native_push_sessions.session_hash=excluded.session_hash THEN playza_native_push_sessions.updated_at ELSE excluded.updated_at END').bind(kind,device,uid,s.hash,now));
  try{await db.batch(b)}catch{fail('PUSH_REGISTRATION_CONFLICT',409)}
  return {registered:op==='register',deliveryConfigured:config};
 }
