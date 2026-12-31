@@ -1,3 +1,5 @@
+import {applicationPreviewEnabled} from "@/lib/cloudflare/application-mode";
+import {nativePublicDetails} from "@/lib/cloudflare/public-details";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PublicTeamDirectoryEntry, TeamGender } from "@/lib/types";
 
@@ -14,6 +16,7 @@ export type PublicSportAcademy = { name: string; slug: string; area: string | nu
  * instead of silently emitting an empty, indexable SEO page.
  */
 export async function getPublicAcademyIndex(): Promise<PublicSportAcademy[]> {
+  if(applicationPreviewEnabled())return nativePublicDetails<PublicSportAcademy[]>({view:'academy-index'});
   const { data, error } = await createAdminClient()
     .from("academies")
     .select("name, slug, area, governorate, description")
@@ -33,6 +36,7 @@ export async function getPublicAcademyIndex(): Promise<PublicSportAcademy[]> {
  * only rows belonging to public academies are returned.
  */
 export async function getPublicTeams(): Promise<PublicTeamDirectoryEntry[]> {
+  if(applicationPreviewEnabled())return nativePublicDetails<PublicTeamDirectoryEntry[]>({view:'teams'});
   type TeamRow = Omit<PublicTeamDirectoryEntry, "venue"> & {
     venue_id?: string | null;
     academy: PublicTeamDirectoryEntry["academy"] & { is_public?: boolean; slug?: string | null } | null;
@@ -146,6 +150,7 @@ export async function getPublicTeams(): Promise<PublicTeamDirectoryEntry[]> {
 
 /** Public academy cards only; no member, contact or subscription data. */
 export async function getCairoSportAcademies(sport: string): Promise<PublicSportAcademy[]> {
+  if(applicationPreviewEnabled())return nativePublicDetails<PublicSportAcademy[]>({view:'cairo-academies',sport});
   try {
     const { data, error } = await createAdminClient().from("academies")
       .select("name, slug, area, governorate, description, sports!inner(name)")

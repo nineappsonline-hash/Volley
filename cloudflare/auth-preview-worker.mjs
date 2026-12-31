@@ -3,6 +3,8 @@ import { passwordAccount, issueSession, sessionDetails, revokeSession } from './
 
 import { updateAccountProfile,usernameAvailability,accountNotifications,readAccountNotifications,accountAcademy } from './runtime/account-settings.mjs';
 import { academyViewQuery } from './academy-view-query.mjs';
+import {publicDetails,shopCatalog} from './runtime/public-details.mjs';
+import {communityMembers,readCommunityAvatar} from './runtime/community.mjs';
 import { publicCatalog } from './runtime/public-catalog.mjs';
 import { requestPasswordReset,confirmPasswordReset } from './runtime/password-recovery.mjs';
 import { registerMember } from './runtime/registration.mjs';
@@ -32,6 +34,8 @@ export default {
     if (!await secretMatches(request.headers.get('x-playza-service-key'), env.RUNTIME_SERVICE_KEY)) return json({error:'NOT_FOUND'},404);
     const db = env.PLAYZA_DB.withSession('first-primary');
     try {
+      if(path==='/public/details'&&request.method==='POST')return json(await publicDetails(db,env.PLAYZA_FILES,await readJson(request)));
+      if(path==='/catalog/shop'&&request.method==='GET')return json(await shopCatalog(db,env.PLAYZA_FILES));
       if(path==='/public/games'&&request.method==='POST')return json(await publicGamesQuery(db,await readJson(request),env.RUNTIME_SERVICE_KEY,env.PLAYZA_FILES));
       if(path==='/public/media'&&request.method==='POST')return await readPublicMedia(db,env.PLAYZA_FILES,await readJson(request));
       if(path==='/public/roster-avatar'&&request.method==='POST')return await readRosterAvatar(db,env.PLAYZA_FILES,env.RUNTIME_SERVICE_KEY,await readJson(request));
@@ -70,8 +74,10 @@ export default {
         if(path==='/account/wallet-refund-claim')return json(await claimExternalRefund(db,session,await readJson(request)));
         if(path==='/account/wallet-refund')return json(await resolveRefund(db,session,await readJson(request)));
       }
-      if (!['POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      if (!['GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
+      if(path==='/account/community')return json(await communityMembers(db,session));
+      if(path==='/account/community-avatar')return await readCommunityAvatar(db,env.PLAYZA_FILES,session,await readJson(request));
       if(path==='/account/roster')return json(await accountGameRoster(db,session,await readJson(request),env.RUNTIME_SERVICE_KEY));
       if(path==='/account/avatar-read')return await readOwnAvatar(db,env.PLAYZA_FILES,session,await readJson(request));
       if(path==='/account/avatar')return json(await uploadOwnAvatar(db,env.PLAYZA_FILES,session,request),201);

@@ -47,7 +47,7 @@ export async function uploadOwnAvatar(db,bucket,session,request){
  // longer resolve when the profile changes. Never delete archived files here.
  return {avatar_url:path,avatar_is_custom:true};
 }
-async function readAvatar(bucket,owner,path){
+export async function readAvatar(bucket,owner,path){
  if(!bucket||!ownedAvatarPath(owner,path))throw new ApiError(404,'NOT_FOUND');
  const object=await bucket.get('avatars/'+path);if(!object||typeof object.size==='number'&&object.size>MAX_BYTES)throw new ApiError(404,'NOT_FOUND');
  // A copied legacy object is trusted neither by its extension nor metadata.

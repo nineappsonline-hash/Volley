@@ -1,3 +1,6 @@
+import {applicationPreviewEnabled} from "@/lib/cloudflare/application-mode";
+import {nativePublicDetails} from "@/lib/cloudflare/public-details";
+import {cache} from "react";
 import { AnalyticsView } from "@/components/analytics/business-analytics";
 import { AcademyLogo } from "@/components/academies/academy-logo";
 import { AcademyHeroPhoto } from "@/components/academies/academy-hero-photo";
@@ -28,19 +31,16 @@ import { LangLabel } from "@/components/shared/lang-label";
 import { FollowAcademyButton } from "@/components/academies/follow-badge-button";
 import { AcademyShareButton } from "@/components/academies/academy-share";
 
+type AcademyDetail={academy:{id:string;name:string;description:string|null;country:string|null;governorate:string|null;area:string|null;lat:number|null;lng:number|null;cover_url:string|null;logo_url:string|null;is_public:boolean};sports:{id:string;name:string}[];sessions:{date:string;time:string;location:string|null}[];ratings:{id:string;rating:number;comment:string|null;created_at:string;member:{name:string|null}|null}[];photos:{id:string;photo_url:string;caption:string|null}[]};
+const nativeAcademy=cache((slug:string)=>nativePublicDetails<AcademyDetail|null>({view:'academy',slug}));
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const admin = createAdminClient();
-  const { data: academy } = await admin
-    .from("academies")
-    .select("name, description, country, governorate, area, cover_url, is_public")
-    .eq("slug", slug)
-    .eq("is_public", true)
-    .single();
+  const academy=applicationPreviewEnabled()?(await nativeAcademy(slug))?.academy:(await createAdminClient().from("academies").select("name, description, country, governorate, area, cover_url, is_public").eq("slug",slug).eq("is_public",true).single()).data;
 
   if (!academy) return { title: "Academy" };
 
@@ -87,7 +87,8 @@ export default async function PublicAcademyPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const admin = createAdminClient();
+  const details=applicationPreviewEnabled()?await nativeAcademy(slug):await (async()=>{
+    const admin = createAdminClient();
 
   const { data: academy } = await admin
     .from("academies")
@@ -96,7 +97,7 @@ export default async function PublicAcademyPage({
     .eq("is_public", true)
     .single();
 
-  if (!academy) notFound();
+  if (!academy) return null;
 
   const today = new Date().toISOString().slice(0, 10);
   const [{ data: sports }, { data: sessions }, { data: ratings }, { data: photos }] =
@@ -127,6 +128,11 @@ export default async function PublicAcademyPage({
         .eq("academy_id", academy.id)
         .order("created_at"),
     ]);
+
+  return {academy,sports:sports??[],sessions:sessions??[],ratings:ratings??[],photos:photos??[]};
+})();
+ if(!details)notFound();
+ const {academy,sports,sessions,ratings,photos}=details;
 
   const ratingCount = (ratings ?? []).length;
   const avgRating =

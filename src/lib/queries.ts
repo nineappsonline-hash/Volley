@@ -3358,9 +3358,12 @@ export function useGenerateSessions() {
 // ── Community ───────────────────────────────────────────────
 
 export function useCommunityMembers() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.communityMembers,
+    staleTime:0,refetchOnMount:'always',refetchOnWindowFocus:'always',
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:CommunityMember[]}>('/api/cloudflare/community')).rows;
       const { data, error } = await supabase()
         .from("community_members")
         .select("*")

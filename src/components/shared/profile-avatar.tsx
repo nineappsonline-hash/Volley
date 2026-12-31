@@ -27,7 +27,7 @@ export function ProfileAvatar({
   const cloudflare=useCloudflareApplication();
   const uploadedSrc = useMemo(() => {
     if (!url) return undefined;
-    if(url.startsWith("/api/cloudflare/roster-avatar?"))return url;
+    if(url.startsWith("/api/cloudflare/roster-avatar?")||url.startsWith("/api/cloudflare/community-avatar?"))return url;
     if(cloudflare)return "/api/cloudflare/avatar?v="+encodeURIComponent(url);
     const { data } = createClient()
       .storage.from("avatars")

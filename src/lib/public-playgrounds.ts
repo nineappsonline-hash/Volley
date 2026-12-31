@@ -1,3 +1,5 @@
+import {applicationPreviewEnabled} from "@/lib/cloudflare/application-mode";
+import {nativePublicDetails} from "@/lib/cloudflare/public-details";
 import { estimateHostTotal, estimateSharePrice } from "@/lib/game-costs";
 import { getBillablePlayers } from "@/lib/constants";
 import { isActiveSport } from "@/lib/active-sports";
@@ -70,6 +72,17 @@ export type PublicPlaygroundGame = {
   invite_code: string | null;
 };
 
+function nativeVenuePrice(row: Omit<PublicPlayground,'rental_cost'> & {rental_cost:number|null}):PublicPlayground {
+ const share=estimateSharePrice(row.rental_cost,1,2,row.sport?.name??"");
+ const full=estimateHostTotal(row.rental_cost,1,row.sport?.name??"");
+ return {...row,rental_cost:null,booking_price:share&&full?{per_player:share.total,full_court:full.total,minimum_players:getBillablePlayers(row.sport?.name??"",2),hours:1}:null};
+}
+type NativeVenue=Omit<PublicPlayground,'rental_cost'> & {rental_cost:number|null};
+type NativeResolved=Omit<PublicPlaygroundResolved,'venue'> & {venue:NativeVenue};
+async function nativeResolve(id:string):Promise<PublicPlaygroundResolved|null>{
+ const result=await nativePublicDetails<NativeResolved|null>({view:'venue',id});
+ return result?{...result,venue:nativeVenuePrice(result.venue)}:null;
+}
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 function getAdmin() {
@@ -94,6 +107,7 @@ export type PublicPlaygroundResolved = {
 export async function getPublicPlayground(
   id: string
 ): Promise<PublicPlayground | null> {
+  if(applicationPreviewEnabled())return (await nativeResolve(id))?.venue??null;
   const admin = getAdmin();
   if (!admin || !id) return null;
   try {
@@ -129,6 +143,7 @@ export async function getPublicPlayground(
 export async function getPublicPlaygroundGames(
   venueId: string
 ): Promise<PublicPlaygroundGame[]> {
+  if(applicationPreviewEnabled())return (await nativeResolve(venueId))?.games??[];
   const admin = getAdmin();
   if (!admin || !venueId) return [];
   try {
@@ -154,6 +169,7 @@ export async function getPublicPlaygroundGames(
 export async function getPublicPlaygroundReviews(
   venueId: string
 ): Promise<{ rating: { avg: number; count: number }; reviews: PublicPlaygroundReview[] }> {
+  if(applicationPreviewEnabled()){const result=await nativeResolve(venueId);return {rating:result?.rating??{avg:0,count:0},reviews:result?.reviews??[]};}
   const admin = getAdmin();
   if (!admin || !venueId) return { rating: { avg: 0, count: 0 }, reviews: [] };
   try {
@@ -198,6 +214,7 @@ export async function getPublicPlaygroundReviews(
 export async function resolvePublicPlayground(
   id: string
 ): Promise<PublicPlaygroundResolved | null> {
+  if(applicationPreviewEnabled())return nativeResolve(id);
   const [venue, games, reviews] = await Promise.all([
     getPublicPlayground(id),
     getPublicPlaygroundGames(id),
@@ -210,6 +227,7 @@ export async function resolvePublicPlayground(
 export type PublicCourt = Pick<PublicPlayground, "id" | "name" | "address" | "country" | "governorate" | "area" | "booking_price" | "rental_hours" | "capacity" | "court_count" | "cover_url" | "photos"> & { sport: { name: string } | null };
 
 export async function getPublicCourtDirectory(sport?: string): Promise<PublicCourt[]> {
+  if(applicationPreviewEnabled())return (await nativePublicDetails<NativeVenue[]>({view:'courts',sport:sport??null})).map(nativeVenuePrice);
   const admin = getAdmin();
   if (!admin) return [];
   const courts: PublicCourt[] = [];
