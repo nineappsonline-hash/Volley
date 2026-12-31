@@ -1,14 +1,18 @@
-import {reserveTraining,trainingPayment,rateTraining} from './training-booking.mjs';
+import {saveTrainingProgram} from './training-admin.mjs';
+import {requireAcademyPermission} from './academy-permissions.mjs';
+import {reserveTraining,trainingPayment,rateTraining,trainingReceipt} from './training-booking.mjs';
 import {trainingCatalog} from './training-catalog.mjs';
 import {ApiError,isPlatformAdmin,uuid} from './security.mjs';
 import {presentAcademyMedia} from './public-media.mjs';
 const rows=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
 export async function academyMember(db,bucket,session,input){
  const owner=session.account.id;
+ if(input.action==='save-training-program')return saveTrainingProgram(db,session,input);
+ if(input.action==='training-receipt')return trainingReceipt(db,bucket,session,input);
  if(input.action==='rate-training')return rateTraining(db,session,input);
  if(input.action==='reserve-training')return reserveTraining(db,session,input);
  if(input.action==='training-payment')return trainingPayment(db,bucket,session,{...input,action:input.operation});
- if(input.action==='training-catalog-admin'){if(!isPlatformAdmin(session.account))throw new ApiError(403,'ADMIN_REQUIRED');return trainingCatalog(db,input,Date.now(),true);}
+ if(input.action==='training-catalog-admin'){if(!isPlatformAdmin(session.account)){await requireAcademyPermission(db,session,input.academyId,'read');}return trainingCatalog(db,input,Date.now(),true);}
  if(input.action==='follows'){
   const data=await rows(db,"SELECT f.id,f.member_id,f.academy_id,f.created_at,a.id public_id,a.name,a.slug,a.description,a.cover_url,a.country,a.governorate,a.area FROM academy_follows f LEFT JOIN academies a ON a.id=f.academy_id AND a.is_public=1 WHERE f.member_id=? ORDER BY f.created_at DESC,f.id DESC LIMIT 500",owner);
   const cache=new Map();
@@ -22,8 +26,8 @@ export async function academyMember(db,bucket,session,input){
   return {ok:true};
  }
  if(input.action==='training-history'){
-  const staff=input.admin===true;if(staff&&!isPlatformAdmin(session.account))throw new ApiError(403,'ADMIN_REQUIRED');
-  const data=await rows(db,"SELECT b.id,b.program_id,b.member_id,b.kind,b.registered_on,b.expires_on,b.amount,b.details,b.status,b.hold_until,b.pay_method,b.receipt_path,b.review_note,b.reviewed_at,b.created_at,CASE WHEN EXISTS(SELECT 1 FROM playza_runtime_receipt_claims c JOIN playza_runtime_uploads u ON u.object_key=c.object_key AND u.owner_id=c.user_id JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id WHERE c.object_key=b.receipt_path AND c.participant_id=b.id AND c.user_id=b.member_id) THEN 1 ELSE 0 END receipt_verified FROM academy_training_bookings b "+(staff?"":"WHERE b.member_id=? ")+"ORDER BY b.created_at DESC,b.id DESC LIMIT 500",...(staff?[]:[owner]));
+  const staff=input.admin===true,platform=isPlatformAdmin(session.account),scope=input.academyId??null;if(staff&&!platform){if(!scope)throw new ApiError(403,'ADMIN_REQUIRED');await requireAcademyPermission(db,session,scope,'finance');}
+  const data=await rows(db,"SELECT b.id,b.program_id,b.member_id,b.kind,b.registered_on,b.expires_on,b.amount,b.details,b.status,b.hold_until,b.pay_method,b.receipt_path,b.review_note,b.reviewed_at,b.created_at,CASE WHEN EXISTS(SELECT 1 FROM playza_runtime_receipt_claims c JOIN playza_runtime_uploads u ON u.object_key=c.object_key AND u.owner_id=c.user_id JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id WHERE c.object_key=b.receipt_path AND c.participant_id=b.id AND c.user_id=b.member_id) THEN 1 ELSE 0 END receipt_verified FROM academy_training_bookings b "+(staff?(scope?"WHERE EXISTS(SELECT 1 FROM academy_training_programs p WHERE p.id=b.program_id AND p.academy_id=?) ":""):"WHERE b.member_id=? ")+"ORDER BY b.created_at DESC,b.id DESC LIMIT 500",...(staff?(scope?[scope]:[]):[owner]));
   return {rows:data.map(({receipt_path,receipt_verified,details,...b})=>{
    let info;try{info=JSON.parse(details)}catch{info=null}
    if(!info||typeof info!=='object'||Array.isArray(info))info={};

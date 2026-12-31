@@ -8,7 +8,7 @@ const id=()=>crypto.randomUUID(),png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAA
 test('native training reservation atomic capacity, replay, verified receipt, staff review and rating',async()=>{
  const db=new TestD1(),bucket=new TestR2(),env={PLAYZA_DB:db,PLAYZA_FILES:bucket,RUNTIME_SERVICE_KEY:TEST_KEY,PLAYZA_NATIVE_MATCH_ENABLED:'true',PLAYZA_WALLET_PREVIEW_ENABLED:'true'};
  try{
- db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0014_native_training.sql',import.meta.url),'utf8'));
+ for(const file of ['0014_native_training.sql','0015_native_training_ledger.sql'])db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+file,import.meta.url),'utf8'));
  const [a,b,c,admin]=await Promise.all([seedAccount(db),seedAccount(db),seedAccount(db),seedAccount(db,{email:'mo.dowaik@gmail.com'})]);
  for(const u of [a,b,c,admin])await db.prepare("UPDATE profiles SET role='member',is_active=1,gender='male',birth_date='2000-01-01' WHERE id=?").bind(u.id).run();
  const [aa,bb,cc,adm]=await Promise.all([a,b,c,admin].map(x=>issueSession(db,{userId:x.id,verifiedHash:x.encrypted_password})));
@@ -32,14 +32,20 @@ test('native training reservation atomic capacity, replay, verified receipt, sta
  const payment={action:'training-payment',operation:'submit',bookingId:x.booking.id,method:'instapay',receiptKey:uploaded.key,expectedAmountPiastres:10000};
  await check(await req(bb.token,payment),404);await check(await req(aa.token,{...payment,expectedAmountPiastres:1}),400);
  await check(await req(aa.token,payment));await check(await req(aa.token,payment));
+ await db.prepare("UPDATE profiles SET academy_id=? WHERE id=?").bind(academy,c.id).run();
+ await db.prepare("INSERT INTO academy_staff(academy_id,profile_id,role,active) VALUES(?,?,'finance',1)").bind(academy,c.id).run();
+ await check(await req(bb.token,{action:'training-receipt',bookingId:x.booking.id}),404);
+ const photo=await req(cc.token,{action:'training-receipt',bookingId:x.booking.id});assert.equal(photo.status,200);assert.deepEqual(new Uint8Array(await photo.arrayBuffer()),png);
+ assert.equal((await check(await req(cc.token,{action:'training-history',admin:true,academyId:academy}))).rows.length,2);
  const other=await check(await req(bb.token,png,'/account/match-receipt','PUT'),201);
  await check(await req(bb.token,{...payment,bookingId:y.booking.id,receiptKey:other.key}),409);
  // A different receipt upload in any payment domain may not reuse the same digest.
  await assert.rejects(()=>db.prepare('INSERT INTO playza_runtime_receipt_claims(object_key,participant_id,user_id) VALUES(?,?,?)').bind(other.key,id(),b.id).run(),/RECEIPT_ALREADY_CLAIMED/);
  await check(await req(aa.token,{action:'training-payment',operation:'cancel',bookingId:x.booking.id}),409);
  const review={action:'training-payment',operation:'approve',bookingId:x.booking.id,paymentReference:'fixture-transfer-1',expectedAmountPiastres:10000,note:'verified fixture'};
- await check(await req(aa.token,review),404);await check(await req(adm.token,{...review,paymentReference:''}),400);await check(await req(adm.token,review));await check(await req(adm.token,review));
+ await check(await req(aa.token,review),404);await check(await req(adm.token,{...review,paymentReference:''}),400);await check(await req(cc.token,review));await check(await req(cc.token,review));
  const history=await check(await req(aa.token,{action:'training-history'}));assert.equal(history.rows[0].status,'approved');assert.equal(history.rows[0].receipt_path,uploaded.key);
+ assert.equal((await db.prepare("SELECT count(*) n FROM academy_member_ledger WHERE booking_id=? AND kind='payment' AND amount=100").bind(x.booking.id).first()).n,1);
  await check(await req(bb.token,{action:'training-payment',operation:'cancel',bookingId:y.booking.id}));
  const z=await check(await req(cc.token,{...reserve,requestId:id()}));assert.equal(z.booking.status,'awaiting_payment');
  await check(await req(aa.token,{action:'rate-training',bookingId:x.booking.id,rating:5}),409);

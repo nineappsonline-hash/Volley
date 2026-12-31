@@ -1,3 +1,4 @@
+import {requireAcademyPermission,academyPermissionGuard} from './academy-permissions.mjs';
 import {ApiError,uuid,sha256,isPlatformAdmin} from './security.mjs';
 import {cairoStart,piastres} from './games.mjs';
 import {trainingCatalog} from './training-catalog.mjs';
@@ -87,7 +88,9 @@ export async function trainingPayment(db,bucket,session,input){
  const owner=session.account.id,{bookingId,action}=input;if(!uuid(bookingId)||!['cancel','submit','approve','reject'].includes(action))fail('INVALID_TRAINING_PAYMENT',400);
  const b=await db.prepare('SELECT * FROM academy_training_bookings WHERE id=?').bind(bookingId).first();
  const review=action==='approve'||action==='reject';
- if(!b||!(review?isPlatformAdmin(session.account):b.member_id===owner))fail('NOT_FOUND',404);
+ if(!b||(!review&&b.member_id!==owner))fail('NOT_FOUND',404);
+ const program=review?await db.prepare('SELECT academy_id FROM academy_training_programs WHERE id=?').bind(b.program_id).first():null;
+ if(review){if(!program)fail('NOT_FOUND',404);try{await requireAcademyPermission(db,session,program.academy_id,'finance')}catch{fail('NOT_FOUND',404);}}
  const amount=piastres(b.amount),now=new Date().toISOString();
  if(action==='cancel'){
   if(b.status==='cancelled')return {ok:true};if(b.status!=='awaiting_payment'||b.receipt_path)fail('TRAINING_PAYMENT_RECONCILIATION_REQUIRED');
@@ -113,12 +116,14 @@ export async function trainingPayment(db,bucket,session,input){
  if(b.status!=='submitted'||!b.receipt_path||!['instapay','e_wallet'].includes(b.pay_method))fail('TRAINING_PAYMENT_RECONCILIATION_REQUIRED');
  const meta=await proof(db,bucket,b,b.receipt_path);
  if(prior&&(prior.status!=='pending'||prior.receipt_sha256!==meta.sha256||prior.receipt_key!==b.receipt_path||prior.user_id!==b.member_id||prior.amount_piastres!==amount||prior.method!==b.pay_method))fail('TRAINING_PAYMENT_RECONCILIATION_REQUIRED');
- const commands=[guard(db,session,true),paymentGuard(db,b),noCard(db,b),proofGuard(db,b,b.receipt_path,meta),
+ const commands=[academyPermissionGuard(db,session,program.academy_id,"finance"),
+ assert(db,"SELECT count(*) FROM academy_training_programs WHERE id=? AND academy_id=?",b.program_id,program.academy_id),paymentGuard(db,b),noCard(db,b),proofGuard(db,b,b.receipt_path,meta),
  assert(db,'SELECT count(*) FROM playza_runtime_receipt_claims WHERE object_key=? AND participant_id=? AND user_id=?',b.receipt_path,b.id,b.member_id),
  assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM playza_runtime_receipt_claims c JOIN playza_runtime_receipt_hashes h ON h.object_key=c.object_key WHERE h.sha256=? AND (c.participant_id<>? OR c.user_id<>? OR c.object_key<>?)",meta.sha256,b.id,b.member_id,b.receipt_path)];
  if(!prior)commands.push(db.prepare("INSERT INTO playza_native_training_payments(booking_id,user_id,receipt_key,receipt_sha256,method,amount_piastres,status,created_at) VALUES(?,?,?,?,?,?,'pending',?)").bind(b.id,b.member_id,b.receipt_path,meta.sha256,b.pay_method,amount,b.created_at??now));
  commands.push(db.prepare('UPDATE playza_native_training_payments SET status=?,reviewed_at=?,reviewer_id=?,payment_reference=?,review_reason=? WHERE booking_id=?').bind(status,now,owner,action==='approve'?reference:null,note||null,b.id),
  db.prepare('UPDATE academy_training_bookings SET status=?,review_note=?,reviewed_by=?,reviewed_at=? WHERE id=?').bind(status,note||null,owner,now,b.id),
+ ...(action==='approve'?[assert(db,"SELECT count(*) FROM academy_member_ledger WHERE academy_id=? AND member_id=? AND booking_id=? AND kind='payment' AND round(amount*100)=?",program.academy_id,b.member_id,b.id,amount)]:[]),
  db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,is_read,created_at) VALUES(?,?,'training_payment',?,?,'/academy-bookings',0,?)").bind(crypto.randomUUID(),b.member_id,action==='approve'?'Training booking approved':'Training payment rejected',action==='approve'?'Your training reservation is confirmed.':note,now));
  try{await db.batch(commands)}catch{fail('TRAINING_REVIEW_CONFLICT')}return {ok:true};
 }
@@ -132,4 +137,15 @@ export async function rateTraining(db,session,input){
   db.prepare('UPDATE training_ratings SET rating=? WHERE program_id=? AND member_id=?').bind(rating,b.program_id,owner),
   db.prepare('INSERT INTO training_ratings(program_id,member_id,rating) SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM training_ratings WHERE program_id=? AND member_id=?)').bind(b.program_id,owner,rating,b.program_id,owner)
  ])}catch{fail('TRAINING_RATING_CONFLICT')}return {ok:true};
+}
+export async function trainingReceipt(db,bucket,session,input){
+ if(!uuid(input.bookingId))fail('NOT_FOUND',404);
+ const b=await db.prepare('SELECT b.*,p.academy_id FROM academy_training_bookings b JOIN academy_training_programs p ON p.id=b.program_id WHERE b.id=?').bind(input.bookingId).first();
+ if(!b||!b.receipt_path)fail('NOT_FOUND',404);
+ if(b.member_id!==session.account.id){try{await requireAcademyPermission(db,session,b.academy_id,'finance')}catch{fail('NOT_FOUND',404)}}
+ const meta=await proof(db,bucket,b,b.receipt_path),claimed=await db.prepare('SELECT 1 ok FROM playza_runtime_receipt_claims WHERE object_key=? AND participant_id=? AND user_id=?').bind(b.receipt_path,b.id,b.member_id).first();if(!claimed)fail('NOT_FOUND',404);
+ const object=await bucket.get(b.receipt_path);if(!object)fail('NOT_FOUND',404);
+ const bytes=typeof object.arrayBuffer==='function'?new Uint8Array(await object.arrayBuffer()):object.body instanceof Uint8Array?object.body:null;
+ if(!bytes||await sha256(bytes)!==meta.sha256)fail('RECEIPT_RECONCILIATION_REQUIRED');
+ return new Response(bytes,{headers:{'content-type':meta.content_type,'cache-control':'private, no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'",'referrer-policy':'no-referrer','content-disposition':'inline'}});
 }

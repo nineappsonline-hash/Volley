@@ -42,8 +42,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   rating, replay, court capacity and cross-domain receipt/reference guards now
   pass both structural test schemas. Legacy submitted training receipts have a
   separate offline exact-owner reconciliation script; apply before 0014 guards.
-  Actual isolated deployment/browser verification and program administration
-  remain release gates. Never change a real payment status during testing.
+  Actual isolated trial, receipt submit and verified staff approval passed,
+  and exact web build succeeded. Academy ledger/payment once-only, scoped manager
+  program creation/terms lock/pause, finance receipt access, upload and published
+  read of private R2 training media pass both structural tests. Full-size media
+  and owner workspace/academy creation still require actual QA and parity. Never
+  change a real payment status during testing.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

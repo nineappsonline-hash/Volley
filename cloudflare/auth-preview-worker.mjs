@@ -1,3 +1,4 @@
+import {uploadTrainingMedia,readTrainingMedia} from './runtime/training-media.mjs';
 import {academyMember} from './runtime/academy-member.mjs';
 import {communityModeration} from './runtime/moderation.mjs';
 import {gameChat} from './runtime/game-chat.mjs';
@@ -38,6 +39,7 @@ export default {
     if (!await secretMatches(request.headers.get('x-playza-service-key'), env.RUNTIME_SERVICE_KEY)) return json({error:'NOT_FOUND'},404);
     const db = env.PLAYZA_DB.withSession('first-primary');
     try {
+      if(path==='/public/training-media'&&request.method==='POST')return await readTrainingMedia(db,env.PLAYZA_FILES,await readJson(request));
       if(path==='/public/details'&&request.method==='POST')return json(await publicDetails(db,env.PLAYZA_FILES,await readJson(request)));
       if(path==='/catalog/shop'&&request.method==='GET')return json(await shopCatalog(db,env.PLAYZA_FILES));
       if(path==='/public/games'&&request.method==='POST')return json(await publicGamesQuery(db,await readJson(request),env.RUNTIME_SERVICE_KEY,env.PLAYZA_FILES));
@@ -87,9 +89,10 @@ export default {
         const result=await gameChat(db,env.PLAYZA_FILES,session,request);
         return result instanceof Response?result:json(result);
       }
+      if(path==='/account/training-media'&&['POST','PUT'].includes(request.method)){const session=await requireSession(db,request.headers.get('x-playza-session'));return request.method==='PUT'?json(await uploadTrainingMedia(db,env.PLAYZA_FILES,session,request),201):await readTrainingMedia(db,env.PLAYZA_FILES,await readJson(request),session);}
       if (!['POST /account/academy-member','POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
-      if(path==='/account/academy-member')return json(await academyMember(db,env.PLAYZA_FILES,session,await readJson(request)));
+      if(path==='/account/academy-member'){const result=await academyMember(db,env.PLAYZA_FILES,session,await readJson(request));return result instanceof Response?result:json(result);}
       if(path==='/account/moderation')return json(await communityModeration(db,session,await readJson(request)));
       if(path==='/account/community')return json(await communityMembers(db,session));
       if(path==='/account/community-avatar')return await readCommunityAvatar(db,env.PLAYZA_FILES,session,await readJson(request));

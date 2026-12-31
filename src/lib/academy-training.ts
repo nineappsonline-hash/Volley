@@ -19,9 +19,10 @@ export type TrainingBooking = {
  hold_until: string; receipt_path: string | null; pay_method: string | null; review_note: string | null;
  details: { program: string; academy: string; academy_slug: string; sport: string; playground: string; address: string | null; member: string; sessions: TrainingSlot[] };
 };
-export function useTrainingPrograms(academyId?: string) {
+export function useTrainingPrograms(academyId?: string, admin=false) {
  const native=useCloudflareApplication();
- return useQuery({ queryKey: ["academy-training-programs", academyId ?? "all"], queryFn: async () => {
+ return useQuery({ queryKey: ["academy-training-programs", academyId ?? "all",admin], queryFn: async () => {
+  if(native&&admin)return (await nativeTrainingAction<{rows:TrainingProgram[]}>("training-catalog-admin",{academyId:academyId??null})).rows;
   if(native)return (await applicationRequest<{rows:TrainingProgram[]}>("/api/cloudflare/training-catalog"+(academyId?"?academyId="+encodeURIComponent(academyId):""))).rows;
   const {data,error} = await createClient().rpc("academy_training_catalog", {p_academy_id: academyId ?? null});
   if(error) throw error; return data as TrainingProgram[];

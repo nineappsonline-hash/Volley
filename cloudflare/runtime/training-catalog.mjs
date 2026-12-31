@@ -1,3 +1,4 @@
+import {publicTrainingMedia} from './training-media.mjs';
 import {ApiError,uuid} from './security.mjs';
 import {cairoStart} from './games.mjs';
 const rows=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
@@ -62,6 +63,6 @@ export async function trainingCatalog(db,input,now=Date.now(),admin=false,intern
   // or location rules. Migrated active program media is currently empty;
   // verified storage mapping is required before enabling any image references.
   const {court_count,working_hours,unavailable_slots,blocked_dates,court_availability,media,...info}=p;
-  return {...info,active:!!p.active,schedule,media:[],slots,...(internal?{venueGuard:{court_count,working_hours,unavailable_slots,blocked_dates,court_availability},rawSchedule:p.schedule}:{})};
+  return {...info,active:!!p.active,schedule,media:publicTrainingMedia(media),slots,...(internal?{venueGuard:{court_count,working_hours,unavailable_slots,blocked_dates,court_availability},rawSchedule:p.schedule}:{})};
  })};
 }
