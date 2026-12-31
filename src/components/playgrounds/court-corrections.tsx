@@ -64,12 +64,12 @@ export function CourtCorrectionsDialog({ venue, open, onOpenChange }: { venue: V
   }, onError: error => toast.error(errorMessage(error, t("common_error"))) });
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
-    if (Array.from(files).some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024)) {
-      toast.error(ar ? "اختر صور JPG أو PNG أو WebP بحجم أقل من 10 ميجابايت" : "Choose JPG, PNG or WebP images under 10 MB"); return;
+    if (Array.from(files).some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > (cloudflare ? 4 : 10) * 1024 * 1024)) {
+      toast.error(ar ? `اختر صور JPG أو PNG أو WebP بحجم أقل من ${cloudflare ? 4 : 10} ميجابايت` : `Choose JPG, PNG or WebP images under ${cloudflare ? 4 : 10} MB`); return;
     }
     setUploading(true);
     try {
-      if(cloudflare){const urls=[];for(const file of Array.from(files))urls.push(await uploadSignupCourtPhoto(file));setDraft(current=>({...current,photos:[...current.photos,...urls]}));return;}
+      if(cloudflare){const urls:string[]=[];for(const file of Array.from(files))urls.push(await uploadSignupCourtPhoto(file));setDraft(current=>({...current,photos:[...current.photos,...urls]}));return;}
       const client = createClient(); const { data: { user } } = await client.auth.getUser();
       if (!user) throw new Error(ar ? "يرجى تسجيل الدخول" : "Please sign in");
       const urls: string[] = [];
