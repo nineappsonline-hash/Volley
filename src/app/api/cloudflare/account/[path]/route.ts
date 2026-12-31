@@ -7,7 +7,7 @@ export const runtime='nodejs';
 async function handle(request:NextRequest,{params}:{params:{path:string}}){try{
  const route=request.method+' '+params.path;
  const walletRoute=['GET wallet','POST wallet-book','POST wallet-cancel-request','GET wallet-refunds','POST wallet-refund-claim','POST wallet-refund'].includes(route);
- const matchRoute=['POST match-book','POST match-pay','POST match-leave','PUT match-receipt','GET match-receipt','GET match-review','POST match-review','GET match-admin','POST match-admin-remove','POST match-admin-add','POST match-cancel'].includes(route);
+ const matchRoute=['POST match-create','POST match-quote','POST match-rent-quote','POST match-rent','POST match-book','POST match-pay','POST match-leave','PUT match-receipt','GET match-receipt','GET match-review','POST match-review','GET match-admin','POST match-admin-remove','POST match-admin-add','POST match-cancel'].includes(route);
  if(matchRoute&&!nativeMatchEnabled())throw new RuntimeError(404,'NOT_FOUND');
  if(walletRoute&&!walletPreviewEnabled())throw new RuntimeError(404,'NOT_FOUND');
  if(!applicationPreviewEnabled()||(!walletRoute&&!matchRoute&&!['GET context','GET games','GET my-games','GET academy','GET member-roster','GET member-session-costs','GET history','GET venues','GET admin-stats','GET admin-orders','POST games/join','POST games/leave','GET notifications','GET username','PATCH profile','POST notifications-read'].includes(route)))throw new RuntimeError(404,'NOT_FOUND');

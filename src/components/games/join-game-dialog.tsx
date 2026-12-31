@@ -83,6 +83,8 @@ export function JoinGameDialog({
   const { t, lang } = useI18n();
   const cloudflare=useCloudflareApplication();
   const requestId=useRef<string|null>(null);
+  const [nativeRentQuote,setNativeRentQuote]=useState<number|null>(null);
+  const [rentQuoteError,setRentQuoteError]=useState(false);
   const [walletBalance,setWalletBalance]=useState<number|null>(null);
   const join = useJoinFriendlyGame();
   const pay = usePayGameShare();
@@ -114,6 +116,7 @@ export function JoinGameDialog({
   }, [open]);
   useEffect(()=>{if(!open||!cloudflare||mode!=="join"||game.host_pays)return;let alive=true;applicationRequest<{balancePiastres:number}>("/api/cloudflare/account/wallet").then(x=>{if(alive)setWalletBalance(x.balancePiastres);}).catch(()=>{});return()=>{alive=false;};},[open,cloudflare,mode,game.host_pays]);
 
+  useEffect(()=>{setNativeRentQuote(null);setRentQuoteError(false);if(!open||!cloudflare||!isRent)return;let alive=true;applicationRequest<{amountPiastres:number}>("/api/cloudflare/account/match-rent-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({gameId:game.id})}).then(q=>{if(alive)setNativeRentQuote(q.amountPiastres/100);}).catch(()=>{if(alive)setRentQuoteError(true);});return()=>{alive=false;};},[open,cloudflare,isRent,game.id]);
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -123,7 +126,7 @@ export function JoinGameDialog({
   const uploadReceipt = async (file: File) => {
     setUploading(true);
     try {
-      if(cloudflare){if(isRent||(isPay&&game.host_pays))throw new Error("Payment requires native reconciliation.");setReceiptUrl(await uploadNativeMatchReceipt(file));return;}
+      if(cloudflare){setReceiptUrl(await uploadNativeMatchReceipt(file));return;}
       const supabase=createClient();
       const {
         data: { user },
@@ -155,7 +158,7 @@ export function JoinGameDialog({
   };
 
   const amount = isRent
-    ? (rentRemaining ?? 0)
+    ? (cloudflare?(nativeRentQuote??0):(rentRemaining??0))
     : game.host_pays
       ? mode === "pay"
         ? game.host_total ?? 0
@@ -167,7 +170,7 @@ export function JoinGameDialog({
   const noPlaces = mode === "join" && (game.status === "full" || (game.max_players != null && game.participants_count != null && game.participants_count + 1 + guests.length > game.max_players));
 
   const submit = async () => {
-    if (noPlaces || submissionLock.current || busy || uploading) return;
+    if (noPlaces || submissionLock.current || busy || uploading || (isRent&&cloudflare&&!(nativeRentQuote&&nativeRentQuote>0))) return;
     if (!isFree && (!payMethod || (payMethod!=="wallet"&&!receiptUrl))) return;
     submissionLock.current = true;
     if (isFree) {
@@ -207,7 +210,7 @@ export function JoinGameDialog({
         await rentPay.mutateAsync({
           gameId: game.id,
           payMethod:payMethod==="wallet"?null:payMethod,
-          payReceiptUrl: receiptUrl,
+          payReceiptUrl: receiptUrl,expectedAmountPiastres:Math.round(amount*100),
         });
         toast.success(t("games_rent_submitted"));
       } else {
@@ -255,6 +258,7 @@ export function JoinGameDialog({
   const stepTitle = isRent ? t("games_rent_title") : isPay ? t("games_share_pay_title") : isFree
     ? t("games_free_join_title") : isArabic ? "احجز مكانك" : "Secure your spot";
 
+  if(cloudflare&&isRent&&(nativeRentQuote===null||nativeRentQuote===0))return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{stepTitle}</DialogTitle><DialogDescription>{rentQuoteError?(isArabic?'تعذر تأكيد باقي المبلغ. ما تعملش تحويل؛ تواصل مع الدعم لو كنت دفعت.':'Unable to verify the balance. Do not transfer; contact support if you have paid.'):nativeRentQuote===0?(isArabic?'تم تغطية المبلغ المطلوب.':'The required amount is covered.'):(isArabic?'بنتأكد من المبلغ المتبقي.':'Verifying the remaining amount.')}</DialogDescription></DialogHeader><Button onClick={()=>onOpenChange(false)}>{isArabic?'إغلاق':'Close'}</Button></DialogContent></Dialog>;
   return (
     <Dialog open={open && !submitted} onOpenChange={value => { if (!busy && !submissionLock.current) onOpenChange(value); }}>
       <DialogContent className="!flex max-h-[94dvh] w-[calc(100%_-_1rem)] flex-col gap-0 overflow-hidden rounded-2xl border border-white/15 bg-[#003c33] p-0 text-white shadow-[0_20px_80px_rgba(0,30,24,.25)] sm:max-w-[460px] [&>button]:end-4 [&>button]:start-auto [&>button]:top-4 [&>button]:grid [&>button]:h-9 [&>button]:w-9 [&>button]:place-items-center [&>button]:rounded-full [&>button]:bg-white/10 [&>button]:text-white [&>button]:opacity-100 [&>button]:hover:bg-white/20">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCloudflareApplication, applicationRequest } from "@/lib/cloudflare/application-client";
 import { gameCreationSport } from "@/lib/game-creation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -68,6 +69,8 @@ export function CreateGameDialog({
   initialSport?: string;
 }) {
   const { t, lang } = useI18n();
+  const cloudflare = useCloudflareApplication();
+  const [requestId,setRequestId]=useState(()=>crypto.randomUUID());
   const isPro = memberPlan === "premium";
   const create = useCreateFriendlyGame();
   const pay = usePayGameShare();
@@ -93,7 +96,7 @@ export function CreateGameDialog({
   });
 
   useEffect(() => {
-    if (initialPlayground) return;
+    if (initialPlayground || cloudflare) return;
     let stale = false;
     (async () => {
       try {
@@ -114,7 +117,7 @@ export function CreateGameDialog({
     return () => {
       stale = true;
     };
-  }, [initialPlayground]);
+  }, [initialPlayground,cloudflare]);
 
   const locatedPlaygrounds = useMemo(() => {
     const { country, governorate, area } = pickLocation;
@@ -153,6 +156,7 @@ export function CreateGameDialog({
 
   useEffect(() => {
     if (open) {
+      setRequestId(crypto.randomUUID());
       setTitle("");
       setSport(initialPlayground?.sport?.name ?? gameCreationSport(initialSport) ?? "");
       setPlaygroundId(initialPlayground?.id ?? "");
@@ -287,7 +291,8 @@ export function CreateGameDialog({
       return;
     }
     try {
-      const id = await create.mutateAsync({
+      const result = await create.mutateAsync({
+        requestId,
         title: title.trim(),
         sport,
         playgroundId: selectedPlayground.id,
@@ -305,6 +310,8 @@ export function CreateGameDialog({
         max_age: max,
         hostPays,
       });
+      const id = result.id;
+      if(cloudflare){if(result.amount==null||result.remaining==null)throw new Error('PRICE_UNAVAILABLE');setCreatedGame({id,amount:result.amount,remaining:result.remaining,inviteCode:result.inviteCode});return;}
       let amount = 20;
       let remaining = 0;
       try {
@@ -339,7 +346,7 @@ export function CreateGameDialog({
 
   const cancelCreatedGame = async (gameId: string) => {
     try {
-      await createClient().rpc("cancel_friendly_game", { p_game_id: gameId });
+      if(cloudflare)await applicationRequest("/api/cloudflare/account/match-cancel",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({gameId})});else await createClient().rpc("cancel_friendly_game", { p_game_id: gameId });
     } catch {
       /* best effort — the draft is already created */
     }
@@ -349,7 +356,7 @@ export function CreateGameDialog({
     const gameId = createdGame?.id;
     if (!gameId) return;
     try {
-      await pay.mutateAsync({ gameId, payMethod, payReceiptUrl });
+      await pay.mutateAsync({ gameId, payMethod, payReceiptUrl, expectedAmountPiastres:Math.round((createdGame?.amount??0)*100) });
       toast.success(t("games_share_submitted"));
       if (hostPays || (createdGame?.remaining ?? 0) <= 0) {
         setCreatedGame(null);
@@ -367,7 +374,7 @@ export function CreateGameDialog({
     const gameId = createdGame?.id;
     if (!gameId) return;
     try {
-      await rentPay.mutateAsync({ gameId, payMethod, payReceiptUrl });
+      await rentPay.mutateAsync({ gameId, payMethod, payReceiptUrl, expectedAmountPiastres:Math.round((createdGame?.remaining??0)*100) });
       toast.success(t("games_rent_submitted"));
       setCreatedGame(null);
       onOpenChange(false);
@@ -392,7 +399,7 @@ export function CreateGameDialog({
   return (
     <>
     <Dialog open={open} onOpenChange={(next) => {
-        if (!next && createdGame && !pay.isPending && !sharePaid) {
+        if (!next && createdGame && !pay.isPending && !sharePaid && !cloudflare) {
           void cancelCreatedGame(createdGame.id);
           setCreatedGame(null);
         }
@@ -419,6 +426,7 @@ export function CreateGameDialog({
                 </span>
               </div>
               <GameSharePayment
+                key="rent"
                 cardTarget={{kind:"rent",targetId:createdGame.id}}
                 amount={createdGame.remaining}
                 label={t("games_rent_label")}
@@ -429,6 +437,7 @@ export function CreateGameDialog({
             </>
           ) : (
             <GameSharePayment
+              key="organizer"
               cardTarget={{kind:"share",targetId:createdGame.id}}
               amount={createdGame.amount}
               label={hostPays ? t("games_host_pays") : t("games_share_per_player")}
@@ -675,7 +684,7 @@ export function CreateGameDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="once">{t("community_once")}</SelectItem>
-                <SelectItem value="weekly" disabled={!isPro}>
+                <SelectItem value="weekly" disabled={!isPro || cloudflare}>
                   {t("community_weekly")}
                   {!isPro && ` · ${t("mplan_tier_pro")}`}
                 </SelectItem>

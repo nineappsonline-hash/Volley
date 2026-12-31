@@ -3564,6 +3564,7 @@ export function useCreateFriendlyGame() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
+      requestId?: string;
       title: string;
       sport: string;
       playgroundId?: string | null;
@@ -3585,7 +3586,7 @@ export function useCreateFriendlyGame() {
       max_age?: number | null;
       hostPays?: boolean;
     }) => {
-      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
+      if(cloudflare)return await applicationRequest<{id:string;amount:number;remaining:number;inviteCode:string|null}>('/api/cloudflare/account/match-create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...input,requestId:input.requestId??crypto.randomUUID()})});
       if (!input.playgroundId) throw new Error("Select a playground listed on Playza.");
       const { data, error } = await supabase().rpc("create_friendly_game", {
         p_title: input.title,
@@ -3610,7 +3611,7 @@ export function useCreateFriendlyGame() {
         p_host_pays: input.hostPays ?? false,
       });
       if (error) throw error;
-      return data as string;
+      return {id:data as string,amount:null,remaining:null,inviteCode:null};
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
@@ -3702,8 +3703,9 @@ export function usePayRentRemaining() {
       gameId: string;
       payMethod: "instapay" | "e_wallet" | null;
       payReceiptUrl: string;
+      expectedAmountPiastres?: number;
     }) => {
-      if(cloudflare)throw new Error('Court rent payment requires native migration.');
+      if(cloudflare){const result=await applicationRequest<{amount:number}>('/api/cloudflare/account/match-rent',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId:input.gameId,paymentMethod:input.payMethod,receiptKey:input.payReceiptUrl,expectedAmountPiastres:input.expectedAmountPiastres})});return result.amount;}
       const { data, error } = await supabase().rpc("pay_rent_remaining", {
         p_game_id: input.gameId,
         p_pay_method: input.payMethod,

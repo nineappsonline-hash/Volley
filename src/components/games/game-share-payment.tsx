@@ -17,6 +17,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { E_WALLET_NUMBER, INSTAPAY_LINK, formatMoney } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
+import {uploadNativeMatchReceipt} from "@/lib/cloudflare/match-receipt-client";
 import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 
 type PayMethod = "instapay" | "e_wallet";
@@ -63,7 +64,7 @@ export function GameSharePayment({
   const uploadReceipt = async (file: File) => {
     setUploading(true);
     try {
-      if(cloudflare)throw new Error("Organizer/court rent payment requires native reconciliation.");
+      if(cloudflare){setReceiptUrl(await uploadNativeMatchReceipt(file));toast.success(t("game_fee_receipt_ok"));return;}
       const supabase=createClient();
       const {
         data: { user },
@@ -95,8 +96,7 @@ export function GameSharePayment({
   };
 
   const busy = uploading || submitting;
-  if(cloudflare)return <p className="rounded-lg border border-amber-400 p-3 text-sm" role="alert">{lang==='ar'?'دفع إنشاء الماتش والإيجار غير متاح لحد اكتمال نقل البيانات. تواصل مع الإدارة.':'Organizer and court rent payment needs migration reconciliation. Contact admin.'}</p>;
-  const amountLabel = formatMoney(amount, lang);
+  const amountLabel = new Intl.NumberFormat(lang==="ar"?"ar-EG-u-nu-latn":"en-EG",{style:"currency",currency:"EGP",minimumFractionDigits:0,maximumFractionDigits:2}).format(amount);
 
   return (
     <div className="space-y-4">

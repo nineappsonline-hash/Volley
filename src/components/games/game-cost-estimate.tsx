@@ -1,4 +1,5 @@
 "use client";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
@@ -75,7 +76,9 @@ export function GameCostEstimate({
   );
 }
 function CourtQuote({venueId,hours,min,hostPays,sport,compact}:{venueId:string;hours:number;min:number;hostPays:boolean;sport:string;compact:boolean}) {
+  const cloudflare=useCloudflareApplication();
   const {data:quote}=useQuery({queryKey:["court-quote",venueId,hours],enabled:hours>0&&hours<=24,queryFn:async()=>{
+    if(cloudflare)return await applicationRequest<{per_player:number;full_court:number}>("/api/cloudflare/account/match-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({venueId,hours})});
     const {data,error}=await createClient().rpc("court_booking_quote",{p_venue:venueId,p_hours:hours});if(error)throw error;return data as {per_player:number;full_court:number}|null;
   }});
   return <GameCostEstimate hours={hours} min={min} hostPays={hostPays} sport={sport} pricePerPlayer={quote?(hostPays?quote.full_court:quote.per_player):null} compact={compact}/>;

@@ -1,0 +1,64 @@
+# Playza native Cloudflare cutover gates — 2026-12-31
+
+**Production is unchanged.** This is an integration candidate, not permission to
+switch the live domain. Deployment remains GitHub → Cloudflare Builds.
+
+## Verified isolated work
+- Exact current live branch baseline 97c6ae7b8ab98af7c60a6f7b733182329adaebba.
+- Current source structural snapshot: 96 base tables, 7 views, 1,008 columns,
+  primary/unique keys; 7,894 copied rows across 103 relations, count parity at
+  snapshot, 343 accounts/profiles, 355 provider identities, 77 games, 640 participant rows.
+- 119 existing password hashes transferred privately (no plaintext or auth tokens).
+- 225 private R2 source objects verified byte-for-byte, 22 separately migrated
+  public historic assets verified. 115 old storage records unavailable from source.
+  All 191 approved current/open-full match receipt rows have verified source bytes.
+- Isolated synthetic D1/R2 runtime succeeded for login, receipt upload, manual
+  booking/review, cancellation wallet credit, idempotency, wallet-funded next
+  booking, and live avatar changes. No live money movement.
+- QA web is isolated, has no source credentials or real account data, is excluded
+  from search, and must not send test events to production analytics. The first
+  QA frontend build succeeded; authenticated HTTP requests required the explicit
+  global_fetch_strictly_public flag for Worker-to-Worker workers.dev requests.
+  A later client render exposed stale legacy analytics auth initialization; fixed
+  in integration, pending rendered regression check.
+- Native Google account signup only creates fresh member identity when verified
+  subject/email have no collision with existing account; existing accounts preserve UUID.
+  A real Google OAuth client secret, redirect URI and verified login are still required.
+
+## Strict release gates
+1. Port or explicitly replace all existing client/server read and mutation paths.
+   Current legacy dependencies include owner workflows, academy training, store
+   orders, social/community actions, notification/push/cron, external integrations,
+   and historical payment settlement. Do not route live traffic to a preview
+   with silently missing features. Require role-scoped tests and explicit error
+   paths for unsupported historical liabilities.
+2. Compare live schema constraints: 199 check constraints, 200 foreign keys,
+   96 PKs, 36 unique constraints. The current structural snapshot does not reproduce
+   all PostgreSQL defaults, checks, triggers, RLS or function semantics.
+   Validate each supported mutation with SQLite-compatible integrity guards and
+   explicit authorization. Do not create general purpose arbitrary SQL endpoints.
+3. Final source delta: choose a short user-agreed maintenance window and freeze
+   writes/cron/receipt uploads independently of routing; produce a consistent
+   private snapshot into a fresh D1 instance or controlled staging replacement.
+   Preserve all existing IDs and source rows, compare canonical field values
+   and per-table counts, reconcile differences/deletions, verify every current
+   receipt hash and payer/group claims. Keep original references for old missing
+   files; do not fabricate proof or refund automatically.
+4. Reconcile auth identity uniqueness, bans, member roles, all active bookings,
+   pending/approved payments and organizer/venue liabilities. Run the offline
+   imported-receipt reconciliation only on the final private clone, then apply
+   runtime migrations and test that mismatches/duplicate receipts fail closed.
+   Preserve Google subject and migrate password hashes. Existing sessions must
+   safely reauthenticate; do not copy legacy session tokens.
+5. Configure existing approved Google OAuth client/redirect on native domain,
+   and verified sending domain/Resend for reset and booking notifications.
+   Test with controlled accounts and no real financial transfer.
+6. Production readiness: all current core payment and account flows, wallet
+   and external refund claim flow, user-visible UI mobile/desktop, multilingual
+   pages, admin/owner/member roles; no browser/client requests to Supabase or
+   Vercel; exact commit CI plus exact deployed Worker versions. Keep prior Worker
+   serving until parity is verified. Avoid production account/receipt mutation in routine QA.
+7. Ensure rollback preserves financial ledger, newly created bookings and refunds:
+   do not automatically roll back after successful live writes unless new writes
+   are safely reconciled. Record source/target versions and reversible routing
+   change, verify domain, auth, catalog, bookings and worker error metrics.
