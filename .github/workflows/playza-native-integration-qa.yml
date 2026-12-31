@@ -22,7 +22,7 @@ jobs:
       - name: Current structural-schema wallet, payment and roster tests
         env:
           PLAYZA_TEST_SCHEMA: current
-        run: node --test tests/cloudflare-wallet.test.mjs tests/cloudflare-wallet-http.test.mjs tests/cloudflare-native-match.test.mjs tests/cloudflare-avatar-roster.test.mjs tests/cloudflare-public-media.test.mjs tests/cloudflare-public-details.test.mjs tests/cloudflare-organizer.test.mjs tests/cloudflare-auth-preview.test.mjs
+        run: node --test tests/cloudflare-wallet.test.mjs tests/cloudflare-wallet-http.test.mjs tests/cloudflare-native-match.test.mjs tests/cloudflare-avatar-roster.test.mjs tests/cloudflare-public-media.test.mjs tests/cloudflare-public-details.test.mjs tests/cloudflare-organizer.test.mjs tests/cloudflare-auth-preview.test.mjs tests/cloudflare-game-chat.test.mjs
       - name: Imported receipt ownership and mapping
         run: python3 tests/playza-receipt-reconciliation.test.py
       - name: Previous public and private avatar regressions

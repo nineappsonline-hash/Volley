@@ -24,6 +24,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
 - Native Google account signup only creates fresh member identity when verified
   subject/email have no collision with existing account; existing accounts preserve UUID.
   A real Google OAuth client secret, redirect URI and verified login are still required.
+- Native game chat added: scoped confirmed-member/organizer reads and sends, private
+  R2 JPEG/PNG/WebP, block-aware retrieval, idempotent message IDs, organizer pinning.
+  Current and legacy structural SQLite fixture tests cover cross-account denial,
+  tampering and replay. Existing production snapshot had zero chat messages.
+  Actual deployed UI and R2 tests still required. Final-score auto-posting and
+  unreferenced upload cleanup remain separate cutover checks.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

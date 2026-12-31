@@ -6,6 +6,7 @@ import { ChevronDown, ImagePlus, Loader2, MessageCircle, Pin, PinOff, Send, Smil
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { AR_NUMERIC_LOCALE } from "@/lib/constants";
@@ -128,6 +129,7 @@ function ChatContent({
   const { lang } = useI18n();
   const ar = lang === "ar";
   const qc = useQueryClient();
+  const native = useCloudflareApplication();
   const [limit, setLimit] = useState(120);
 
   const [draft, setDraft] = useState("");
@@ -140,6 +142,7 @@ function ChatContent({
   const bottomRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const attempt = useRef<{ body: string; image: string | null; id: string } | null>(null);
+  const photoAttempt = useRef<{ fingerprint:string; body:string; id:string } | null>(null);
   const busy = useRef(false);
   const nearBottom = useRef(true);
   const unread = useRef(0);
@@ -147,17 +150,19 @@ function ChatContent({
   const messages = useQuery({
     queryKey: ["game-chat", gameId, memberId, limit],
     queryFn: async () => {
+      if(native)return (await applicationRequest<{rows:Message[]}>("/api/cloudflare/game-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"list",gameId,limit})})).rows;
       const { data, error } = await createClient().from("friendly_game_messages")
         .select("id,sender_id,sender_name,sender_username,body,image_url,is_pinned,created_at").eq("game_id", gameId)
         .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
       if (error) throw error;
       return (data as Message[]).reverse();
     },
-    refetchInterval: 60000,
+    refetchInterval: native ? 5000 : 60000,
     gcTime: 0,
   });
 
   useEffect(() => {
+    if(native)return;
     const client = createClient();
     const channel = client.channel(`game-chat-${gameId}-${memberId}`)
       .on("postgres_changes", {
@@ -178,7 +183,7 @@ function ChatContent({
         }
       });
     return () => { void client.removeChannel(channel); };
-  }, [gameId, memberId, qc]);
+  }, [native, gameId, memberId, qc]);
 
   const all = messages.data ?? [];
   const pinned = all.find((m) => m.is_pinned);
@@ -221,6 +226,7 @@ function ChatContent({
 
   const send = useMutation({
     mutationFn: async ({ body, image, id }: { body: string; image: string | null; id: string }) => {
+      if(native){await applicationRequest("/api/cloudflare/game-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"send",gameId,id,body})});return;}
       const { error } = await createClient().rpc("send_game_message", {
         p_game_id: gameId,
         p_body: body,
@@ -233,6 +239,7 @@ function ChatContent({
 
   const pin = useMutation({
     mutationFn: async ({ id, pinned: next }: { id: string; pinned: boolean }) => {
+      if(native){await applicationRequest("/api/cloudflare/game-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"pin",gameId,id,pinned:next})});return;}
       const { error } = await createClient().rpc("pin_game_message", {
         p_message_id: id,
         p_pinned: next,
@@ -245,9 +252,19 @@ function ChatContent({
   });
 
   const uploadThenSend = async (file: File) => {
+    if(busy.current||uploading)return;
     setUploading(true);
     setSendError("");
     try {
+      if(native){
+        busy.current=true;
+        const body=draft.trim(),fingerprint=[file.name,file.size,file.lastModified,file.type].join(":");
+        if(photoAttempt.current?.fingerprint!==fingerprint||photoAttempt.current.body!==body)photoAttempt.current={fingerprint,body,id:crypto.randomUUID()};
+        const form=new FormData();form.append("gameId",gameId);form.append("id",photoAttempt.current.id);form.append("body",body);form.append("image",file);
+        try{await applicationRequest("/api/cloudflare/game-chat",{method:"PUT",body:form});setDraft("");attempt.current=null;photoAttempt.current=null;scrollToBottom();await qc.invalidateQueries({queryKey:["game-chat",gameId,memberId]});}
+        finally{busy.current=false;}
+        return;
+      }
       const { data: { user } } = await createClient().auth.getUser();
       if (!user) throw new Error("not signed in");
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
@@ -286,7 +303,7 @@ function ChatContent({
 
   const submit = async () => {
     const body = draft.trim();
-    if ((!body || busy.current) && !uploading) return;
+    if (!body || busy.current || uploading) return;
     busy.current = true;
     setSendError("");
     if (attempt.current?.body !== body || attempt.current?.image !== null) {
@@ -362,7 +379,7 @@ function ChatContent({
           avatarColor={avatarColor(m.sender_id)}
           time={fmtTime(m.created_at)}
           ar={ar}
-          onUnpin={isOrganizer && m.sender_id === memberId ? () => pin.mutate({ id: m.id, pinned: false }) : undefined}
+          onUnpin={isOrganizer && (native || m.sender_id === memberId) ? () => pin.mutate({ id: m.id, pinned: !m.is_pinned }) : undefined}
         />,
       );
       prevSender = m.sender_id;
@@ -404,14 +421,14 @@ function ChatContent({
               </Button>
             </div>
           )}
-          {messages.data?.length === limit && (
+          {messages.data?.length === limit && (!native || limit < 960) && (
             <div className="flex justify-center py-1">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => {
                   nearBottom.current = false;
-                  setLimit((n) => n + 120);
+                  setLimit((n) => native ? Math.min(960,n+120) : n+120);
                 }}
               >
                 {ar ? "رسائل أقدم" : "Older messages"}
@@ -431,7 +448,7 @@ function ChatContent({
                   <Pin className="h-3 w-3" />
                   {ar ? "مثبّت" : "Pinned"}
                 </p>
-                {pinned.sender_id === memberId && (
+                {isOrganizer && (native || pinned.sender_id === memberId) && (
                   <button
                     type="button"
                     aria-label={ar ? "إلغاء التثبيت" : "Unpin"}
@@ -624,12 +641,12 @@ function MessageRow({
         {onUnpin && (
           <button
             type="button"
-            aria-label={ar ? "إلغاء التثبيت" : "Unpin"}
+            aria-label={m.is_pinned ? (ar ? "إلغاء التثبيت" : "Unpin") : (ar ? "تثبيت" : "Pin")}
             className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary"
             onClick={onUnpin}
           >
-            <PinOff className="h-3 w-3" />
-            {ar ? "مثبّت — إلغاء" : "Pinned — unpin"}
+            {m.is_pinned ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
+            {m.is_pinned ? (ar ? "مثبّت — إلغاء" : "Pinned — unpin") : (ar ? "تثبيت" : "Pin")}
           </button>
         )}
       </div>
