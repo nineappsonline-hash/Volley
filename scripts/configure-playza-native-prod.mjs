@@ -17,7 +17,7 @@ const values={
  PLAYZA_WALLET_PREVIEW_ENABLED:"true",PLAYZA_NATIVE_MATCH_ENABLED:"true",
  PLAYZA_MIGRATED_AUTH_URL:"https://playza-native-prod-api.zaitandfilter.workers.dev",
  PLAYZA_RUNTIME_URL:"https://playza-native-prod-api.zaitandfilter.workers.dev",
- PLAYZA_QA_WEB:"false",PLAYZA_CUTOVER_STANDBY:"true",NEXT_PUBLIC_SITE_URL:"https://playza.life",
+ PLAYZA_QA_WEB:"false",PLAYZA_CUTOVER_STANDBY:process.env.PLAYZA_RELEASE_ACTIVE==="true"?"false":"true",NEXT_PUBLIC_SITE_URL:"https://playza.life",
  NEXT_PUBLIC_SUPABASE_URL:"https://unused.invalid",NEXT_PUBLIC_SUPABASE_ANON_KEY:"disabled-in-native-qa",
 };
 // These values are provisioned in the production standby Worker as encrypted secrets; never embed them in source.
@@ -27,4 +27,4 @@ for(const k of required)if(new RegExp("\\b"+k+"\\s*:").test(generated))throw new
 const entries=[...Object.entries(values).map(([k,v])=>k+": bindings.text("+JSON.stringify(v)+"),"),...secretNames.map(k=>k+": bindings.secret(),")];
 const at=blocks[0].index+blocks[0][0].length;
 writeFileSync(file,generated.slice(0,at)+"\n        "+entries.join("\n        ")+"\n"+generated.slice(at));
-console.log("Configured Playza production standby frontend; live routes must remain unchanged.");
+console.log("Configured Playza production frontend; explicit release mode controls standby.");
