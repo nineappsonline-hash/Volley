@@ -170,3 +170,6 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
 - Exact tested application revision `a22ee05485702a21cf2d3a28b35bd14cc6f90e19`: 124 runtime tests passed, TypeScript clean, exact GitHub CI and Cloudflare web build `87bb7a17-a812-4548-aa0a-26130b343b6c` passed.
 - QA Google genuine login, logout and same-subject re-login verified. Native reset email delivered to recipient mail server; delivery provider flags restored disabled. No actual account password reset, booking, wallet transfer or production mutation.
 - Live production remains on avatar-only baseline. In-app notifications, push registration/opt-out and local cryptographic dispatch simulations are tested; external push credentials and actual delivery remain unverified. Dormant legacy family, subscription, tournament and account-deletion workflows require native parity or explicit phased release scope. The private source extraction is from 11:05 UTC; no current snapshot may be assumed. Final delta, write freeze, liability reconciliation and rollback are mandatory before switching live traffic.
+
+## Final maintenance execution
+Owner approved immediate maintenance at 20:50 Cairo. Both domains routed to standby; dedicated source guards verified. Start final source delta on this branch only.
