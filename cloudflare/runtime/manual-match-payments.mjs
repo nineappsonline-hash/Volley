@@ -236,6 +236,17 @@ const rentBalanceSQL=`SELECT max(0,min(round(g.booking_total*100),round(g.bookin
  coalesce((SELECT sum(round(max(0,min(g.share_price,coalesce(p.share_amount,g.share_price)))*100)) FROM friendly_game_participants p WHERE p.game_id=g.id AND p.is_waitlisted=0 AND p.pay_status IN('pending','approved')),0)
  -coalesce((SELECT sum(round(max(0,r.amount)*100)) FROM friendly_game_rent_payments r WHERE r.game_id=g.id AND r.pay_status IN('pending','approved')),0))) AS amount FROM friendly_games g WHERE g.id=? AND g.host_pays=0 AND g.booking_total>0 AND g.pricing_version=2 AND g.status IN('open','full')`;
 const rentCardSQL="SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END AS safe FROM kashier_orders WHERE mode='live' AND kind='rent' AND status IN('pending','processing','paid','review_required') AND (target_id=? OR target_id IN(SELECT id FROM friendly_game_rent_payments WHERE game_id=?) OR json_extract(CASE WHEN json_valid(details) THEN details ELSE '{}' END,'$.game_id')=?)";
+export async function nativeRentQuote(db,session,input){
+ if(!input||!uuid(input.gameId)||Object.keys(input).some(k=>k!=='gameId'))fail('INVALID_BOOKING',400);
+ const uid=session.account.id,game=await db.prepare('SELECT * FROM friendly_games WHERE id=?').bind(input.gameId).first();
+ if(!future(game)||game.host_pays!==0||game.pricing_version!==2)fail('RENT_RECONCILIATION_REQUIRED');
+ if(!await db.prepare("SELECT id FROM friendly_game_participants WHERE game_id=? AND member_id=? AND is_waitlisted=0 AND pay_status IN('pending','approved')").bind(game.id,uid).first())fail('NOT_PARTICIPANT',403);
+ if(await db.prepare("SELECT id FROM friendly_game_rent_payments WHERE game_id=? AND member_id=? AND pay_status='pending'").bind(game.id,uid).first())fail('PAYMENT_ALREADY_SUBMITTED');
+ if((await db.prepare(rentCardSQL).bind(game.id,game.id,game.id).first())?.safe!==1)fail('CARD_PAYMENT_RECONCILIATION_REQUIRED');
+ const remaining=(await db.prepare(rentBalanceSQL).bind(game.id).first())?.amount;
+ if(!Number.isSafeInteger(remaining)||remaining<0||remaining>1000000000)fail('RENT_RECONCILIATION_REQUIRED');
+ return {amountPiastres:remaining};
+}
 export async function nativePayRent(db,bucket,session,input){
  if(!input||!uuid(input.gameId)||!['instapay','e_wallet'].includes(input.paymentMethod)||!clean(input.receiptKey,500)||!Number.isSafeInteger(input.expectedAmountPiastres)||input.expectedAmountPiastres<=0||Object.keys(input).some(k=>!['gameId','paymentMethod','receiptKey','expectedAmountPiastres'].includes(k)))fail('INVALID_BOOKING',400);
  const uid=session.account.id,game=await db.prepare('SELECT * FROM friendly_games WHERE id=?').bind(input.gameId).first();
