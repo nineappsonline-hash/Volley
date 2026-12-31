@@ -55,7 +55,7 @@ const pubDb = {from(table){
   let filters={}; return {
     select(columns){if(table==="friendly_game_participants") assert.match(columns,/member_id/);return this;},
     eq(key,value){filters[key]=value;return this;},
-    async maybeSingle(){assert.equal(filters.is_public,true);return {data:filters.id===publicGameId?{id:publicGameId}:null,error:null};},
+    async maybeSingle(){assert.equal(filters.is_public,true);assert.equal(filters.creation_payment_approved,true);return {data:filters.id===publicGameId?{id:publicGameId}:null,error:null};},
     order(){return this;},
     async limit(){assert.equal(filters.pay_status,"approved");assert.equal(filters.is_waitlisted,false);return {data:[player,guest],error:null};}
   };
