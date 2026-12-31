@@ -2,6 +2,7 @@
 
 import { confirmAcademyRegistration, confirmGameRegistration } from "@/lib/analytics/registrations";
 import { fetchMyGames } from "./my-games";
+import { avatarForParticipant, loadParticipantAvatars } from "@/lib/games/participant-avatars";
 
 import { ACTIVE_SPORTS } from "@/lib/active-sports";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -830,6 +831,8 @@ export function useUpdateOwnProfile() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["profiles"] });
       qc.invalidateQueries({ queryKey: queryKeys.communityMembers });
+      qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
+      qc.invalidateQueries({ queryKey: queryKeys.myGameParticipants });
       qc.invalidateQueries({ queryKey: ["community-leaderboard"] });
       qc.refetchQueries({ queryKey: ["sport-leaderboard"] });
     },
@@ -3329,6 +3332,8 @@ export function useFriendlyGames(enabled = true) {
   return useQuery({
     queryKey: queryKeys.friendlyGames,
     enabled,
+    staleTime: 0,
+    refetchOnMount: "always",
     refetchInterval: 15_000,
     refetchOnWindowFocus: "always",
     queryFn: async () => {
@@ -3367,10 +3372,13 @@ export function useFriendlyGames(enabled = true) {
       if (error) throw error;
 
       const hidden = new Set(blockedIds);
-      return ((data ?? []) as any[])
-        .filter((g) => !hidden.has(g.creator_id))
-        .map((g) => {
-          const participants = (g.participants ?? []) as FriendlyGameParticipant[];
+      const visible = ((data ?? []) as any[]).filter(g => !hidden.has(g.creator_id));
+      const confirmed = visible.flatMap(g => (g.participants ?? []).filter((p: FriendlyGameParticipant) => !p.is_waitlisted && p.pay_status === "approved"));
+      const avatars = await loadParticipantAvatars(supabase(), confirmed, true);
+      return visible.map((g) => {
+          const participants = ((g.participants ?? []) as FriendlyGameParticipant[]).map(p => ({
+            ...p, ...avatarForParticipant(p, avatars),
+          }));
           const active = participants.filter((p) => !p.is_waitlisted && p.pay_status === "approved");
           const waitlisted = participants.filter((p) => p.is_waitlisted);
           return {
@@ -3397,13 +3405,19 @@ export function useUpcomingGameParticipants(gameId: string | null, memberId: str
   return useQuery({
     queryKey: [...queryKeys.myGameParticipants, "roster", memberId, gameId],
     enabled: !!gameId && !!memberId,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    refetchInterval: 15_000,
     queryFn: async () => {
       const { data, error } = await supabase().from("friendly_game_participants")
-        .select("id, player_name, role, is_waitlisted")
+        .select("id, player_name, role, is_waitlisted, member_id, sponsor_participant_id")
         .eq("game_id", gameId!).eq("pay_status", "approved").eq("is_waitlisted", false)
         .order("player_name");
       if (error) throw error;
-      return data ?? [];
+      const participants = data ?? [];
+      const avatars = await loadParticipantAvatars(supabase(), participants, true);
+      return participants.map(p => ({ ...p, ...avatarForParticipant(p, avatars) }));
     },
   });
 }

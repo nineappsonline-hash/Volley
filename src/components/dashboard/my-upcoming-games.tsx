@@ -23,6 +23,7 @@ import { useMyUpcomingGames, useUpcomingGameParticipants, usePlaygrounds } from 
 import { useI18n } from "@/lib/i18n";
 import type { Dict } from "@/lib/i18n/dictionary";
 import { QueryState } from "@/components/shared/query-state";
+import { ProfileAvatar } from "@/components/shared/profile-avatar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -291,7 +292,7 @@ export function MyUpcomingGames({
               <QueryState queries={[roster]}>
                 {!roster.data?.length ? <p className="text-sm text-muted-foreground">{ar ? "لسه مفيش مشاركون" : "No participants yet"}</p> : <ul className="space-y-2">{roster.data.map(player => <li key={player.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-primary/60" />
+                    <ProfileAvatar name={player.player_name} url={player.avatar_url} avatarId={player.avatar_id} className="h-8 w-8 shrink-0" />
                     <span className="truncate">{player.player_name}</span>
                   </span>
                   {player.is_waitlisted && <Badge variant="secondary">{ar ? "قائمة الانتظار" : "Waitlisted"}</Badge>}

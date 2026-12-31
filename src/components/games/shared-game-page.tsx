@@ -16,10 +16,11 @@ import { gameIsJoinable, publicGamePath } from "@/lib/game-discovery";
 import { publicGameShortPath } from "@/lib/game-short-link";
 import { SITE_URL } from "@/lib/seo";
 import type { SharedGameMeta } from "@/lib/public-games";
+import type { PublicGameParticipant } from "@/lib/games/participant-avatars";
 import { GameClientCrashObserver } from "./game-client-crash-observer";
 import styles from "./shared-game-page.module.css";
 
-type PublicPlayer = { id: string; player_name: string; is_waitlisted: boolean };
+type PublicPlayer = PublicGameParticipant;
 
 export function SharedGamePage({ game, inviteCode, publicParticipants }: { game: SharedGameMeta | null; inviteCode?: string; publicParticipants?: PublicPlayer[] }) {
   const { t, lang, dir } = useI18n();
