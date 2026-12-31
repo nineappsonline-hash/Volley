@@ -12,7 +12,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: node --test tests/cloudflare-avatar-roster.test.mjs tests/cloudflare-account.test.mjs tests/cloudflare-account-settings.test.mjs
+      - run: node --test tests/cloudflare-avatar-roster.test.mjs tests/cloudflare-public-media.test.mjs tests/cloudflare-public-catalog.test.mjs tests/cloudflare-account.test.mjs tests/cloudflare-account-settings.test.mjs
       - run: node tests/shared-game-participants.cjs && node tests/game-participant-avatar.cjs
         if: always()
       - run: npm run typecheck

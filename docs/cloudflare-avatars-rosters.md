@@ -45,3 +45,17 @@ family, password and community-directory widgets still include legacy calls;
 booking/payment/receipt and admin operations, all other public pages, auth
 provider configuration, cron/outbox processing, final source delta and
 end-to-end checks remain governed by the migration release gate.
+
+## Scoped public media compatibility
+
+The current authoritative source project is `hunnsvaodzptrvvdnrva`. Snapshot
+inspection found 11 venue-photo and 2 academy-media references using the
+historical `jqysnlkykznwdonicwsm` public storage origin. The current native source storage inventory does not include these historical public media bytes; their separately verified copy is tracked in the private provenance manifest. Native public catalogs
+and game venue projections replace those legacy references with same-origin
+media slots **only** if the private `_playza_migration_public_media` table has a verified row for the exact source project, bucket and object name with the namespaced R2 key, byte count and SHA256, and the R2 object exists. The read verifies bytes, MIME and SHA256; inconsistent project metadata is rejected. A same-name
+object copied from another source is never substituted. Missing or unverified
+files are removed from returned photo arrays and cover/logo fields become null,
+preserving normal UI fallback. The media read route rechecks approval/public
+academy status, selected slot and exact R2 provenance, and validates image
+bytes; no generic bucket/key route or receipt access is exposed. Historical
+media must be copied separately with verified source-project provenance in D1.

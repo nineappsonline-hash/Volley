@@ -23,7 +23,7 @@ test('public venues exclude pending, private-academy owners and contact informat
    await db.prepare("INSERT INTO venues(id,academy_id,name,approval_status,contact_phone,photos) VALUES (?,?,'Court',?,'01000123456','[\"photo.webp\"]')").bind(id,academy,status).run();
   const result=await publicCatalog(db,'venues');
   assert.equal(result.rows.length,1);
-  assert.deepEqual(result.rows[0].photos,['photo.webp']);
+  assert.deepEqual(result.rows[0].photos,[],'Unverified legacy references must fall back instead of pointing to missing media');
   assert.ok(!JSON.stringify(result).includes('01000123456'));
   assert.equal(await publicCatalog(db,'private'),null);
  }finally{db.close();}
