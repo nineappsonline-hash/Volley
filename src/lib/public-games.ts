@@ -31,6 +31,11 @@ async function nativeGameQuery<T>(body:Record<string,unknown>,fallback:T):Promis
   }catch{return fallback;}
 }
 
+async function strictNativeGameQuery<T>(body:Record<string,unknown>):Promise<T>{
+  const {migratedAuthCall}=await import("@/lib/cloudflare/migrated-auth");
+  return await migratedAuthCall("/public/games",body) as T;
+}
+
 export type PublicGame = {
   duration_hours?: number;
   min_age?: number | null;
@@ -98,13 +103,14 @@ export const getPublicGame = cache(async (id: string): Promise<PublicGameDetail 
  * expires, then lead players to newly scheduled games.
  * Cancelled, private, and never-approved games are excluded.
  */
-export async function getPublicGameIds(): Promise<string[]> {
+export async function getPublicGameIds(strictNative=false): Promise<string[]> {
   if(applicationPreviewEnabled()){
     const ids:string[]=[];let after="";
     for(;;){
-      const data=await nativeGameQuery<{ids:string[]}>({action:"ids",after},{ids:[]});
+      const data=strictNative?await strictNativeGameQuery<{ids:string[]}>({action:"ids",after}):await nativeGameQuery<{ids:string[]}>({action:"ids",after},{ids:[]});
       ids.push(...data.ids);
-      if(data.ids.length<1000||data.ids[data.ids.length-1]===after)break;
+      if(data.ids.length<1000)break;
+      if(data.ids[data.ids.length-1]<=after)throw new Error("Invalid game sitemap cursor");
       after=data.ids[data.ids.length-1];
     }
     return ids;
@@ -342,8 +348,8 @@ export async function getGameByInviteCode(code: string): Promise<SharedGameMeta 
 }
 
 /** Distinct sports that currently have upcoming public games. */
-export async function getPublicGameSports(): Promise<string[]> {
-  if(applicationPreviewEnabled())return (await nativeGameQuery<{sports:string[]}>({action:"sports"},{sports:[]})).sports;
+export async function getPublicGameSports(strictNative=false): Promise<string[]> {
+  if(applicationPreviewEnabled())return (strictNative?await strictNativeGameQuery<{sports:string[]}>({action:"sports"}):await nativeGameQuery<{sports:string[]}>({action:"sports"},{sports:[]})).sports;
   const admin = getAdmin();
   if (!admin) return [];
   try {
@@ -420,8 +426,8 @@ export async function getPublicTournaments(sport?: string): Promise<PublicTourna
 }
 
 /** Distinct sports that currently have public tournaments. */
-export async function getPublicTournamentSports(): Promise<string[]> {
-  if(applicationPreviewEnabled())return (await nativeGameQuery<{sports:string[]}>({action:"tournament-sports"},{sports:[]})).sports;
+export async function getPublicTournamentSports(strictNative=false): Promise<string[]> {
+  if(applicationPreviewEnabled())return (strictNative?await strictNativeGameQuery<{sports:string[]}>({action:"tournament-sports"}):await nativeGameQuery<{sports:string[]}>({action:"tournament-sports"},{sports:[]})).sports;
   const admin = getAdmin();
   if (!admin) return [];
   try {

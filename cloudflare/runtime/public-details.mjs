@@ -14,6 +14,15 @@ async function programs(db,academyId=null){
  return data;
 }
 export async function publicDetails(db,bucket,input){
+ if(input.view==='sitemap-academies'||input.view==='sitemap-venues'){
+  const after=typeof input.after==='string'?input.after:'';
+  if(after&&!uuid(after))throw new ApiError(400,'INVALID_CURSOR');
+  const active="('volleyball','beach volleyball','basketball','padel','tennis')";
+  const sql=input.view==='sitemap-academies'
+   ? `SELECT a.id,a.slug FROM academies a WHERE a.is_public=1 AND length(trim(a.slug))>0 AND EXISTS(SELECT 1 FROM sports s WHERE s.academy_id=a.id AND lower(trim(s.name)) IN ${active}) AND a.id>? ORDER BY a.id LIMIT 1000`
+   : `SELECT v.id FROM venues v JOIN sports s ON s.id=v.sport_id WHERE ${PUBLIC_VENUE} AND lower(trim(s.name)) IN ${active} AND v.id>? ORDER BY v.id LIMIT 1000`;
+  return {rows:await rows(db,sql,after)};
+ }
  if(input.view==='training-catalog')return trainingCatalog(db,input);
  if(input.view==='academy-followers')return academyFollowerCount(db,input.id);
  const cache=new Map(),today=new Date().toISOString().slice(0,10);

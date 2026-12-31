@@ -1,3 +1,5 @@
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
+import { nativePublicDetails } from "@/lib/cloudflare/public-details";
 import { ACTIVE_SPORTS, isActiveSport } from "@/lib/active-sports";
 import { LOCAL_GAME_GUIDES, localGamePath } from "@/lib/local-games";
 import { publicGamePath } from "@/lib/game-discovery";
@@ -140,16 +142,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       alternates: { languages: { en: `${SITE_URL}${localGamePath("en", guide.slug)}`, "ar-EG": `${SITE_URL}${localGamePath("ar", guide.slug)}`, "x-default": `${SITE_URL}${localGamePath("en", guide.slug)}` } },
     });
   }
-  // Query independently so a failed source does not remove other public pages.
+  // Legacy may degrade; native must fail visibly rather than publish an incomplete successful sitemap.
+  const native = applicationPreviewEnabled();
   const results = await Promise.allSettled([
     academyEntries(),
     playgroundEntries(),
-    getPublicGameSports(),
-    getPublicTournamentSports(),
-    getPublicGameIds(),
+    getPublicGameSports(native),
+    getPublicTournamentSports(native),
+    getPublicGameIds(native),
     courtLocationEntries(),
     trainingEntries(),
   ]);
+  if(native)for(const result of results)if(result.status==="rejected")throw result.reason;
   const academyPages = results[0].status === "fulfilled" ? results[0].value : [];
   const playgroundPages = results[1].status === "fulfilled" ? results[1].value : [];
   const gameSports = results[2].status === "fulfilled" ? results[2].value : [];
@@ -169,7 +173,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Avoid duplicate URLs when sports use equivalent spellings or slugs.
   return [...new Map([...staticPages, ...academyPages, ...playgroundPages, ...sportPages, ...gamePages, ...locationPages, ...trainingPages].map(page => [page.url, page])).values()];
 }
+async function nativeDirectoryEntries(view:"sitemap-academies"|"sitemap-venues"):Promise<MetadataRoute.Sitemap>{
+  const pages:MetadataRoute.Sitemap=[];let after="";
+  for(;;){
+    const {rows}=await nativePublicDetails<{rows:{id:string;slug?:string}[]}>({view,after});
+    for(const row of rows){
+      if(!row.id||(view==="sitemap-academies"&&!row.slug?.trim()))throw new Error("Invalid sitemap row");
+      pages.push({url:`${SITE_URL}/${view==="sitemap-academies"?"a":"p"}/${encodeURIComponent(view==="sitemap-academies"?row.slug!:row.id)}`,changeFrequency:"weekly",priority:view==="sitemap-academies"?0.8:0.7});
+    }
+    if(rows.length<1000)return pages;
+    const next=rows[rows.length-1].id;if(next<=after)throw new Error("Invalid directory sitemap cursor");
+    after=next;
+  }
+}
 async function academyEntries(): Promise<MetadataRoute.Sitemap> {
+  if(applicationPreviewEnabled())return nativeDirectoryEntries("sitemap-academies");
   const admin = createAdminClient();
   const pages: MetadataRoute.Sitemap = [];
   const batchSize = 1000;
@@ -205,6 +223,7 @@ async function trainingEntries(): Promise<MetadataRoute.Sitemap> {
 }
 
 async function playgroundEntries(): Promise<MetadataRoute.Sitemap> {
+  if(applicationPreviewEnabled())return nativeDirectoryEntries("sitemap-venues");
   const admin = createAdminClient();
   const pages: MetadataRoute.Sitemap = [];
   const batchSize = 1000;

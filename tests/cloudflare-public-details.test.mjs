@@ -25,6 +25,7 @@ test('native public venue/academy detail, reviews, directory, teams and shop med
  const detail=await publicDetails(db,b,{view:'venue',id:v});assert.equal(detail.games.length,1);assert.equal(detail.games[0].invite_code,null);assert.equal(detail.venue.sport.name,'Volleyball');assert.equal((await readPublicMedia(db,b,params(detail.venue.cover_url))).status,200);
  assert.equal(await publicDetails(db,b,{view:'venue',id:p}),null);assert.equal((await publicDetails(db,b,{view:'courts'})).length,1);
  const academy=await publicDetails(db,b,{view:'academy',slug:'public'});assert.equal(academy.photos.length,1);assert.equal((await readPublicMedia(db,b,params(academy.photos[0].photo_url))).status,200);assert.equal(await publicDetails(db,b,{view:'academy',slug:'hidden'}),null);
+ assert.deepEqual((await publicDetails(db,b,{view:'sitemap-academies'})).rows.map(r=>({...r})),[{id:a,slug:'public'}]);assert.deepEqual((await publicDetails(db,b,{view:'sitemap-venues'})).rows.map(r=>({...r})),[{id:v}]);assert.deepEqual((await publicDetails(db,b,{view:'sitemap-academies',after:a})).rows,[]);assert.deepEqual((await publicDetails(db,b,{view:'sitemap-venues',after:v})).rows,[]);await assert.rejects(()=>publicDetails(db,b,{view:'sitemap-venues',after:'invalid'}),/INVALID_CURSOR/);
  assert.equal((await publicDetails(db,b,{view:'academy-index'})).length,1);assert.equal((await publicDetails(db,b,{view:'cairo-academies',sport:'Volleyball'})).length,1);assert.equal((await publicDetails(db,b,{view:'teams'})).length,1);
  for(const [id,published] of [[product,1],[hiddenProduct,0]])await db.prepare('INSERT INTO shop_products(id,name,published,price,size_chart) VALUES (?,?,?,?,?)').bind(id,'Shirt',published,100,'[]').run();
  for(const [id,productId] of [[variant,product],[hiddenVariant,hiddenProduct]])await db.prepare('INSERT INTO shop_variants(id,product_id,color,size,images,stock,active) VALUES (?,?,?,?,?,?,1)').bind(id,productId,'red','M',JSON.stringify([shirt]),2).run();
@@ -43,5 +44,16 @@ test('community cards resolve current avatar, respect opt-out and both block dir
  assert.equal((await readCommunityAvatar(db,b,session,params(card.avatar_url))).status,200);
  await db.prepare('INSERT INTO blocks(id,blocker_id,blocked_id) VALUES (?,?,?)').bind(uid(),player.id,owner.id).run();
  assert.ok(!(await communityMembers(db,session)).rows.some(p=>p.id===player.id));await assert.rejects(()=>readCommunityAvatar(db,b,session,params(card.avatar_url)),/NOT_FOUND/);
+ }finally{db.close()}
+});
+test('directory sitemap keyset pages include all eligible entries, with no duplicate or hidden rows',async()=>{
+ const db=new TestD1(),b=new R2();try{
+ const s=uid(),a=uid();await db.prepare("INSERT INTO academies(id,name,slug,is_public) VALUES(?,?,?,1)").bind(a,'Public','public').run();
+ await db.prepare("INSERT INTO sports(id,academy_id,name) VALUES(?,?,'Volleyball')").bind(s,a).run();
+ const insert=db.sqlite.prepare("INSERT INTO venues(id,name,sport_id,approval_status) VALUES(?,?,?,'approved')");
+ for(let i=0;i<1001;i++)insert.run('00000000-0000-4000-8000-'+String(i).padStart(12,'0'),'Court',s);
+ const first=(await publicDetails(db,b,{view:'sitemap-venues'})).rows;
+ const second=(await publicDetails(db,b,{view:'sitemap-venues',after:first.at(-1).id})).rows;
+ assert.equal(first.length,1000);assert.equal(second.length,1);assert.equal(new Set([...first,...second].map(r=>r.id)).size,1001);
  }finally{db.close()}
 });
