@@ -28,8 +28,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   R2 JPEG/PNG/WebP, block-aware retrieval, idempotent message IDs, organizer pinning.
   Current and legacy structural SQLite fixture tests cover cross-account denial,
   tampering and replay. Existing production snapshot had zero chat messages.
-  Actual deployed UI and R2 tests still required. Final-score auto-posting and
-  unreferenced upload cleanup remain separate cutover checks.
+  Deployed isolated Cloudflare D1/R2 API passed text replay, membership denial,
+  pin and exact private image bytes. Frontend browser validation still required.
+  Final-score auto-posting and unreferenced upload cleanup remain separate checks.
+- Community profile updates, own blocked-member list, block/unblock, reports
+  and staff resolution are scoped native actions. Both structural fixture schemas
+  passed cross-account denial, report replay and blocked visibility tests.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

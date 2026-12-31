@@ -1,3 +1,4 @@
+import {communityModeration} from './runtime/moderation.mjs';
 import {gameChat} from './runtime/game-chat.mjs';
 import { ApiError, json, readJson, requireSession, secretMatches } from './runtime/security.mjs';
 import { passwordAccount, issueSession, sessionDetails, revokeSession } from './runtime/auth.mjs';
@@ -85,8 +86,9 @@ export default {
         const result=await gameChat(db,env.PLAYZA_FILES,session,request);
         return result instanceof Response?result:json(result);
       }
-      if (!['GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      if (!['POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
+      if(path==='/account/moderation')return json(await communityModeration(db,session,await readJson(request)));
       if(path==='/account/community')return json(await communityMembers(db,session));
       if(path==='/account/community-avatar')return await readCommunityAvatar(db,env.PLAYZA_FILES,session,await readJson(request));
       if(path==='/account/roster')return json(await accountGameRoster(db,session,await readJson(request),env.RUNTIME_SERVICE_KEY));

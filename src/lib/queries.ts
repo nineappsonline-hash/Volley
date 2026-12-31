@@ -3993,6 +3993,7 @@ export function useStopRecurringGame() {
 }
 
 export function useUpdateCommunityProfile() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -4005,6 +4006,7 @@ export function useUpdateCommunityProfile() {
       interested_sports?: string[];
       notify_game_alerts?: boolean;
     }) => {
+      if(cloudflare){const {id:_,...fields}=input;await applicationRequest("/api/cloudflare/account/profile",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify(fields)});return;}
       const { error } = await supabase()
         .from("profiles")
         .update({
@@ -4154,10 +4156,12 @@ export function useSubmitGameScore() {
 // ── Trust & safety ───────────────────────────────────────────
 
 export function useFileReport() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { targetType: "member" | "game"; targetId: string; reason: string }) => {
       if (!input.reason.trim()) throw new Error("Reason is required");
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/moderation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"file",...input})});return;}
       const { error } = await supabase().rpc("file_report", {
         p_target_type: input.targetType,
         p_target_id: input.targetId,
@@ -4172,9 +4176,11 @@ export function useFileReport() {
 }
 
 export function useResolveReport() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { reportId: string; status: "resolved" | "dismissed" }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/moderation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"resolve",...input})});return;}
       const { error } = await supabase().rpc("resolve_report", {
         p_report_id: input.reportId,
         p_status: input.status,
@@ -4188,9 +4194,11 @@ export function useResolveReport() {
 }
 
 export function useReports() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.reports,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:CommunityReport[]}>("/api/cloudflare/account/moderation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"reports"})})).rows;
       const { data, error } = await supabase()
         .from("reports")
         .select("*")
@@ -4203,9 +4211,11 @@ export function useReports() {
 }
 
 export function useMyBlocks() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.blocks,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:Block[]}>("/api/cloudflare/account/moderation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"blocks"})})).rows;
       const {
         data: { user },
       } = await supabase().auth.getUser();
@@ -4221,9 +4231,11 @@ export function useMyBlocks() {
 }
 
 export function useBlockedMembers() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.blockedMembers,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:BlockedMember[]}>("/api/cloudflare/account/moderation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"blocks"})})).rows;
       const {
         data: { user },
       } = await supabase().auth.getUser();
@@ -4240,9 +4252,11 @@ export function useBlockedMembers() {
 }
 
 export function useBlockMember() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (memberId: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/moderation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"block",memberId})});return;}
       const { error } = await supabase().rpc("block_member", {
         p_member_id: memberId,
       });
@@ -4251,15 +4265,19 @@ export function useBlockMember() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.blocks });
       qc.invalidateQueries({ queryKey: queryKeys.blockedMembers });
+      qc.invalidateQueries({ queryKey: queryKeys.communityMembers });
+      qc.invalidateQueries({ queryKey: ["game-chat"] });
       qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
     },
   });
 }
 
 export function useUnblockMember() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (memberId: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/moderation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"unblock",memberId})});return;}
       const { error } = await supabase().rpc("unblock_member", {
         p_member_id: memberId,
       });
@@ -4268,6 +4286,8 @@ export function useUnblockMember() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.blocks });
       qc.invalidateQueries({ queryKey: queryKeys.blockedMembers });
+      qc.invalidateQueries({ queryKey: queryKeys.communityMembers });
+      qc.invalidateQueries({ queryKey: ["game-chat"] });
       qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
     },
   });
