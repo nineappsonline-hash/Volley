@@ -1,4 +1,5 @@
 "use client";
+import { NativePhaseNotice } from "@/components/shared/native-phase-notice";
 import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 
 
@@ -78,6 +79,7 @@ type AcademyPlan = "starter" | "plus" | "elite";
 const PLAN_ORDER: AcademyPlan[] = ["starter", "plus", "elite"];
 
 export function SuperAdminDashboard() {
+  const cloudflare=useCloudflareApplication();
   const { t, lang } = useI18n();
 
   const searchParams = useSearchParams();
@@ -85,6 +87,7 @@ export function SuperAdminDashboard() {
   const ar=lang==="ar";
   if (tab === "Approvals") return <ApprovalsPage />;
   if (tab === "Messages") return <MessagesPage />;
+  if(cloudflare&&tab==="Tournaments")return <NativePhaseNotice feature="tournaments"/>;
   if (!tab || ["Plans","Broadcast","Reports"].includes(tab)) return <Management tab={tab} />;
   const current=destinations.find(item=>item.id===tab);
   return <div className="sa-stack">

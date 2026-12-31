@@ -1,3 +1,5 @@
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
+import { NativePhaseNotice } from "@/components/shared/native-phase-notice";
 import type { Metadata } from "next";
 import { getPublicTournaments } from "@/lib/public-games";
 import { PublicTournamentBrowser } from "@/components/dashboard/public-browse-lists";
@@ -14,6 +16,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
   if (!session) return <PublicTournamentBrowser tournaments={await getPublicTournaments()} />;
   const { user, profile } = session;
   const { create } = await searchParams;
+  if(applicationPreviewEnabled()&&profile.role!=="member")return <NativePhaseNotice feature="tournaments"/>;
 
   return (
     <div className="space-y-6">

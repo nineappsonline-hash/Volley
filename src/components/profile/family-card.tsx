@@ -1,5 +1,7 @@
 "use client";
 
+import { NativePhaseNotice } from "@/components/shared/native-phase-notice";
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -16,7 +18,8 @@ import { errorMessage } from "@/lib/utils";
 import { useChildren, useRemoveFamilyMember } from "@/lib/queries";
 import type { Profile } from "@/lib/types";
 
-export function FamilyCard() {
+export function FamilyCard(){const native=useCloudflareApplication();return native?<NativePhaseNotice feature="family"/>:<LegacyFamilyCard/>;}
+function LegacyFamilyCard() {
   const { t } = useI18n();
   const { data: children, isLoading } = useChildren();
   const removeChild = useRemoveFamilyMember();

@@ -162,7 +162,7 @@ export function SignupForm() {
   const [pushPromptOpen, setPushPromptOpen] = useState(false);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const pendingNav = useRef<(() => void) | null>(null);
-  const initialMode: Role = searchParams.get("mode") === "tenant" ? "tenant" : "member";
+  const initialMode: Role = !cloudflarePreview && searchParams.get("mode") === "tenant" ? "tenant" : "member";
   const [mode, setMode] = useState<Role>(initialMode);
   const [location, setLocation] = useState({
     country: "",
@@ -262,7 +262,7 @@ export function SignupForm() {
       const destination = academy?.newName ? "/onboarding" : registrationDestination(searchParams.get("redirectedFrom"), gameInvite);
       let session: unknown;
       if (cloudflarePreview) {
-        if (academy?.newName || academy?.code) throw new Error("ACADEMY_SIGNUP_NOT_MIGRATED");
+        if (academy?.newName || academy?.code) throw new Error(lang==="ar"?"إعداد الأكاديمية متوقف مؤقتًا أثناء التحديث. يمكنك إنشاء حساب لاعب.":"Academy setup is temporarily unavailable. You can create a player account.");
         const response = await fetch("/api/cloudflare/register",{
           method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},
           body:JSON.stringify({email,password,name,username,phone,gender:academy?.gender,birth_date:academy?.birth_date,country:academy?.country}),
@@ -481,7 +481,7 @@ export function SignupForm() {
             <button
               key={r}
               type="button"
-              onClick={() => (r === "owner" ? router.push("/signup/owner") : setMode(r))}
+              onClick={() => {if(cloudflarePreview&&r==="tenant"){toast.info(lang==="ar"?"تسجيل الأكاديميات متوقف مؤقتًا أثناء التحديث.":"Academy registration is temporarily unavailable.");return;} r==="owner"?router.push("/signup/owner"):setMode(r);}}
               aria-pressed={r === "owner" ? false : mode === r}
               className={cn(
                 "rounded-lg px-3 py-2 text-sm font-semibold transition-all",

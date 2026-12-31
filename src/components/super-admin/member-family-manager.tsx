@@ -1,4 +1,6 @@
 "use client";
+import { NativePhaseNotice } from "@/components/shared/native-phase-notice";
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,7 +59,8 @@ function ChildRow({ child, academies, busy, onSave }: {
   </form>;
 }
 
-export function MemberFamilyManager({ memberId, academies }: { memberId: string; academies: { id: string; name: string }[] }) {
+export function MemberFamilyManager(props:{memberId:string;academies:{id:string;name:string}[]}){const native=useCloudflareApplication();return native?<NativePhaseNotice feature="family"/>:<LegacyMemberFamilyManager {...props}/>;}
+function LegacyMemberFamilyManager({ memberId, academies }: { memberId: string; academies: { id: string; name: string }[] }) {
   const { lang } = useI18n();
   const ar = lang === "ar";
   const cache = useQueryClient();

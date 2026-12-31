@@ -1,0 +1,28 @@
+name: Playza private cutover preparation
+on:
+  push:
+    branches: [migration/playza-native-integration-20261231]
+    paths: [.github/workflows/playza-native-cutover-prepare.yml, scripts/prepare-native-cutover.py]
+permissions:
+  contents: read
+concurrency:
+  group: playza-native-cutover-prepare
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 25
+    env:
+      SOURCE_DB: ${{ secrets.PLAYZA_TARGET_DATABASE_URL }}
+      SOURCE_SERVICE: ${{ secrets.PLAYZA_TARGET_SERVICE_ROLE_KEY }}
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip -q install 'psycopg[binary]' requests
+      - run: python scripts/prepare-native-cutover.py

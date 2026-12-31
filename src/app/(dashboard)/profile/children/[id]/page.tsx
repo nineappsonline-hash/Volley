@@ -1,3 +1,5 @@
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
+import { NativePhaseNotice } from "@/components/shared/native-phase-notice";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/session";
@@ -14,6 +16,7 @@ export default async function ChildProgressPage({
 }) {
   const { id } = await params;
   const { profile: viewer } = await requireSession();
+  if(applicationPreviewEnabled())return <NativePhaseNotice feature="family"/>;
 
   const supabase = createClient();
   const { data: child } = await supabase
