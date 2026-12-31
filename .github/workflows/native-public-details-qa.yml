@@ -1,0 +1,14 @@
+name: Native public details QA
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: PLAYZA_TEST_SCHEMA=current node --test tests/cloudflare-public-details.test.mjs
+      - run: node --test tests/cloudflare-public-media.test.mjs tests/cloudflare-avatar-roster.test.mjs tests/cloudflare-public-catalog.test.mjs
+      - run: npm run typecheck
