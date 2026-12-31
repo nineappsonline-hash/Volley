@@ -4838,6 +4838,7 @@ export function useToggleScoutNote() {
 }
 
 export function useRequestGamePlayers() {
+  const cloudflare=useCloudflareApplication();
   return useMutation({
     mutationFn: async (gameId: string) => {
       if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
