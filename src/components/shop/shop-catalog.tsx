@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ArrowUpRight, ShoppingBag, MapPin, Pause, Play, Ruler, Shirt, Sparkles, Truck } from 'lucide-react';
+import {applicationRequest,useCloudflareApplication} from '@/lib/cloudflare/application-client';
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n';
 import { formatMoney } from '@/lib/constants';
@@ -65,7 +66,8 @@ export function ShopCatalog() {
     const { lang } = useI18n();
     const ar = lang === 'ar';
     const [gender, setGender] = useState<GenderFilter>('all');
-    const q = useQuery({ queryKey: ['shop-products'], refetchInterval:60000, queryFn: async () => { const { data, error } = await createClient().from('shop_products').select('*,variants:shop_variants(*)').eq('published', true).order('created_at', { ascending: false }); if (error)
+    const cloudflare=useCloudflareApplication();
+    const q = useQuery({ queryKey: ['shop-products'], refetchInterval:60000, queryFn: async () => { if(cloudflare)return (await applicationRequest<{rows:ShopProduct[]}>('/api/cloudflare/catalog/shop')).rows; const { data, error } = await createClient().from('shop_products').select('*,variants:shop_variants(*)').eq('published', true).order('created_at', { ascending: false }); if (error)
             throw error; return data as ShopProduct[]; } });
     const products = q.data ?? [];
     const genderOf = (product: ShopProduct) => product.gender ?? 'unisex';

@@ -1,7 +1,7 @@
 import {ApiError,boundedBytes,uuid,sha256} from './security.mjs';
 
 const PROJECTS=new Set(['hunnsvaodzptrvvdnrva','uhmcrsplprswkfbguguz','jqysnlkykznwdonicwsm']);
-const IMAGE_BUCKETS=new Set(['venue-photos','academy-media']);
+const IMAGE_BUCKETS=new Set(['venue-photos','academy-media','shop-images']);
 const MAX_BYTES=15*1024*1024;
 const SAFE_TYPES=new Set(['image/jpeg','image/jpg','image/png','image/webp','image/gif']);
 const PREFIX='/storage/v1/object/public/';
@@ -47,7 +47,7 @@ function localUrl(entity,id,slot,index){
  return routeBase+params.toString();
 }
 async function availableUrl(db,bucket,entity,id,slot,index,raw,cache){
- const expected=entity==='venue'?'venue-photos':'academy-media',ref=mediaReference(raw,expected);
+ const expected=entity==='venue'?'venue-photos':entity==='shop'?'shop-images':'academy-media',ref=mediaReference(raw,expected);
  if(!bucket||!uuid(id)||!ref)return null;
  const cacheKey=ref.project+':'+ref.objectKey;
  if(!cache.has(cacheKey)){
@@ -72,7 +72,7 @@ function imageType(bytes){
  return null;
 }
 export async function readPublicMedia(db,bucket,input){
- if(!bucket||!uuid(input.id)||!['venue','academy'].includes(input.entity))throw new ApiError(404,'NOT_FOUND');
+ if(!bucket||!uuid(input.id)||!['venue','academy','gallery','shop'].includes(input.entity))throw new ApiError(404,'NOT_FOUND');
  let raw,expected;
  if(input.entity==='venue'){
   if(!['cover','photo'].includes(input.slot))throw new ApiError(404,'NOT_FOUND');
@@ -81,6 +81,15 @@ export async function readPublicMedia(db,bucket,input){
   if(input.slot==='cover')raw=venue.cover_url;
   else{const index=Number(input.index);if(input.index===null||input.index===undefined||!Number.isInteger(index)||index<0||index>=100)throw new ApiError(404,'NOT_FOUND');raw=photoArray(venue.photos)[index];}
   expected='venue-photos';
+ }else if(input.entity==='gallery'){
+  if(input.slot!=='photo')throw new ApiError(404,'NOT_FOUND');
+  const row=await db.prepare("SELECT p.photo_url FROM academy_photos p JOIN academies a ON a.id=p.academy_id WHERE p.id=? AND a.is_public=1").bind(input.id).first();
+  raw=row?.photo_url;expected='academy-media';
+ }else if(input.entity==='shop'){
+  if(input.slot!=='photo')throw new ApiError(404,'NOT_FOUND');
+  const row=await db.prepare("SELECT v.images FROM shop_variants v JOIN shop_products p ON p.id=v.product_id WHERE v.id=? AND v.active=1 AND p.published=1 AND p.deleted_at IS NULL").bind(input.id).first();
+  const index=Number(input.index);if(input.index==null||!Number.isInteger(index)||index<0||index>=100)throw new ApiError(404,'NOT_FOUND');
+  raw=photoArray(row?.images)[index];expected='shop-images';
  }else{
   if(!['cover','logo'].includes(input.slot))throw new ApiError(404,'NOT_FOUND');
   const academy=await db.prepare('SELECT cover_url,logo_url FROM academies WHERE id=? AND is_public=1 LIMIT 1').bind(input.id).first();
@@ -94,3 +103,6 @@ export async function readPublicMedia(db,bucket,input){
  if(!type||type!==record.content_type||bytes.length!==record.bytes||await sha256(bytes)!==record.sha256)throw new ApiError(404,'NOT_FOUND');
  return new Response(bytes,{headers:{'content-type':type,'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'",'referrer-policy':'no-referrer','content-disposition':'inline'}});
 }
+
+export async function presentAcademyGallery(row,db,bucket,cache=new Map()){return {...row,photo_url:await availableUrl(db,bucket,'gallery',row.id,'photo',undefined,row.photo_url,cache)}}
+export async function presentShopVariant(row,db,bucket,cache=new Map()){const urls=await Promise.all(photoArray(row.images).slice(0,100).map((url,i)=>availableUrl(db,bucket,'shop',row.id,'photo',i,url,cache)));return {...row,images:urls.filter(Boolean)}}
