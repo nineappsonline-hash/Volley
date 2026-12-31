@@ -20,3 +20,7 @@ Apply existing migrations 0001–0009 plus 0010 **only after final data snapshot
 - External claim remains fail-closed; manual reconciliation after a stale/unresolved claim is needed. No auto-transfer and no unsafe automatic claim release.
 
 Tests cover worker HTTP gates, private receipt access, manual joins and guests, replay, ownership, duplicate hash and card guard, group review, no-payment reject, immutable SQL payment guards, refund reference, wallet debit and rent/cancel blocker.
+
+## Refund provenance hardening
+
+Every external-origin refund (wallet credit or reserved external transfer) requires matching verified private R2 upload metadata, a valid SHA256 checksum record, and one exact payer-group claim tied to original participant and account. Approved status alone or missing/unmapped historical proof is not sufficient. Duplicate digest across distinct claimed or current participant groups and multiple claims for a payer group are refused. Prior refund audit references match both bare and `game-fee-receipts/`-prefixed key aliases and verified digest. All checks are repeated on the same D1 transaction before inserting a refund or external claim; concurrent provenance change fails closed. Wallet-funded refunds still require the exact immutable original wallet debit. This feature relies on the private uploader/backfill to verify real bytes before writing hash provenance. Missing/mismatched historical provenance must be reconciled offline; no automatic/fabricated evidence.

@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       .from(config.table).select("id, " + config.column).eq("id", id).maybeSingle();
     if (lookupError) throw lookupError;
     if (!row) return fail("Payment record not found", 404);
-    const original = (row as Record<string, unknown>)[config.column];
+    const original = (row as unknown as Record<string, unknown>)[config.column];
     if (typeof original !== "string" || !original.trim()) return fail("No receipt was uploaded for this payment", 404);
 
     // Stored receipt values can be relative paths or legacy Supabase Storage

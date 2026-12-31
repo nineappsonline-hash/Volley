@@ -14,6 +14,7 @@ const APP_DISALLOW = [
 ];
 
 export default function robots(): MetadataRoute.Robots {
+  if (process.env.PLAYZA_QA_WEB === "true") return { rules: { userAgent: "*", disallow: "/" } };
   return {
     rules: [
       // General web crawlers.

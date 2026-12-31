@@ -303,8 +303,8 @@ export function PaymentApprovals() {
   };
   const cardNote = (r: PaymentRecord) => r.method === "kashier" ? <span className="text-xs text-muted-foreground">{lang === "ar" ? "دفعة قديمة — للرجوع للسجل فقط." : "Legacy payment — read-only record."}</span> : null;
   const actions = (r: PaymentRecord) => r.method !== "kashier" && r.status === "pending" && <>
-    {r.status !== "approved" && <Button className="bg-primary text-primary-foreground hover:bg-primary/90" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, true)}><CheckCircle2 className="me-1 h-3 w-3" />{t("super_admin_fee_approve")}</Button>}
-    {r.status !== "rejected" && <Button variant="outline" className="hover:border-red-400 hover:text-red-400" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, false)}><XCircle className="me-1 h-3 w-3" />{t("super_admin_fee_reject")}</Button>}
+    <Button className="bg-primary text-primary-foreground hover:bg-primary/90" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, true)}><CheckCircle2 className="me-1 h-3 w-3" />{t("super_admin_fee_approve")}</Button>
+    <Button variant="outline" className="hover:border-red-400 hover:text-red-400" size="sm" disabled={cardBusy || reviewShare.isPending || reviewRent.isPending || reviewSub.isPending} onClick={() => void handleApproveReject(r, false)}><XCircle className="me-1 h-3 w-3" />{t("super_admin_fee_reject")}</Button>
   </>;
 
   const ar = lang === "ar";

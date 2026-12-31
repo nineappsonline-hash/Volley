@@ -43,7 +43,7 @@ export async function GET(request: Request) {
         .eq("id", participant.sponsor_participant_id)
         .maybeSingle();
       if (sponsorError) throw sponsorError;
-      if (sponsor?.game_id === participant.game_id) path = sponsor.pay_receipt_url;
+      if (sponsor && sponsor.game_id === participant.game_id) path = sponsor.pay_receipt_url;
     }
 
     if (!path) return json("No payment receipt was uploaded for this player", 404);

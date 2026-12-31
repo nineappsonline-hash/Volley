@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {TestD1,seedAccount,seedGame} from './helpers/runtime-db.mjs';
+import {TestD1,seedAccount,seedGame,seedReceiptProvenance} from './helpers/runtime-db.mjs';
 import {walletAccount,bookWithWallet,requestCancellation,adminRefundCandidates,claimExternalRefund,resolveRefund} from '../cloudflare/runtime/wallet.mjs';
 import {bookGame} from '../cloudflare/runtime/games.mjs';
 async function session(db,account){const hash=crypto.randomUUID();const d=new Date().toISOString();await db.prepare("INSERT INTO playza_runtime_sessions(token_hash,user_id,created_at,last_seen_at,provider) VALUES(?,?,?,?,'email')").bind(hash,account.id,d,d).run();return {account,hash};}
@@ -9,10 +9,11 @@ async function seed(db){
  const player=await session(db,await seedAccount(db));const other=await session(db,await seedAccount(db));
  return {admin,player,other};
 }
-async function manual(db,player,overrides={},gameOverrides={}){
+async function manual(db,player,overrides={},gameOverrides={},provenance=true){
  const game=await seedGame(db,{max_players:4,share_price:100,host_pays:0,...gameOverrides});
  const p={id:crypto.randomUUID(),game_id:game.id,member_id:player.account.id,role:'player',joined_at:'2026-01-01T00:00:00Z',is_waitlisted:0,share_amount:100,pay_method:'instapay',pay_receipt_url:'legacy-receipt-'+crypto.randomUUID(),pay_status:'approved',player_name:'Synthetic player',sponsor_participant_id:null,...overrides};
  const keys=Object.keys(p);await db.prepare('INSERT INTO friendly_game_participants('+keys.join(',')+') VALUES('+keys.map(()=>'?').join(',')+')').bind(...keys.map(k=>p[k])).run();
+ if(provenance&&p.member_id&&p.pay_receipt_url&&!await db.prepare('SELECT object_key FROM playza_runtime_uploads WHERE object_key=?').bind(p.pay_receipt_url).first())await seedReceiptProvenance(db,p.pay_receipt_url,p.member_id,p.id);
  return {game,p};
 }
 const refundInput=(p,more={})=>({participantId:p.id,resolution:'wallet',confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:'bank-'+p.id,reason:'Test cancellation',...more});
@@ -121,5 +122,55 @@ test('wallet-sponsored group uses exact approved group amount and restores the f
  await resolveRefund(db,admin,{participantId:result.participantId,resolution:'wallet',confirmedPayment:true,confirmedAmountPiastres:20000,reason:'Synthetic group cancellation'});
  assert.equal((await walletAccount(db,player)).balancePiastres,20000);
  assert.equal(await count(db,'SELECT count(*) n FROM friendly_game_participants WHERE id=? OR sponsor_participant_id=?',result.participantId,result.participantId),0);
+ }finally{db.close();}
+});
+test('legacy approval without exact private receipt provenance cannot request, claim or credit a refund',async()=>{
+ const db=new TestD1();try{const {admin,player}=await seed(db);
+ const {p}=await manual(db,player,{}, {},false);
+ const request=refundInput(p);const claim={participantId:p.id,confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:request.originalPaymentReference,reason:request.reason};
+ await assert.rejects(requestCancellation(db,player,{participantId:p.id}),{code:'RECEIPT_PROVENANCE_REQUIRED'});
+ await assert.rejects(claimExternalRefund(db,admin,claim),{code:'RECEIPT_PROVENANCE_REQUIRED'});
+ await assert.rejects(resolveRefund(db,admin,request),{code:'RECEIPT_PROVENANCE_REQUIRED'});
+ await db.prepare('INSERT INTO playza_runtime_uploads(object_key,owner_id,content_type,byte_length,created_at) VALUES(?,?,?,?,?)').bind(p.pay_receipt_url,player.account.id,'image/jpeg',100,new Date().toISOString()).run();
+ await assert.rejects(resolveRefund(db,admin,request),{code:'RECEIPT_PROVENANCE_REQUIRED'});
+ await db.prepare('INSERT INTO playza_runtime_receipt_hashes(object_key,owner_id,sha256) VALUES(?,?,?)').bind(p.pay_receipt_url,player.account.id,'a'.repeat(64)).run();
+ await assert.rejects(resolveRefund(db,admin,request),{code:'RECEIPT_PROVENANCE_REQUIRED'});
+ await db.prepare('INSERT INTO playza_runtime_receipt_claims(object_key,participant_id,user_id) VALUES(?,?,?)').bind(p.pay_receipt_url,crypto.randomUUID(),player.account.id).run();
+ await assert.rejects(resolveRefund(db,admin,request),{code:'RECEIPT_PROVENANCE_REQUIRED'});
+ assert.equal((await walletAccount(db,player)).balancePiastres,0);
+ assert.equal(await count(db,'SELECT count(*) n FROM friendly_game_participants WHERE id=?',p.id),1);
+ }finally{db.close();}
+});
+test('distinct payer groups with identical verified receipt bytes are blocked even under different object keys',async()=>{
+ const db=new TestD1();try{const {admin,player,other}=await seed(db);
+ const {p:a}=await manual(db,player),{p:b}=await manual(db,other,{}, {},false);
+ const digest=(await db.prepare('SELECT sha256 FROM playza_runtime_receipt_hashes WHERE object_key=?').bind(a.pay_receipt_url).first()).sha256;
+ await seedReceiptProvenance(db,b.pay_receipt_url,b.member_id,b.id,digest);
+ await assert.rejects(resolveRefund(db,admin,refundInput(a)),{code:'AMBIGUOUS_RECEIPT'});
+ await assert.rejects(resolveRefund(db,admin,refundInput(b)),{code:'AMBIGUOUS_RECEIPT'});
+ const request=refundInput(a);await assert.rejects(claimExternalRefund(db,admin,{participantId:a.id,confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:request.originalPaymentReference,reason:request.reason}),{code:'AMBIGUOUS_RECEIPT'});
+ assert.equal((await walletAccount(db,player)).balancePiastres,0);
+ }finally{db.close();}
+});
+test('old refund archive matches both migrated prefix and bare original receipt even with a changed participant ID',async()=>{
+ const db=new TestD1();try{const {admin,player}=await seed(db);
+ const bare='legacy/'+crypto.randomUUID()+'.jpg',full='game-fee-receipts/'+bare;
+ const {p}=await manual(db,player,{pay_receipt_url:full});
+ await db.prepare('INSERT INTO game_waitlist_refund_records(id,participant_id,receipt_url) VALUES(?,?,?)').bind(crypto.randomUUID(),crypto.randomUUID(),bare).run();
+ await assert.rejects(resolveRefund(db,admin,refundInput(p)),{code:'REFUND_PREVIOUSLY_RECORDED'});
+ assert.equal((await walletAccount(db,player)).balancePiastres,0);
+ }finally{db.close();}
+});
+test('metadata or claim changes between verification and commit cannot credit or reserve external transfer',async()=>{
+ const db=new TestD1();try{const {admin,player}=await seed(db);
+ const {p:a}=await manual(db,player),{p:b}=await manual(db,player);
+ const original=db.batch.bind(db);let target=a;
+ db.batch=async(statements)=>{if(target){const key=target.pay_receipt_url;target=null;await db.prepare('DELETE FROM playza_runtime_receipt_claims WHERE object_key=?').bind(key).run();}return original(statements);};
+ await assert.rejects(resolveRefund(db,admin,refundInput(a)),{code:'REFUND_CONFLICT'});
+ target=b;const r=refundInput(b);await assert.rejects(claimExternalRefund(db,admin,{participantId:b.id,confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:r.originalPaymentReference,reason:r.reason}),{code:'EXTERNAL_REFUND_LOCKED'});
+ assert.equal(await count(db,'SELECT count(*) n FROM playza_wallet_refunds'),0);
+ assert.equal(await count(db,'SELECT count(*) n FROM playza_wallet_external_claims'),0);
+ assert.equal((await walletAccount(db,player)).balancePiastres,0);
+ assert.equal(await count(db,'SELECT count(*) n FROM friendly_game_participants WHERE id IN (?,?)',a.id,b.id),2);
  }finally{db.close();}
 });
