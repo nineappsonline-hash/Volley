@@ -37,7 +37,7 @@ export async function verifiedGoogleIdentity(idToken,clientId,nonce,client=new O
   if(!claims||!['https://accounts.google.com','accounts.google.com'].includes(claims.iss)||claims.aud!==clientId||claims.email_verified!==true||
     typeof claims.email!=='string'||claims.email.length>254||typeof claims.sub!=='string'||!claims.sub||claims.sub.length>255||typeof claims.nonce!=='string')throw new Error('INVALID_GOOGLE_IDENTITY');
   if(!timingSafeEqual(createHash('sha256').update(claims.nonce).digest(),createHash('sha256').update(nonce).digest()))throw new Error('INVALID_GOOGLE_NONCE');
-  return {subject:claims.sub,email:claims.email,emailVerified:true};
+  return {subject:claims.sub,email:claims.email,emailVerified:true,...(typeof claims.name==='string'?{name:claims.name.slice(0,100)}:{})};
 }
 export async function exchangeGoogleCode(code,state,config) {
   const client=new OAuth2Client(config.clientId,config.clientSecret,config.redirectURI);

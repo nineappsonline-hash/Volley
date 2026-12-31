@@ -56,3 +56,24 @@ test('academy roster and per-session costs require a live account and never cros
   for(const path of ['/account/member-roster','/account/member-session-costs'])assert.deepEqual((await (await call(db,path,'GET',null,inactive)).json()).rows,[]);
  }finally{db.close();}
 });
+
+test('native Google signup creates only a new verified member, preserves identity and never claims an existing email',async()=>{
+ const {migratedGoogleSession}=await import('../cloudflare/runtime/google-recovery.mjs');
+ const db=new TestD1();try{
+  const existing=await seedAccount(db);
+  const input={subject:'brand-new-google-subject',email:'new-google-member@example.test',name:'New Member',emailVerified:true};
+  await assert.rejects(migratedGoogleSession(db,input,undefined,false),/GOOGLE_ACCOUNT_LINK_REQUIRED/);
+  await assert.rejects(migratedGoogleSession(db,{...input,email:existing.email},undefined,true),/GOOGLE_ACCOUNT_LINK_REQUIRED/);
+  await assert.rejects(migratedGoogleSession(db,{...input,email:'mo.dowaik@gmail.com'},undefined,true),/GOOGLE_ACCOUNT_LINK_REQUIRED/);
+  await assert.rejects(migratedGoogleSession(db,{...input,emailVerified:false},undefined,true),/INVALID_GOOGLE_IDENTITY/);
+  const result=await migratedGoogleSession(db,input,undefined,true);
+  assert.equal(result.user.email,input.email);assert.equal(result.user.app_metadata.role,'member');
+  assert.notEqual(result.user.id,existing.id);
+  const second=await migratedGoogleSession(db,input,undefined,true);assert.equal(second.user.id,result.user.id);
+  const session=await call(db,'/session','GET',null,result.token);assert.equal(session.status,200);
+  const profile=(await session.json()).profile;assert.equal(profile.name,'New Member');assert.equal(profile.role,'member');assert.equal(profile.community_visible,false);
+  const completion=await call(db,'/account/complete','POST',{phone:'01012345678',gender:'male',birth_date:'2000-01-01'},result.token);assert.equal(completion.status,200);
+  assert.equal((await db.prepare('SELECT count(*) n FROM _playza_auth_users').first()).n,2);
+  assert.equal((await db.prepare('SELECT count(*) n FROM _playza_auth_identities').first()).n,1);
+ }finally{db.close();}
+});

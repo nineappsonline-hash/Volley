@@ -42,7 +42,7 @@ export default {
       if (path==='/internal/auth/register' && request.method==='POST') return json(await registerMember(db,await readJson(request)));
       if (path==='/internal/auth/password-account' && request.method==='POST') return json(await passwordAccount(db,await readJson(request)));
       if (path==='/internal/auth/session' && request.method==='POST') return json(await issueSession(db,await readJson(request)));
-      if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID));
+      if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID,env.PLAYZA_NATIVE_GOOGLE_SIGNUP_ENABLED==='true'));
       const nativeRoute=['POST /account/match-book','POST /account/match-pay','POST /account/match-leave','PUT /account/match-receipt','GET /account/match-receipt','GET /account/match-review','POST /account/match-review','GET /account/match-admin','POST /account/match-admin-remove','POST /account/match-admin-add','POST /account/match-cancel'].includes(request.method+' '+path);
       if(nativeRoute&&env.PLAYZA_NATIVE_MATCH_ENABLED==='true'&&env.PLAYZA_WALLET_PREVIEW_ENABLED==='true'){
        const session=await requireSession(db,request.headers.get('x-playza-session'));
