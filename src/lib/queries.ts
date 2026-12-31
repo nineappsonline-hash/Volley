@@ -3537,6 +3537,7 @@ export function useMyGameParticipants() {
 }
 
 export function useCreateFriendlyGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -3561,6 +3562,7 @@ export function useCreateFriendlyGame() {
       max_age?: number | null;
       hostPays?: boolean;
     }) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       if (!input.playgroundId) throw new Error("Select a playground listed on Playza.");
       const { data, error } = await supabase().rpc("create_friendly_game", {
         p_title: input.title,
@@ -3602,21 +3604,18 @@ export function useJoinFriendlyGame() {
       gameId: string;
       guests?: {name:string;gender:string;age:string}[];
       inviteCode?: string | null;
-      payMethod: "instapay" | "e_wallet" | "kashier" | null;
+      payMethod: "instapay" | "e_wallet" | "kashier" | "wallet" | null;
       payReceiptUrl: string | null;
+      requestId?:string;
+      expectedAmountPiastres?:number;
     }) => {
-      if (cloudflare) {
+      if(cloudflare){
         const guests=(input.guests??[]).map(guest=>({name:guest.name,gender:guest.gender,age:guest.age?Number(guest.age):undefined}));
-        const common={gameId:input.gameId,requestId:crypto.randomUUID(),inviteCode:input.inviteCode??undefined,guests};
-        if(input.payMethod==='kashier'){
-          const {url}=await applicationRequest<{url:string}>('/api/cloudflare/migrated-checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(common)});
-          window.location.assign(url);
-          return false;
-        }
-        if(input.payMethod!==null || input.payReceiptUrl)throw Object.assign(new Error('Receipt payment is not migrated yet.'),{code:'RECEIPT_BOOKING_NOT_READY'});
-        await applicationRequest('/api/cloudflare/account/games/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(common)});
+        if(input.payMethod==='kashier')throw new Error('Card checkout is disabled.');
+        await applicationRequest('/api/cloudflare/account/match-book',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId:input.gameId,requestId:input.requestId??crypto.randomUUID(),inviteCode:input.inviteCode??undefined,guests,paymentMethod:input.payMethod,receiptKey:input.payReceiptUrl,expectedAmountPiastres:input.expectedAmountPiastres??(input.payMethod===null?0:undefined)})});
         return false;
       }
+      if(input.payMethod==='wallet')throw new Error('Wallet is not available in this backend.');
       const { data, error } = await supabase().rpc("join_game_with_guests", {
         p_guests: input.guests ?? [],
         p_game_id: input.gameId,
@@ -3629,7 +3628,7 @@ export function useJoinFriendlyGame() {
       return data as boolean;
     },
     onSuccess: (waitlisted, input) => {
-      if (waitlisted === false) void confirmGameRegistration(input.gameId);
+      if (!cloudflare&&waitlisted === false) void confirmGameRegistration(input.gameId);
       qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
       qc.invalidateQueries({ queryKey: queryKeys.myGameParticipants });
     },
@@ -3637,13 +3636,16 @@ export function useJoinFriendlyGame() {
 }
 
 export function usePayGameShare() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
       gameId: string;
       payMethod: "instapay" | "e_wallet" | "kashier" | null;
       payReceiptUrl: string | null;
+      expectedAmountPiastres?:number;
     }) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/match-pay',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId:input.gameId,paymentMethod:input.payMethod,receiptKey:input.payReceiptUrl,expectedAmountPiastres:input.expectedAmountPiastres})});return;}
       const { error } = await supabase().rpc("pay_game_share", {
         p_game_id: input.gameId,
         p_pay_method: input.payMethod,
@@ -3659,6 +3661,7 @@ export function usePayGameShare() {
 }
 
 export function usePayRentRemaining() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -3666,6 +3669,7 @@ export function usePayRentRemaining() {
       payMethod: "instapay" | "e_wallet" | null;
       payReceiptUrl: string;
     }) => {
+      if(cloudflare)throw new Error('Court rent payment requires native migration.');
       const { data, error } = await supabase().rpc("pay_rent_remaining", {
         p_game_id: input.gameId,
         p_pay_method: input.payMethod,
@@ -3687,14 +3691,13 @@ export function useLeaveFriendlyGame() {
   return useMutation({
     mutationFn: async (gameId: string) => {
       if(cloudflare){
-        await applicationRequest('/api/cloudflare/account/games/leave',{method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({gameId})});
-        return;
+        return applicationRequest<{ok:boolean;requested?:boolean}>('/api/cloudflare/account/match-leave',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId})});
       }
       const { error } = await supabase().rpc("leave_friendly_game", {
         p_game_id: gameId,
       });
       if (error) throw error;
+      return {ok:true,requested:false};
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
@@ -3810,9 +3813,11 @@ export function useSetKickoffReminder() {
 }
 
 export function useSetFriendlyGameVisibility() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ gameId, isPublic }: { gameId: string; isPublic: boolean }) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       const { error } = await supabase().rpc("set_friendly_game_visibility", {
         p_game_id: gameId,
         p_is_public: isPublic,
@@ -3824,9 +3829,11 @@ export function useSetFriendlyGameVisibility() {
 }
 
 export function useCancelFriendlyGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (gameId: string) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/match-cancel',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId})});return;}
       const { error } = await supabase().rpc("cancel_friendly_game", {
         p_game_id: gameId,
       });
@@ -3840,9 +3847,11 @@ export function useCancelFriendlyGame() {
 }
 
 export function useUpdateFriendlyGameMaxPlayers() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; maxPlayers: number }) => {
+      if(cloudflare)throw new Error('Requires native migration; legacy payment/match writes are disabled.');
       const { error } = await supabase().rpc(
         "organizer_update_friendly_game_max_players",
         { p_game_id: input.gameId, p_max_players: input.maxPlayers }
@@ -3857,9 +3866,11 @@ export function useUpdateFriendlyGameMaxPlayers() {
 }
 
 export function useAdminGameGuest() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; name: string } | { gameId: string; participantId: string; confirmPayment?: boolean }) => {
+      if(cloudflare){if("name" in input){await applicationRequest("/api/cloudflare/account/match-admin-add",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({gameId:input.gameId,name:input.name})});return;}if(input.confirmPayment)throw new Error("Use native payment review for the payer group.");await applicationRequest("/api/cloudflare/account/match-admin-remove",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({participantId:input.participantId})});return;}
       const { error } = "name" in input
         ? await supabase().rpc("admin_add_friendly_game_guest", { p_game_id: input.gameId, p_name: input.name })
         : await supabase().rpc(input.confirmPayment ? "admin_confirm_game_guest_payment" : "admin_remove_friendly_game_guest", { p_game_id: input.gameId, p_participant_id: input.participantId });
@@ -3874,9 +3885,11 @@ export function useAdminGameGuest() {
 }
 
 export function useAdminAddGameMember() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; memberId: string }) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/match-admin-add',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});return;}
       const { error } = await supabase().rpc("admin_add_friendly_game_member", {
         p_game_id: input.gameId,
         p_member_id: input.memberId,
@@ -3892,9 +3905,11 @@ export function useAdminAddGameMember() {
 }
 
 export function useAdminRemoveGameMember() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; memberId: string }) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/match-admin-remove',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});return;}
       const { error } = await supabase().rpc("admin_remove_friendly_game_member", {
         p_game_id: input.gameId,
         p_member_id: input.memberId,
@@ -3910,9 +3925,11 @@ export function useAdminRemoveGameMember() {
 }
 
 export function useStopRecurringGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (parentId: string) => {
+      if(cloudflare)throw new Error('Requires native migration; legacy payment/match writes are disabled.');
       const { error } = await supabase().rpc("stop_recurring_game", {
         p_parent_id: parentId,
       });
@@ -4065,9 +4082,11 @@ export function useMarkContactRead() {
 // ── Scores & records ─────────────────────────────────────────
 
 export function useSubmitGameScore() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; resultA: number; resultB: number }) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       const { error } = await supabase().rpc("submit_game_score", {
         p_game_id: input.gameId,
         p_result_a: input.resultA,
@@ -4358,6 +4377,7 @@ export function usePendingGamePayments() {
 }
 
 export function useReviewParticipantShare() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -4367,6 +4387,7 @@ export function useReviewParticipantShare() {
       participantId: string;
       approve: boolean;
     }) => {
+      if(cloudflare)throw new Error('Use the native match review panel with payment verification.');
       const { error } = await supabase().rpc("review_participant_share", {
         p_participant_id: participantId,
         p_approve: approve,
@@ -4454,6 +4475,7 @@ export function useAllGamePayments() {
 }
 
 export function useReviewRentPayment() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -4463,6 +4485,7 @@ export function useReviewRentPayment() {
       paymentId: string;
       approve: boolean;
     }) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       const { error } = await supabase().rpc("review_rent_payment", {
         p_payment_id: paymentId,
         p_approve: approve,
@@ -4817,6 +4840,7 @@ export function useToggleScoutNote() {
 export function useRequestGamePlayers() {
   return useMutation({
     mutationFn: async (gameId: string) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       const { data, error } = await supabase().rpc("request_game_players", { p_game_id: gameId });
       if (error) throw error;
       return Number(data ?? 0);

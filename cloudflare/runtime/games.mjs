@@ -66,8 +66,7 @@ export async function reservationPlan(db,account,input,card=false,wallet=false) 
     const upload=await db.prepare('SELECT object_key FROM playza_runtime_uploads WHERE object_key=? AND owner_id=?').bind(input.receiptKey??'',account.id).first();
     if(!upload)throw new ApiError(403,'OWN_RECEIPT_REQUIRED');
   }
-  const trusted=account.id==='0f83e860-d46d-459b-ae66-5801c38fbc96'&&account.email?.toLowerCase()==='zaitandfilter@gmail.com';
-  const status=game.host_pays||wallet?'approved':card?'unpaid':trusted?'approved':'pending';
+  const status=game.host_pays||wallet?'approved':card?'unpaid':'pending';
   const id=crypto.randomUUID(),now=new Date().toISOString(),name=profile.nickname?.trim()||profile.name?.trim()||'Member';
   const snapshots=['status','max_players','game_date','start_time','is_public','invite_code','gender','min_age','max_age','share_price','host_pays','creation_payment_approved'];
   const profileFields=['name','nickname','gender','birth_date'];

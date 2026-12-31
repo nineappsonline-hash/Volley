@@ -1,4 +1,4 @@
-import { ApiError, boundedBytes, isPlatformAdmin } from './security.mjs';
+import { ApiError, boundedBytes, isPlatformAdmin, sha256 } from './security.mjs';
 
 function imageType(bytes) {
   if(bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return ['image/jpeg','jpg'];
@@ -11,7 +11,7 @@ export async function uploadReceipt(db,bucket,account,request) {
   const key=`runtime/game-fee-receipts/${account.id}/${crypto.randomUUID()}.${extension}`;
   await bucket.put(key,bytes,{httpMetadata:{contentType:type,cacheControl:'private, no-store'},customMetadata:{ownerId:account.id}});
   try{
-    await db.prepare('INSERT INTO playza_runtime_uploads(object_key,owner_id,content_type,byte_length,created_at) VALUES (?,?,?,?,?)').bind(key,account.id,type,bytes.length,new Date().toISOString()).run();
+    await db.batch([db.prepare('INSERT INTO playza_runtime_uploads(object_key,owner_id,content_type,byte_length,created_at) VALUES (?,?,?,?,?)').bind(key,account.id,type,bytes.length,new Date().toISOString()),db.prepare('INSERT INTO playza_runtime_receipt_hashes(object_key,owner_id,sha256) VALUES (?,?,?)').bind(key,account.id,await sha256(bytes))]);
   }catch(error){await bucket.delete(key);throw error;}
   return {key,byteLength:bytes.length,contentType:type};
 }

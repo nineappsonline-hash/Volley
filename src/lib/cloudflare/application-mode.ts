@@ -7,3 +7,5 @@ export function applicationPreviewEnabled(env=process.env){
 export function walletPreviewEnabled(env=process.env){
   return applicationPreviewEnabled(env)&&env.PLAYZA_WALLET_PREVIEW_ENABLED==='true';
 }
+
+export function nativeMatchEnabled(env=process.env){return walletPreviewEnabled(env)&&env.PLAYZA_NATIVE_MATCH_ENABLED==='true';}

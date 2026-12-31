@@ -9,6 +9,8 @@ import { registerMember } from './runtime/registration.mjs';
 import { prepareCheckout,settlePayment } from './runtime/payments.mjs';
 import { accountFreeLeave } from './runtime/account-free-leave.mjs';
 import { accountFreeBooking } from './runtime/account-free-booking.mjs';
+import { nativeMatchBook,nativePayExistingShare,nativeReviewList,nativeReviewPayment,nativeMemberLeave,nativeAdminRemove,nativeCancelGame,nativeAdminAdd,nativeAdminGames } from './runtime/manual-match-payments.mjs';
+import { uploadReceipt,downloadReceipt } from './runtime/uploads.mjs';
 import { walletAccount,bookWithWallet,requestCancellation,adminRefundCandidates,claimExternalRefund,resolveRefund } from './runtime/wallet.mjs';
 import { adminOrders } from './runtime/admin-orders.mjs';
 import { adminStats } from './runtime/admin-stats.mjs';
@@ -34,6 +36,23 @@ export default {
       if (path==='/internal/auth/password-account' && request.method==='POST') return json(await passwordAccount(db,await readJson(request)));
       if (path==='/internal/auth/session' && request.method==='POST') return json(await issueSession(db,await readJson(request)));
       if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID));
+      const nativeRoute=['POST /account/match-book','POST /account/match-pay','POST /account/match-leave','PUT /account/match-receipt','GET /account/match-receipt','GET /account/match-review','POST /account/match-review','GET /account/match-admin','POST /account/match-admin-remove','POST /account/match-admin-add','POST /account/match-cancel'].includes(request.method+' '+path);
+      if(nativeRoute&&env.PLAYZA_NATIVE_MATCH_ENABLED==='true'&&env.PLAYZA_WALLET_PREVIEW_ENABLED==='true'){
+       const session=await requireSession(db,request.headers.get('x-playza-session'));
+       if(path==='/account/match-book'){const input=await readJson(request);if(input.paymentMethod==='wallet'&&env.PLAYZA_WALLET_PREVIEW_ENABLED!=='true')throw new ApiError(404,'NOT_FOUND');return json(await nativeMatchBook(db,env.PLAYZA_FILES,session,input));}
+       if(path==='/account/match-pay')return json(await nativePayExistingShare(db,env.PLAYZA_FILES,session,await readJson(request)));
+       if(path==='/account/match-leave')return json(await nativeMemberLeave(db,session,await readJson(request)));
+       if(path==='/account/match-receipt'){
+        if(!env.PLAYZA_FILES)throw new ApiError(503,'RECEIPT_STORAGE_UNAVAILABLE');
+        if(request.method==='PUT')return json(await uploadReceipt(db,env.PLAYZA_FILES,session.account,request),201);
+        return await downloadReceipt(db,env.PLAYZA_FILES,session.account,new URL(request.url).searchParams.get('key'));
+       }
+       if(path==='/account/match-review')return json(request.method==='GET'?await nativeReviewList(db,env.PLAYZA_FILES,session):await nativeReviewPayment(db,env.PLAYZA_FILES,session,await readJson(request)));
+       if(path==='/account/match-admin')return json(await nativeAdminGames(db,session));
+       if(path==='/account/match-admin-remove')return json(await nativeAdminRemove(db,session,await readJson(request)));
+       if(path==='/account/match-admin-add')return json(await nativeAdminAdd(db,session,await readJson(request)));
+       if(path==='/account/match-cancel')return json(await nativeCancelGame(db,session,await readJson(request)));
+      }
       const walletRoute=['GET /account/wallet','POST /account/wallet-book','POST /account/wallet-cancel-request','GET /account/wallet-refunds','POST /account/wallet-refund-claim','POST /account/wallet-refund'].includes(request.method+' '+path);
       if(walletRoute&&env.PLAYZA_WALLET_PREVIEW_ENABLED==='true') {
         const session=await requireSession(db,request.headers.get('x-playza-session'));
@@ -58,7 +77,7 @@ export default {
       }
       if (path==='/account/academy') return json(await accountAcademy(db,session));
       if (path==='/account/checkout') return json(await prepareCheckout(db,session.account,await readJson(request)));
-      if (path==='/account/games/leave') return json(await accountFreeLeave(db,session,await readJson(request)));
+      if (path==='/account/games/leave') return json(env.PLAYZA_NATIVE_MATCH_ENABLED==='true'?await nativeMemberLeave(db,session,await readJson(request)):await accountFreeLeave(db,session,await readJson(request)));
       if (path==='/account/games/join') return json(await accountFreeBooking(db,session,await readJson(request)));
       if (path==='/account/admin-orders') return json(await adminOrders(db,session));
       if (path==='/account/admin-stats') return json(await adminStats(db,session));

@@ -1,12 +1,11 @@
 "use client";
 
-import { KashierButton, type CardPaymentTarget } from "@/components/payments/kashier-button";
+import { type CardPaymentTarget } from "@/components/payments/kashier-button";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
   Check,
   Copy,
-  CreditCard,
   Loader2,
   Link as LinkIcon,
   Upload,
@@ -18,18 +17,18 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { E_WALLET_NUMBER, INSTAPAY_LINK, formatMoney } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 
-type PayMethod = "instapay" | "e_wallet" | "kashier";
+type PayMethod = "instapay" | "e_wallet";
 
 const PAY_METHODS: { value: PayMethod; icon: typeof Wallet; disabled?: boolean }[] = [
   { value: "instapay", icon: LinkIcon },
   { value: "e_wallet", icon: Wallet },
-  { value: "kashier", icon: CreditCard },
 ];
 
 /**
  * Share-payment step used right after a game is created (or when joining a
- * game that requires a per-player payment). The member chooses card checkout or pays with InstaPay/an e-wallet
+ * game that requires a per-player payment). The member pays with InstaPay/an e-wallet
  * and uploads a receipt for review.
  */
 export function GameSharePayment({
@@ -39,7 +38,6 @@ export function GameSharePayment({
   onPay,
   note,
   submitLabel,
-  cardTarget,
 }: {
   amount: number;
   label: string;
@@ -50,7 +48,7 @@ export function GameSharePayment({
   cardTarget?: CardPaymentTarget;
 }) {
   const { t, lang } = useI18n();
-  const supabase = createClient();
+  const cloudflare=useCloudflareApplication();
   const [payMethod, setPayMethod] = useState<PayMethod | null>(null);
   const [receiptUrl, setReceiptUrl] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -65,6 +63,8 @@ export function GameSharePayment({
   const uploadReceipt = async (file: File) => {
     setUploading(true);
     try {
+      if(cloudflare)throw new Error("Organizer/court rent payment requires native reconciliation.");
+      const supabase=createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -95,6 +95,7 @@ export function GameSharePayment({
   };
 
   const busy = uploading || submitting;
+  if(cloudflare)return <p className="rounded-lg border border-amber-400 p-3 text-sm" role="alert">{lang==='ar'?'دفع إنشاء الماتش والإيجار غير متاح لحد اكتمال نقل البيانات. تواصل مع الإدارة.':'Organizer and court rent payment needs migration reconciliation. Contact admin.'}</p>;
   const amountLabel = formatMoney(amount, lang);
 
   return (
@@ -114,8 +115,8 @@ export function GameSharePayment({
         </span>
       </div>
 
-      <div className={cn("grid gap-2", cardTarget ? "grid-cols-3" : "grid-cols-2")}>
-        {PAY_METHODS.filter(m=>m.value!=="kashier" || cardTarget).map(({ value, icon: Icon, disabled }) => {
+      <div className="grid grid-cols-2 gap-2">
+        {PAY_METHODS.map(({ value, icon: Icon, disabled }) => {
           const selected = payMethod === value;
           return (
             <button
@@ -172,7 +173,7 @@ export function GameSharePayment({
         </div>
       )}
 
-      {payMethod && payMethod !== "kashier" && (
+      {payMethod && (
         <div className="space-y-2">
           <Label>{t("game_fee_receipt")}</Label>
           <label
@@ -209,19 +210,19 @@ export function GameSharePayment({
         </div>
       )}
 
-      {payMethod === "kashier" && cardTarget ? <KashierButton target={cardTarget} disabled={busy} /> : <Button
+      <Button
         type="button"
         className="w-full"
-        disabled={!payMethod || payMethod === "kashier" || !receiptUrl || busy}
+        disabled={!payMethod || !receiptUrl || busy}
         onClick={() => {
-          if (payMethod && payMethod !== "kashier" && receiptUrl) {
+          if (payMethod && receiptUrl) {
             onPay(payMethod, receiptUrl);
           }
         }}
       >
         {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
         {submitting ? t("common_saving") : (submitLabel ?? t("game_fee_pay")).replace("{amount}", amountLabel)}
-      </Button>}
+      </Button>
     </div>
   );
 }

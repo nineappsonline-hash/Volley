@@ -45,12 +45,14 @@ async function verifiedGroup(db,participantId){
   const claim=await db.prepare('SELECT user_id,participant_id FROM playza_runtime_receipt_claims WHERE object_key=?').bind(receipt).first();
   if(claim&&(claim.user_id!==root.member_id||claim.participant_id!==root.id))fail('AMBIGUOUS_RECEIPT');
  }
- return {root,game,rows,total,method};
+ const verified=await db.prepare('SELECT * FROM playza_manual_match_payments WHERE participant_id=?').bind(root.id).first();
+ if(verified&&(verified.status!=='approved'||verified.method!==method||verified.receipt_key!==receipt||verified.amount_piastres!==total||verified.user_id!==root.member_id||verified.game_id!==game.id||!verified.payment_reference))fail('PAYMENT_RECONCILIATION_REQUIRED');
+ return {root,game,rows,total,method,verifiedReference:verified?.payment_reference??null};
 }
 function publicCandidate(group,requestedAt=null,admin=false){
  const {root,game,rows,total,method}=group;
  return {participantId:root.id,gameId:game.id,title:game.title,gameDate:game.game_date,startTime:game.start_time,totalPiastres:total,players:rows.length,method,requestedAt,
- ...(admin?{payerName:root.player_name??'Player',payerId:root.member_id,receiptReference:method==='wallet'?null:root.pay_receipt_url}:{})};
+ ...(admin?{payerName:root.player_name??'Player',payerId:root.member_id,receiptReference:method==='wallet'?null:root.pay_receipt_url,verifiedPaymentReference:group.verifiedReference??null}:{})};
 }
 export async function walletAccount(db,session){
  const uid=session.account.id;
@@ -129,6 +131,7 @@ export async function claimExternalRefund(db,session,input){
  const group=await verifiedGroup(db,input.participantId),{root,game,total,method}=group;
  if(method==='wallet')fail('WALLET_REFUND_ONLY');
  if(total!==input.confirmedAmountPiastres)fail('REFUND_AMOUNT_MISMATCH');
+ if(group.verifiedReference&&originalRef!==group.verifiedReference)fail('PAYMENT_REFERENCE_MISMATCH');
  try{await db.batch([...groupGuards(db,session,group),
  db.prepare('INSERT INTO playza_wallet_external_claims(participant_id,game_id,user_id,admin_id,total_piastres,original_payment_reference,source_receipt_reference,reason,claimed_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(root.id,game.id,root.member_id,session.account.id,total,originalRef,root.pay_receipt_url,reason,now())]);}
  catch{const replay=await db.prepare('SELECT * FROM playza_wallet_external_claims WHERE participant_id=?').bind(root.id).first();if(replay&&sameClaim(replay,session,input,originalRef,reason))return {ok:true,replayed:true};fail('EXTERNAL_REFUND_LOCKED');}
@@ -148,6 +151,7 @@ export async function resolveRefund(db,session,input){
  if(previous){if((previous.resolution!=='external'||previous.admin_id===session.account.id)&&sameRefund(previous,input,originalRef,transferRef))return {ok:true,replayed:true};fail('ALREADY_REFUNDED');}
  const group=await verifiedGroup(db,input.participantId),{root,game,rows,total,method}=group;
  if(input.confirmedAmountPiastres!==total)fail('REFUND_AMOUNT_MISMATCH');
+ if(group.verifiedReference&&originalRef!==group.verifiedReference)fail('PAYMENT_REFERENCE_MISMATCH');
  if(method==='wallet'&&(input.resolution!=='wallet'||originalRef))fail('WALLET_REFUND_ONLY');
  if(method!=='wallet'&&!originalRef)fail('PAYMENT_REFERENCE_REQUIRED',400);
  const externalClaim=await db.prepare('SELECT * FROM playza_wallet_external_claims WHERE participant_id=?').bind(root.id).first();

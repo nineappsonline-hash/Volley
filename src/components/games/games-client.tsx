@@ -231,8 +231,8 @@ export function GameCard({
   const handleLeave = async () => {
     setLeaveConfirmOpen(false);
     try {
-      await leave.mutateAsync(game.id);
-      toast.success(t("community_left"));
+      const result=await leave.mutateAsync(game.id);
+      toast.success(result.requested?(lang==='ar'?'تم طلب إلغاء الحجز وستراجعه الإدارة.':'Cancellation requested; admin will review the booking.'):t("community_left"));
     } catch (err) {
       toast.error(errorMessage(err, t("common_error")));
     }
