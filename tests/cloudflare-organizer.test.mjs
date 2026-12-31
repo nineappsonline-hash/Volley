@@ -55,3 +55,30 @@ test('host full payment matches quote and owner payout liability is staged only 
  await nativeReviewPayment(db,r2,admin,{participantId:pid,decision:'approved',confirmedPayment:true,confirmedAmountPiastres:100000,paymentReference:'fixture-host'});
  const payout=await db.prepare('SELECT * FROM court_owner_payouts WHERE game_id=?').bind(draft.id).first();assert.equal(payout.rental_amount,800);assert.equal(payout.paid_at,null);db.close();
 });
+
+test('venue blocks, rental occupancy, training sessions and atomic court contention',async()=>{
+ const {db,session,vid,input}=await fixture();
+ await db.prepare("UPDATE venues SET blocked_dates=? WHERE id=?").bind(JSON.stringify([{date:input.game_date,all_day:true}]),vid).run();
+ await assert.rejects(nativeCreateGame(db,session,input),/COURT_UNAVAILABLE/);
+ await db.prepare("UPDATE venues SET blocked_dates='[]' WHERE id=?").bind(vid).run();
+ await db.prepare("INSERT INTO venue_rentals(id,venue_id,rental_date,start_time,hours,court_number) VALUES(?,?,?,?,?,1)").bind(crypto.randomUUID(),vid,input.game_date,'19:30',1).run();
+ await assert.rejects(nativeCreateGame(db,session,input),/COURT_UNAVAILABLE/);
+ await db.prepare('DELETE FROM venue_rentals WHERE venue_id=?').bind(vid).run();
+ await db.prepare("INSERT INTO training_sessions(id,venue_id,date,time,duration_minutes,court_number,status) VALUES(?,?,?,?,?,1,'scheduled')").bind(crypto.randomUUID(),vid,input.game_date,'21:00',60).run();
+ await assert.rejects(nativeCreateGame(db,session,input),/COURT_UNAVAILABLE/);
+ await db.prepare('DELETE FROM training_sessions WHERE venue_id=?').bind(vid).run();
+ const r=await Promise.allSettled([nativeCreateGame(db,session,input),nativeCreateGame(db,session,{...input,requestId:crypto.randomUUID()})]);
+ assert.equal(r.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal((await db.prepare('SELECT count(*) as n FROM friendly_games WHERE playground_id=?').bind(vid).first()).n,1);
+ db.close();
+});
+test('wrong or duplicate payment reference cannot publish a game, reject only zero received',async()=>{
+ const {db,r2,session,admin,input,receipt}=await fixture();
+ const game=await nativeCreateGame(db,session,input),id=(await db.prepare("SELECT id FROM friendly_game_participants WHERE game_id=?").bind(game.id).first()).id;
+ const key=await receipt('reject-fixture');await nativePayExistingShare(db,r2,session,{gameId:game.id,paymentMethod:'instapay',receiptKey:key,expectedAmountPiastres:10000});
+ await assert.rejects(nativeReviewPayment(db,r2,admin,{participantId:id,decision:'approved',confirmedPayment:true,confirmedAmountPiastres:9900,paymentReference:'wrong'}),/PAYMENT_AMOUNT_MISMATCH/);
+ await assert.rejects(nativeReviewPayment(db,r2,admin,{participantId:id,decision:'rejected',reason:'fixture'}),/PAYMENT_CONFIRMATION_REQUIRED/);
+ await nativeReviewPayment(db,r2,admin,{participantId:id,decision:'rejected',reason:'fixture no funds',confirmedNoPayment:true});
+ assert.equal((await db.prepare('SELECT status FROM friendly_games WHERE id=?').bind(game.id).first()).status,'cancelled');
+ assert.equal((await db.prepare('SELECT status FROM playza_manual_match_payments WHERE participant_id=?').bind(id).first()).status,'rejected');db.close();
+});
