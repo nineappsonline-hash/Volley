@@ -14,6 +14,8 @@ test('native academy credit, cancellation, legacy membership and verified manual
  for(const [x,aid,role] of [[owner,a,'admin'],[member,a,'member'],[outsider,other,'admin']])await db.prepare('UPDATE profiles SET academy_id=?,role=?,is_active=1,subscription_sessions=8 WHERE id=?').bind(aid,role,x.id).run();
  await db.prepare("INSERT INTO academy_training_programs(id,academy_id,name,active) VALUES(?,?,'QA group',1)").bind(program,a).run();
  await db.prepare("INSERT INTO academy_training_bookings(id,program_id,member_id,kind,amount,status,hold_until,expires_on,details) VALUES(?,?,?,'trial',50,'awaiting_payment','2099-01-01T00:00:00Z','2099-01-02','{}')").bind(booking,program,member.id).run();
+ await db.prepare("INSERT INTO playza_native_training_requests(user_id,request_id,booking_id,input_hash,created_at) VALUES(?,?,?,?,?)").bind(member.id,id(),booking,"a".repeat(64),"2026-01-01").run();
+ await db.prepare("INSERT INTO academy_training_booking_sessions(booking_id,program_id,session_date,starts_at,ends_at,court_number) VALUES(?,?,'2099-01-01','18:00:00','19:00:00',1)").bind(booking,program).run();
  await db.prepare("INSERT INTO payments(id,academy_id,member_id,amount,payment_date,subscription_sessions,method) VALUES(?,?,?,100,'2026-01-01',8,'cash')").bind(legacy,a,member.id).run();
  await db.prepare("INSERT INTO renewal_requests(id,academy_id,member_id,sessions,amount,status) VALUES(?,?,?,12,500,'pending')").bind(renew,a,member.id).run();
  const [os,ms,xs]=await Promise.all([owner,member,outsider].map(x=>issueSession(db,{userId:x.id,verifiedHash:x.encrypted_password})));

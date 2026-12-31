@@ -1,6 +1,6 @@
 import {ApiError,uuid,sha256} from './security.mjs';
 import {requireAcademyPermission,academyPermissionGuard} from './academy-permissions.mjs';
-import {piastres} from './games.mjs';
+import {piastres,cairoStart} from './games.mjs';
 const fail=(code,status=409)=>{throw new ApiError(status,code)};
 const check=(db,sql,...args)=>db.prepare('INSERT OR REPLACE INTO playza_runtime_assert(id,ok) VALUES(1,('+sql+'))').bind(...args);
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date());
@@ -52,6 +52,7 @@ export async function academyFinance(db,s,input,aid){
  if(kind==='refund'){
   if(value<=0||!b&&!payment)fail('VERIFIED_PAYMENT_REQUIRED',400);
   if(b){
+   if(!['approved','cancelled'].includes(b.status))fail('VERIFIED_PAYMENT_REQUIRED');
    // A training cash payment must be known by its exact receipt claim and
    // immutable payment ledger, or by an approved native payment record.
    const proof="SELECT CASE WHEN EXISTS(SELECT 1 FROM playza_native_training_payments WHERE booking_id=? AND user_id=? AND status='approved' AND amount_piastres=?) OR EXISTS(SELECT 1 FROM playza_runtime_receipt_claims c JOIN playza_runtime_uploads u ON u.object_key=c.object_key AND u.owner_id=c.user_id JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id WHERE c.participant_id=? AND c.user_id=? AND c.object_key=?) THEN 1 ELSE 0 END";
@@ -63,6 +64,12 @@ export async function academyFinance(db,s,input,aid){
  }
  if(kind==='credit_used'){
   if(!b||b.status!=='awaiting_payment'||b.receipt_path||b.pay_method||money(b.amount)<=0||Date.parse(b.hold_until)<=Date.now()||!b.expires_on||b.expires_on<=day)fail('UNEXPIRED_UNPAID_BOOKING_REQUIRED');
+  const slotRows=(await db.prepare('SELECT session_date,starts_at,ends_at,court_number FROM academy_training_booking_sessions WHERE booking_id=? AND program_id=? ORDER BY session_date,starts_at').bind(b.id,b.program_id).all()).results;
+  if(!slotRows.length||slotRows.length>100||slotRows.some(x=>!x.court_number||cairoStart(x.session_date,x.starts_at)<=Date.now()))fail('TRAINING_RESERVATION_RECONCILIATION_REQUIRED');
+  // Credit funding is permitted only against a native, still-held reservation;
+  // imported unpaid reservations need exact reconciliation before collecting.
+  steps.push(check(db,'SELECT count(*) FROM playza_native_training_requests WHERE booking_id=? AND user_id=?',b.id,member),check(db,'SELECT CASE WHEN count(*)=? THEN 1 ELSE 0 END FROM academy_training_booking_sessions WHERE booking_id=? AND program_id=?',slotRows.length,b.id,b.program_id));
+  for(const x of slotRows)steps.push(check(db,'SELECT count(*) FROM academy_training_booking_sessions WHERE booking_id=? AND program_id=? AND session_date=? AND starts_at=? AND ends_at=? AND court_number=?',b.id,b.program_id,x.session_date,x.starts_at,x.ends_at,x.court_number));
   amount=-money(b.amount);
   steps.push(noCard(db,b),check(db,"SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM playza_native_training_payments WHERE booking_id=? AND status<>'rejected') THEN 1 ELSE 0 END",b.id),check(db,"SELECT CASE WHEN julianday(?)>julianday('now') THEN 1 ELSE 0 END",b.hold_until),check(db,"SELECT CASE WHEN ("+cashBalance+")>=? THEN 1 ELSE 0 END",aid,member,-amount));
  }
