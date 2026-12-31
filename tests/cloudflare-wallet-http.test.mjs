@@ -27,5 +27,13 @@ test('preview gate, authenticated player and admin HTTP paths, cancellation and 
  const game2=await seedGame(db,{host_pays:0,share_price:100,max_players:3});
  assert.equal((await req('wallet-book',memberToken,{gameId:game2.id,requestId:crypto.randomUUID(),expectedAmountPiastres:10000})).status,200);
  assert.equal((await (await req('wallet',memberToken)).json()).balancePiastres,0);
+ const game3=await seedGame(db,{host_pays:0,share_price:100,max_players:3});const second=crypto.randomUUID();
+ await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,role,is_waitlisted,share_amount,pay_method,pay_receipt_url,pay_status) VALUES(?,?,?,'player',0,100,'instapay','verified-synthetic-receipt-2','approved')").bind(second,game3.id,player.id).run();
+ const claim={participantId:second,confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:'synthetic-original-reference-2',reason:'Test'};
+ assert.equal((await req('wallet-refund-claim',memberToken,claim)).status,403);
+ assert.equal((await req('wallet-refund-claim',adminToken,claim)).status,200);
+ const ext={...claim,resolution:'external',transferReference:'synthetic-outgoing-2',transferCompleted:true};
+ assert.equal((await req('wallet-refund',adminToken,ext)).status,200);
+ assert.equal((await (await req('wallet-refunds',adminToken)).json()).pendingClaims.length,0);
  }finally{db.close();}
 });

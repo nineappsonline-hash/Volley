@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {TestD1,seedAccount,seedGame} from './helpers/runtime-db.mjs';
-import {walletAccount,bookWithWallet,requestCancellation,adminRefundCandidates,resolveRefund} from '../cloudflare/runtime/wallet.mjs';
+import {walletAccount,bookWithWallet,requestCancellation,adminRefundCandidates,claimExternalRefund,resolveRefund} from '../cloudflare/runtime/wallet.mjs';
 import {bookGame} from '../cloudflare/runtime/games.mjs';
 async function session(db,account){const hash=crypto.randomUUID();const d=new Date().toISOString();await db.prepare("INSERT INTO playza_runtime_sessions(token_hash,user_id,created_at,last_seen_at,provider) VALUES(?,?,?,?,'email')").bind(hash,account.id,d,d).run();return {account,hash};}
 async function seed(db){
@@ -54,14 +54,28 @@ test('wallet funds cover a future match only once; refund wallet debit back to w
  assert.equal(await count(db,"SELECT count(*) n FROM playza_wallet_entries WHERE kind='booking_debit'"),1);
  }finally{db.close();}
 });
-test('external transfer requires explicit completed confirmation, leaves wallet unchanged',async()=>{
- const db=new TestD1();try{const {admin,player}=await seed(db);const {p}=await manual(db,player);
+test('external transfer requires exclusive admin claim before transfer and completed confirmation, leaves wallet unchanged',async()=>{
+ const db=new TestD1();try{const {admin,player}=await seed(db);const admin2=await session(db,await seedAccount(db,{email:'nayra112002@gmail.com'}));const {p}=await manual(db,player);
  const input=refundInput(p,{resolution:'external',transferReference:'outgoing-unique'});
+ const claim={participantId:p.id,confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:input.originalPaymentReference,reason:input.reason};
  await assert.rejects(resolveRefund(db,admin,input),{code:'TRANSFER_CONFIRMATION_REQUIRED'});
- const result=await resolveRefund(db,admin,{...input,transferCompleted:true});assert.equal(result.externalPiastres,10000);
+ await assert.rejects(resolveRefund(db,admin,{...input,transferCompleted:true}),{code:'EXTERNAL_REFUND_CLAIM_REQUIRED'});
+ const raced=await Promise.allSettled([claimExternalRefund(db,admin,claim),claimExternalRefund(db,admin2,claim)]);
+ assert.equal(raced.filter(r=>r.status==='fulfilled').length,1);
+ const owner=raced[0].status==='fulfilled'?admin:admin2,other=owner===admin?admin2:admin;
+ assert.equal((await adminRefundCandidates(db,other)).pendingClaims[0].ownedByMe,false);
+ assert.equal((await adminRefundCandidates(db,owner)).pendingClaims[0].ownedByMe,true);
+ await assert.rejects(resolveRefund(db,other,{...input,transferCompleted:true}),{code:'EXTERNAL_REFUND_CLAIM_REQUIRED'});
+ await assert.rejects(resolveRefund(db,owner,refundInput(p)),{code:'EXTERNAL_REFUND_LOCKED'});
+ assert.equal((await claimExternalRefund(db,owner,claim)).replayed,true);
+ const result=await resolveRefund(db,owner,{...input,transferCompleted:true});assert.equal(result.externalPiastres,10000);
+ assert.equal((await adminRefundCandidates(db,owner)).pendingClaims.length,0);
+ await assert.rejects(claimExternalRefund(db,owner,claim),{code:'ALREADY_REFUNDED'});
  assert.equal((await walletAccount(db,player)).balancePiastres,0);
  const {p:second}=await manual(db,player);
- await assert.rejects(resolveRefund(db,admin,{...refundInput(second),resolution:'external',transferReference:'outgoing-unique',transferCompleted:true}),{code:'REFUND_CONFLICT'});
+ const next=refundInput(second);
+ await claimExternalRefund(db,owner,{participantId:second.id,confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:next.originalPaymentReference,reason:next.reason});
+ await assert.rejects(resolveRefund(db,owner,{...next,resolution:'external',transferReference:'outgoing-unique',transferCompleted:true}),{code:'REFUND_CONFLICT'});
  assert.equal(await count(db,'SELECT count(*) n FROM friendly_game_participants WHERE id=?',second.id),1);
  }finally{db.close();}
 });
@@ -79,7 +93,7 @@ test('reject unpaid, free, orphan guest, ambiguous receipt and mixed guest payme
  assert.equal((await walletAccount(db,player)).balancePiastres,0);
  }finally{db.close();}
 });
-test('verified sponsor and paid guests refunded as one group; waitlist promotion and duplicate prevention',async()=>{
+test('verified sponsor and paid guests refunded as one group; disabled waitlist stays unchanged',async()=>{
  const db=new TestD1();try{const {admin,player,other}=await seed(db);const {game,p}=await manual(db,player,{}, {max_players:2});
  const guest=crypto.randomUUID();await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,sponsor_participant_id,role,is_waitlisted,share_amount,pay_method,pay_receipt_url,pay_status) VALUES(?,?,NULL,?,'player',0,100,'instapay',?,'approved')").bind(guest,game.id,p.id,p.pay_receipt_url).run();
  // Existing runtime intentionally refuses new waitlist inserts. Fixture models
@@ -91,7 +105,7 @@ test('verified sponsor and paid guests refunded as one group; waitlist promotion
  await resolveRefund(db,admin,refundInput(p,{confirmedAmountPiastres:20000}));
  assert.equal((await walletAccount(db,player)).balancePiastres,20000);
  assert.equal(await count(db,'SELECT count(*) n FROM friendly_game_participants WHERE id IN (?,?)',p.id,guest),0);
- assert.deepEqual({...await db.prepare('SELECT is_waitlisted,share_amount,pay_status FROM friendly_game_participants WHERE id=?').bind(wait).first()},{is_waitlisted:0,share_amount:100,pay_status:'unpaid'});
+ assert.deepEqual({...await db.prepare('SELECT is_waitlisted,share_amount,pay_status FROM friendly_game_participants WHERE id=?').bind(wait).first()},{is_waitlisted:1,share_amount:0,pay_status:'unpaid'});
  assert.equal((await db.prepare('SELECT status FROM friendly_games WHERE id=?').bind(game.id).first()).status,'open');
  }finally{db.close();}
 });
