@@ -59,7 +59,11 @@ def source_file(bucket,name):
     return r.content,r.headers.get('Content-Type','application/octet-stream').split(';')[0]
 def copy_object(record,old_map):
     key=(record['bucket_id'],record['name']);old=old_map.get(key);content=None
-    old_record=json.loads(old['source_record_json']) if old else {}\n    # The earlier migration exported eight explicit columns, not the full storage schema.\n    # Require exact equality on ALL captured fields, including metadata/owner/update time.\n    required={'id','name','metadata','owner_id','bucket_id','created_at','updated_at'}\n    same=bool(old and required.issubset(old_record) and all(k in record and record[k]==v for k,v in old_record.items()))
+    old_record=json.loads(old['source_record_json']) if old else {}
+    # The earlier migration exported eight explicit columns, not the full storage schema.
+    # Require exact equality on ALL captured fields, including metadata/owner/update time.
+    required={'id','name','metadata','owner_id','bucket_id','created_at','updated_at'}
+    same=bool(old and required.issubset(old_record) and all(k in record and record[k]==v for k,v in old_record.items()))
     if same and old.get('verified_at') and old.get('source_sha256'):
         content=r2_read(OLD_R2,key[0]+'/'+key[1]);ct=old['verified_content_type']
         if digest(content)!=old['source_sha256'] or len(content)!=old['verified_bytes']:raise RuntimeError('Original verified object integrity failure')
