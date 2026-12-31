@@ -76,7 +76,7 @@ export default {
         return json({rows:result.results});
       }
       if (path==='/account/academy') return json(await accountAcademy(db,session));
-      if (path==='/account/checkout') return json(await prepareCheckout(db,session.account,await readJson(request)));
+      if (path==='/account/checkout') {if(env.PLAYZA_NATIVE_MATCH_ENABLED==='true')throw new ApiError(501,'CARD_CHECKOUT_DISABLED');return json(await prepareCheckout(db,session.account,await readJson(request)));}
       if (path==='/account/games/leave') return json(env.PLAYZA_NATIVE_MATCH_ENABLED==='true'?await nativeMemberLeave(db,session,await readJson(request)):await accountFreeLeave(db,session,await readJson(request)));
       if (path==='/account/games/join') return json(await accountFreeBooking(db,session,await readJson(request)));
       if (path==='/account/admin-orders') return json(await adminOrders(db,session));
