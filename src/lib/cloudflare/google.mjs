@@ -39,19 +39,24 @@ export async function verifiedGoogleIdentity(idToken,clientId,nonce,client=new O
   if(!timingSafeEqual(createHash('sha256').update(claims.nonce).digest(),createHash('sha256').update(nonce).digest()))throw new Error('INVALID_GOOGLE_NONCE');
   return {subject:claims.sub,email:claims.email,emailVerified:true,...(typeof claims.name==='string'?{name:claims.name.slice(0,100)}:{})};
 }
-export async function exchangeGoogleCode(code,state,config) {
-  const client=new OAuth2Client(config.clientId,config.clientSecret,config.redirectURI);
-  let tokens;
-  try{({tokens}=await client.getToken({code,codeVerifier:state.verifier}));}
-  catch(error){
+export async function exchangeGoogleCode(code,state,config,{fetcher=globalThis.fetch,verifier=new OAuth2Client()}={}) {
+  // Workers use the native Fetch API for the standard Google token exchange.
+  // Do not follow redirects that could forward the client secret or auth code.
+  const params=new URLSearchParams({grant_type:'authorization_code',code,client_id:config.clientId,client_secret:config.clientSecret,redirect_uri:config.redirectURI,code_verifier:state.verifier});
+  let response, tokens;
+  try{
+    response=await fetcher('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded','accept':'application/json'},body:params.toString(),redirect:'error',cache:'no-store'});
+    tokens=await response.json();
+  }catch{throw new Error('GOOGLE_TOKEN_EXCHANGE_FAILED');}
+  if(!response.ok){
     // Never return or log Google's raw error, request, code, or tokens.
-    const provider=error?.response?.data?.error;
+    const provider=tokens?.error;
     const categories={invalid_client:'GOOGLE_TOKEN_INVALID_CLIENT',invalid_grant:'GOOGLE_TOKEN_INVALID_GRANT',unauthorized_client:'GOOGLE_TOKEN_UNAUTHORIZED_CLIENT',redirect_uri_mismatch:'GOOGLE_TOKEN_REDIRECT_MISMATCH',invalid_request:'GOOGLE_TOKEN_INVALID_REQUEST'};
     const category=typeof provider==='string'&&Object.hasOwn(categories,provider)?categories[provider]:'GOOGLE_TOKEN_EXCHANGE_FAILED';
     throw new Error(category);
   }
-  if(!tokens.id_token)throw new Error('GOOGLE_ID_TOKEN_MISSING');
-  try{return await verifiedGoogleIdentity(tokens.id_token,config.clientId,state.nonce,client);}
+  if(typeof tokens?.id_token!=='string'||!tokens.id_token||tokens.id_token.length>16384)throw new Error('GOOGLE_ID_TOKEN_MISSING');
+  try{return await verifiedGoogleIdentity(tokens.id_token,config.clientId,state.nonce,verifier);}
   catch(error){
     if(error?.message==='INVALID_GOOGLE_NONCE')throw new Error('GOOGLE_ID_TOKEN_NONCE_INVALID');
     if(error?.message==='INVALID_GOOGLE_IDENTITY')throw new Error('GOOGLE_ID_TOKEN_CLAIMS_INVALID');
