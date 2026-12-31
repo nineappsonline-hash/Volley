@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { hasNativePush, nativePushRequest, registerNativePush } from "@/lib/native-push";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
@@ -29,7 +30,17 @@ async function urlBase64ToUint8Array(base64String: string): Promise<Uint8Array> 
  * device, storing the subscription via the upsert_push_subscription RPC.
  * Returns helpers so the UI can toggle push on/off.
  */
+async function webPushRegistration(sub:PushSubscription,action:"register"|"remove"|"status"){
+  const json=sub.toJSON();
+  return applicationRequest<{registered:boolean;deliveryConfigured:boolean}>('/api/cloudflare/account/push-registration',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:'web',action,endpoint:json.endpoint,p256dh:json.keys?.p256dh,auth:json.keys?.auth})});
+}
+export async function syncCloudflareWebPush(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!=='granted')return;
+  const reg=await navigator.serviceWorker.getRegistration('/sw.js'),sub=await reg?.pushManager.getSubscription();
+  if(sub)await webPushRegistration(sub,'register');
+}
 export function usePushNotifications() {
+  const cloudflare=useCloudflareApplication();
   const [native] = useState(hasNativePush);
   const [supported, setSupported] = useState(
     () =>
@@ -61,14 +72,15 @@ export function usePushNotifications() {
             setSupported(state.supported);
             setPermission(state.supported ? state.permission : "unsupported");
           }
-          const registered = !!state.token && state.permission === "granted" && await registerNativePush(state);
+          const registered = !!state.token && state.permission === "granted" && await registerNativePush(state,cloudflare);
           if (!cancelled) setSubscribed(registered);
           return;
         }
         const reg = await navigator.serviceWorker.register("/sw.js");
         regRef.current = reg;
         const sub = await reg.pushManager.getSubscription();
-        if (!cancelled) setSubscribed(!!sub);
+        const registered=sub&&cloudflare?await webPushRegistration(sub,"register"):null;
+        if (!cancelled) setSubscribed(cloudflare?!!registered?.registered&&registered.deliveryConfigured:!!sub);
       } catch {
         /* ignore */
       } finally {
@@ -78,7 +90,7 @@ export function usePushNotifications() {
     return () => {
       cancelled = true;
     };
-  }, [supported, native]);
+  }, [supported, native, cloudflare]);
 
   const subscribe = useCallback(async () => {
     if (!supported || (!native && !VAPID_PUBLIC_KEY)) return false;
@@ -87,7 +99,7 @@ export function usePushNotifications() {
       if (native) {
         const state = await nativePushRequest("subscribe");
         setPermission(state.supported ? state.permission : "unsupported");
-        const ok = state.permission === "granted" && await registerNativePush(state);
+        const ok = state.permission === "granted" && await registerNativePush(state,cloudflare);
         setSubscribed(ok);
         return ok;
       }
@@ -99,12 +111,13 @@ export function usePushNotifications() {
       const reg =
         regRef.current ?? (await navigator.serviceWorker.register("/sw.js"));
       regRef.current = reg;
-      const sub = await reg.pushManager.subscribe({
+      const sub = await reg.pushManager.getSubscription()??await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: (await urlBase64ToUint8Array(
           VAPID_PUBLIC_KEY
         )) as unknown as BufferSource,
       });
+      if(cloudflare){const result=await webPushRegistration(sub,"register");const ok=result.registered&&result.deliveryConfigured;setSubscribed(ok);return ok;}
       const json = sub.toJSON();
       const supabase = createClient();
       const { error } = await supabase.rpc("upsert_push_subscription", {
@@ -121,7 +134,7 @@ export function usePushNotifications() {
     } finally {
       setBusy(false);
     }
-  }, [supported, native]);
+  }, [supported, native, cloudflare]);
 
   const unsubscribe = useCallback(async () => {
     if (!supported) return;
@@ -131,7 +144,7 @@ export function usePushNotifications() {
         const state = await nativePushRequest("status");
         // Invalidate the actual token before updating UI.
         await nativePushRequest("unsubscribe");
-        if (state.token) await createClient().rpc("remove_mobile_push_token", { p_token: state.token });
+        if(state.token){if(cloudflare)await applicationRequest("/api/cloudflare/account/push-registration",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"remove",kind:"mobile",token:state.token})});else await createClient().rpc("remove_mobile_push_token", { p_token: state.token });}
         setSubscribed(false);
         return;
       }
@@ -141,9 +154,9 @@ export function usePushNotifications() {
         const sub = await reg.pushManager.getSubscription();
         if (sub) {
           const endpoint = sub.endpoint;
+          if(cloudflare)await webPushRegistration(sub,"remove");
           await sub.unsubscribe();
-          const supabase = createClient();
-          await supabase.rpc("remove_push_subscription", { p_endpoint: endpoint });
+          if(!cloudflare){const supabase = createClient();await supabase.rpc("remove_push_subscription", { p_endpoint: endpoint });}
         }
       }
       setSubscribed(false);
@@ -152,7 +165,7 @@ export function usePushNotifications() {
     } finally {
       setBusy(false);
     }
-  }, [supported, native]);
+  }, [supported, native, cloudflare]);
 
   return {
     native,

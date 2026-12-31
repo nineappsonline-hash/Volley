@@ -42,8 +42,9 @@ export function nativePushRequest(action: "status" | "subscribe" | "unsubscribe"
   });
 }
 
-export async function registerNativePush(state: NativePushState) {
+export async function registerNativePush(state: NativePushState,cloudflare=false) {
   if (!state.token || !state.platform) return false;
+  if(cloudflare){const {applicationRequest}=await import("@/lib/cloudflare/application-client");const result=await applicationRequest<{registered:boolean;deliveryConfigured:boolean}>("/api/cloudflare/account/push-registration",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"register",kind:"mobile",token:state.token,platform:state.platform})});return result.registered&&result.deliveryConfigured;}
   const { createClient } = await import("@/lib/supabase/client");
   const { error } = await createClient().rpc("upsert_mobile_push_token", {
     p_token: state.token,
@@ -53,14 +54,15 @@ export async function registerNativePush(state: NativePushState) {
   return true;
 }
 
-export async function detachNativePush() {
+export async function detachNativePush(cloudflare=false) {
   if (!hasNativePush()) return;
   try {
     const state = await nativePushRequest("status");
     if (state.token) {
-      const { createClient } = await import("@/lib/supabase/client");
+      if(cloudflare){const {applicationRequest}=await import("@/lib/cloudflare/application-client");await applicationRequest("/api/cloudflare/account/push-registration",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"remove",kind:"mobile",token:state.token})});}
+      else {const { createClient } = await import("@/lib/supabase/client");
       const { error } = await createClient().rpc("remove_mobile_push_token", { p_token: state.token });
-      if (error) throw error;
+      if (error) throw error;}
     }
   } finally {
     // Also invalidate at FCM; retain the user's notification opt-in for login.

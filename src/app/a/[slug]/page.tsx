@@ -34,6 +34,8 @@ import { AcademyShareButton } from "@/components/academies/academy-share";
 type AcademyDetail={academy:{id:string;name:string;description:string|null;country:string|null;governorate:string|null;area:string|null;lat:number|null;lng:number|null;cover_url:string|null;logo_url:string|null;is_public:boolean};sports:{id:string;name:string}[];sessions:{date:string;time:string;location:string|null}[];ratings:{id:string;rating:number;comment:string|null;created_at:string;member:{name:string|null}|null}[];photos:{id:string;photo_url:string;caption:string|null}[]};
 const nativeAcademy=cache((slug:string)=>nativePublicDetails<AcademyDetail|null>({view:'academy',slug}));
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   params,
 }: {

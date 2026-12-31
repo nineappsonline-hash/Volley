@@ -14,6 +14,8 @@ import {
 import { MemberBottomNavigation } from "@/components/layout/member-bottom-navigation";
 import { PublicPlaygroundPage } from "@/components/playgrounds/public-playground-page";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   params,
 }: {

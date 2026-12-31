@@ -37,7 +37,7 @@ export function Providers({ children,cloudflareApplication=false }: { children: 
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ApplicationBackendProvider enabled={cloudflareApplication}>{!cloudflareApplication && <NativePushSync />}<I18nProvider>{children}</I18nProvider></ApplicationBackendProvider>
+      <ApplicationBackendProvider enabled={cloudflareApplication}><NativePushSync /><I18nProvider>{children}</I18nProvider></ApplicationBackendProvider>
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
   );

@@ -32,7 +32,7 @@ export function useAuth() {
   const cloudflareApplication=useCloudflareApplication();
   const signIn = useCallback(
     async (email: string, password: string) => {
-      if(cloudflareApplication){await applicationRequest('/api/cloudflare/migrated-auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password})});queryClient.clear();return;}
+      if(cloudflareApplication){await applicationRequest('/api/cloudflare/migrated-auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password})});queryClient.clear();window.dispatchEvent(new Event('playza:session-change'));return;}
       const { error } = await createClient().auth.signInWithPassword({
         email,
         password,
@@ -136,7 +136,7 @@ export function useAuth() {
   );
 
   const signOut = useCallback(async () => {
-    if(cloudflareApplication){await applicationRequest('/api/cloudflare/migrated-auth',{method:'DELETE'});queryClient.clear();return;}
+    if(cloudflareApplication){const {detachNativePush}=await import('@/lib/native-push');await detachNativePush(true).catch(()=>{});await applicationRequest('/api/cloudflare/migrated-auth',{method:'DELETE'});queryClient.clear();window.dispatchEvent(new Event('playza:session-change'));return;}
     const { detachNativePush } = await import("@/lib/native-push");
     // Detach while credentials are still valid, before the session disappears.
     // Keep sign-out available if the device is offline or push is unconfigured.
