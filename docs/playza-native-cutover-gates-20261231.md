@@ -23,7 +23,10 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   in integration, pending rendered regression check.
 - Native Google account signup only creates fresh member identity when verified
   subject/email have no collision with existing account; existing accounts preserve UUID.
-  A real Google OAuth client secret, redirect URI and verified login are still required.
+  Genuine Google OAuth on QA succeeded (sign in, sign out, sign in again): one
+  user and verified Google subject, matching the existing source identity. The
+  production redirect URI is registered; production secret installation and
+  preserved UUID verification remain final release prerequisites.
 - Native game chat added: scoped confirmed-member/organizer reads and sends, private
   R2 JPEG/PNG/WebP, block-aware retrieval, idempotent message IDs, organizer pinning.
   Current and legacy structural SQLite fixture tests cover cross-account denial,
@@ -72,8 +75,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
 - Password recovery requires confirmed email, revokes all outstanding reset tokens
   after successful change and revokes old sessions. Branded bilingual reset template,
   canonical host and Playza sender allowlist; can retain existing EMAIL_FROM secret.
-  Existing Resend team does not list Playza and has reached its domain limit.
-  No paid upgrade or DNS change made. Real sender credential and delivery test required.
+  Native Cloudflare Email Sending uses the dedicated verified notify.playza.life
+  subdomain; no existing mail DNS changed and no new paid subscription. Real
+  isolated QA reset email to the explicitly authorized mailbox was accepted and
+  logged delivered by the recipient mail server in Cloudflare at 17:26:04 UTC.
+  Exactly one attempt was counted; QA reset and transaction delivery are disabled
+  again. Production delivery bindings and notification activation remain gated.
 
 - Academy owner settings, training prices, branches and linked venues: scoped reads,
   owner-only changes, validated text/prices/slug, branch create replay, audit log,
@@ -129,8 +136,8 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
    runtime migrations and test that mismatches/duplicate receipts fail closed.
    Preserve Google subject and migrate password hashes. Existing sessions must
    safely reauthenticate; do not copy legacy session tokens.
-5. Configure existing approved Google OAuth client/redirect on native domain,
-   and verified sending domain/Resend for reset and booking notifications.
+5. Configure the tested Google OAuth client/redirect on the native domain,
+   and the verified native Cloudflare sending domain for reset and booking notifications.
    Test with controlled accounts and no real financial transfer.
 6. Production readiness: all current core payment and account flows, wallet
    and external refund claim flow, user-visible UI mobile/desktop, multilingual
@@ -158,3 +165,8 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   account created for imported contact-only records, no financial change for
   rescheduled booking. Both synthetic schema tests including 500-row import
   passed. Actual isolated web/API retest required.
+
+## 2026-12-31 17:28 UTC checkpoint
+- Exact tested application revision `a22ee05485702a21cf2d3a28b35bd14cc6f90e19`: 124 runtime tests passed, TypeScript clean, exact GitHub CI and Cloudflare web build `87bb7a17-a812-4548-aa0a-26130b343b6c` passed.
+- QA Google genuine login, logout and same-subject re-login verified. Native reset email delivered to recipient mail server; delivery provider flags restored disabled. No actual account password reset, booking, wallet transfer or production mutation.
+- Live production remains on avatar-only baseline. In-app notifications, push registration/opt-out and local cryptographic dispatch simulations are tested; external push credentials and actual delivery remain unverified. Dormant legacy family, subscription, tournament and account-deletion workflows require native parity or explicit phased release scope. The private source extraction is from 11:05 UTC; no current snapshot may be assumed. Final delta, write freeze, liability reconciliation and rollback are mandatory before switching live traffic.
