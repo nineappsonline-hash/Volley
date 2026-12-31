@@ -1958,11 +1958,13 @@ export function useVenues(includePending = false) {
 }
 
 export function useSaveVenue() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...venue }: Partial<Venue> & { name: string }) => {
       const fields = ["name","address","lat","lng","capacity","sport_id","school_name","rental_cost","rental_hours","location_link","court_count","owner_profile_id","photos","cover_url","blocked_dates","working_hours","unavailable_slots","court_availability","contact_phone","country","governorate","area"] as const;
       const payload = Object.fromEntries(fields.filter(k => venue[k] !== undefined).map(k => [k, venue[k]]));
+      if(cloudflare){const {owner_profile_id,...details}=payload;await applicationRequest("/api/cloudflare/venue-manager",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"save",venueId:id,ownerProfileId:owner_profile_id,requestId:crypto.randomUUID(),details})});return;}
       const { error } = id
         ? await supabase().from("venues").update(payload).eq("id", id)
         : await supabase().from("venues").insert(payload);
@@ -1978,9 +1980,11 @@ export function useSaveVenue() {
 }
 
 export function useDeleteVenue() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/venue-manager",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"delete",venueId:id})});return;}
       const { error } = await supabase().from("venues").delete().eq("id", id);
       if (error) throw error;
     },
@@ -1994,7 +1998,9 @@ export function useDeleteVenue() {
 // ── Playground owners ───────────────────────────────────────
 
 export function useOwnerVenues() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({ queryKey: queryKeys.ownerVenues, queryFn: async () => {
+    if(cloudflare)return (await applicationRequest<{venues:Venue[]}>("/api/cloudflare/venue-manager",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"owner-venues"})})).venues;
     const {data:{user}} = await supabase().auth.getUser();
     const { data, error } = await supabase().rpc("court_catalog", { p_manage: true });
     if (error) throw error;
@@ -2003,9 +2009,11 @@ export function useOwnerVenues() {
 }
 
 export function useOwnerApplication() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.ownerApplication,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{owner:PlaygroundOwner|null}>("/api/cloudflare/venue-manager",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"owner-application"})})).owner;
       const user = await supabase().auth.getUser();
       const { data, error } = await supabase()
         .from("playground_owners")
@@ -2019,9 +2027,11 @@ export function useOwnerApplication() {
 }
 
 export function usePlaygroundOwnerApprovals() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.ownerApplications,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{owners:(PlaygroundOwner&{profiles:Pick<Profile,"name"|"email"|"phone"|"avatar_url">|null;venues:Venue[]})[]}>("/api/cloudflare/venue-manager",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"owner-approvals"})})).owners;
       const { data, error } = await supabase()
         .from("playground_owners")
         .select("*, profiles(name, email, phone, avatar_url)")
@@ -2049,6 +2059,7 @@ export function usePlaygroundOwnerApprovals() {
 }
 
 export function useReviewPlaygroundOwner() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -2060,6 +2071,7 @@ export function useReviewPlaygroundOwner() {
       approve: boolean;
       note?: string;
     }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/venue-manager",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"review-owner",ownerId,approve,note:note??null})});return;}
       const { error } = await supabase().rpc("review_playground_owner", {
         p_owner_id: ownerId,
         p_approve: approve,

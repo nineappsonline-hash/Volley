@@ -1,3 +1,4 @@
+import {venueRefId,venuePhotoAvailable,publicVenueAsset} from './venue-media.mjs';
 import {assetRef,nativeAcademyAssetExists,readNativeAcademyAsset} from './academy-media.mjs';
 import {shopMediaId,readNativeShopPhoto} from './shop-media.mjs';
 import {ApiError,boundedBytes,uuid,sha256} from './security.mjs';
@@ -49,6 +50,7 @@ function localUrl(entity,id,slot,index){
  return routeBase+params.toString();
 }
 async function availableUrl(db,bucket,entity,id,slot,index,raw,cache){
+ if(entity==='venue'&&venueRefId(raw))return await venuePhotoAvailable(db,bucket,id,raw)?localUrl(entity,id,slot,index):null;
  if(assetRef(raw)&&(entity==='academy'||entity==='gallery')){
   const ref=assetRef(raw),academy=entity==='academy'?id:ref[0];
   return await nativeAcademyAssetExists(db,bucket,raw,academy,slot,entity==='gallery'?id:null)?localUrl(entity,id,slot,index):null;
@@ -102,6 +104,7 @@ export async function readPublicMedia(db,bucket,input){
   if(!academy)throw new ApiError(404,'NOT_FOUND');
   raw=input.slot==='cover'?academy.cover_url:academy.logo_url;academyId=input.id;expected='academy-media';
  }
+ if(expected==='venue-photos'&&venueRefId(raw))return publicVenueAsset(db,bucket,input.id,raw);
  if(expected==='academy-media'&&assetRef(raw))return readNativeAcademyAsset(db,bucket,raw,academyId,input.slot,input.entity==='gallery'?input.id:null);
  if(expected==='shop-images'&&shopMediaId(raw))return readNativeShopPhoto(db,bucket,shopMediaId(raw));
  return readVerifiedRawMedia(db,bucket,raw,expected);

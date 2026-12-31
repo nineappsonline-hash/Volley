@@ -50,6 +50,7 @@ import { COMMUNITY_SPORTS } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { errorMessage } from "@/lib/utils";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { useAuth, type SignupVenue } from "@/lib/auth";
 import type { VenueUnavailableSlot } from "@/lib/types";
 
@@ -86,7 +87,7 @@ export function OwnerSignupForm() {
   const defaultCountry = lang === "ar" ? "مصر" : "Egypt";
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { signUp } = useAuth();
+  const { signUp } = useAuth();const cloudflare=useCloudflareApplication();
   const [loading, setLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pushPromptOpen, setPushPromptOpen] = useState(false);
@@ -148,6 +149,7 @@ export function OwnerSignupForm() {
     let stale = false;
     (async () => {
       try {
+        if(cloudflare){const r=await applicationRequest<{venues:PoolVenue[]}>("/api/cloudflare/venue-manager?action=pool");if(!stale)setPoolVenues(r.venues);return;}
         const { data } = await createClient()
           .from("venues")
           .select("id, name, address, country, governorate, area, rental_hours")
@@ -165,7 +167,7 @@ export function OwnerSignupForm() {
     return () => {
       stale = true;
     };
-  }, []);
+  }, [cloudflare]);
 
   const setAccountField = (k: keyof typeof account, v: string) =>
     setAccount((a) => ({ ...a, [k]: v }));
@@ -194,6 +196,7 @@ export function OwnerSignupForm() {
         rental_cost: v.rental_cost.trim() !== "" ? Number(v.rental_cost) : null,
         court_count: v.court_count.trim() !== "" ? Number(v.court_count) : 1,
       }));
+      if(cloudflare){const r=await applicationRequest<{user:{id:string}}>("/api/cloudflare/register",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ownerMode:true,email:account.email,password:account.password,name:account.name,username:account.username.trim(),phone:account.phone,businessName:businessName.trim(),country:location.country.trim(),governorate:location.governorate.trim(),area:location.city.trim(),ownerVenues:venues})});if(!r.user?.id)throw new Error("SIGNUP_FAILED");toast.success(t("signup_success"));window.location.assign(destination);return;}
       const { session } = await signUp(
         account.email,
         account.password,
@@ -252,7 +255,7 @@ export function OwnerSignupForm() {
       toast.error(t("field_invalid_email"));
       return;
     }
-    if (account.password.length < 6) {
+    if (account.password.length < (cloudflare?8:6)) {
       toast.error(t("field_min_password"));
       return;
     }

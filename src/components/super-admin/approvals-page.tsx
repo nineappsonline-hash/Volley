@@ -13,6 +13,7 @@ import { PaymentApprovals } from "./payment-approvals";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { useAllAcademies, usePlaygroundOwnerApprovals } from "@/lib/queries";
 import { useI18n } from "@/lib/i18n";
@@ -25,6 +26,7 @@ export function ApprovalsPage() {
   const weekdays = lang === "ar"
     ? ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
     : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const cloudflare=useCloudflareApplication();
   const [section, setSection] = useState<"payments" | "playgrounds" | "owners" | "payouts">("payments");
   const [rejecting, setRejecting] = useState<Venue | null>(null);
   const [missingFields, setMissingFields] = useState<CourtReviewField[]>([]);
@@ -35,6 +37,7 @@ export function ApprovalsPage() {
   const { data: venues, isLoading, error, refetch } = useQuery({
     queryKey: ["venue-approvals"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{venues:Venue[]}>("/api/cloudflare/venue-manager",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"pending-venues"})})).venues;
       const { data, error } = await createClient().rpc("court_catalog", {p_manage:true});
       if (error) throw error;
       return ((data??[]) as Venue[]).filter(v=>v.approval_status==="pending");
@@ -42,6 +45,7 @@ export function ApprovalsPage() {
   });
   const review = useMutation({
     mutationFn: async ({ id, approve, fields = [], note = "" }: { id: string; approve: boolean; fields?: CourtReviewField[]; note?: string }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/venue-manager",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"review-venue",venueId:id,approve,fields,note})});return;}
       const { error } = await createClient().rpc("review_court_submission", { p_venue_id: id, p_approve: approve, p_missing_fields: fields, p_note: note });
       if (error) throw error;
     },

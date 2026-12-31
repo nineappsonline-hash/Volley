@@ -32,6 +32,7 @@ import { MapPicker } from "@/components/shared/map-picker";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { errorMessage } from "@/lib/utils";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { useSaveVenue, useSports } from "@/lib/queries";
 import type { Venue } from "@/lib/types";
 
@@ -63,9 +64,9 @@ function FullPlaygroundFormDialog({
 }: PlaygroundFormDialogProps) {
   const { t, lang } = useI18n();
   const ar = lang === "ar";
-  const save = useSaveVenue();
+  const save = useSaveVenue();const cloudflare=useCloudflareApplication();
   const { data: sports } = useSports();
-  const { data: courtSports } = useQuery({queryKey:["court-sports"],queryFn:async()=>{const {data,error}=await createClient().rpc("court_sports");if(error)throw error;return data as {id:string;name:string}[];}});
+  const { data: courtSports } = useQuery({queryKey:["court-sports"],queryFn:async()=>{if(cloudflare)return (await applicationRequest<{rows:{id:string;name:string}[]}>("/api/cloudflare/catalog/court-sports")).rows;const {data,error}=await createClient().rpc("court_sports");if(error)throw error;return data as {id:string;name:string}[];}});
   const [location,setLocation]=useState({country:venue?.country??"",governorate:venue?.governorate??"",city:venue?.area??""});
   const [phone,setPhone]=useState(venue?.contact_phone??ownerPhone??"");
   const [courtAvailability,setCourtAvailability]=useState(venue?.court_availability??[]);
@@ -134,8 +135,9 @@ function FullPlaygroundFormDialog({
 
   const upload = useMutation({
     mutationFn: async (files: File[]) => {
-      const supabase = createClient();
       const urls: string[] = [];
+      if(cloudflare){for(const file of files)urls.push(await uploadSignupCourtPhoto(file));return urls;}
+      const supabase = createClient();
       for (const file of files) {
         if (draftMode) { urls.push(await uploadSignupCourtPhoto(file)); continue; }
         const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();

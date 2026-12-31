@@ -5,6 +5,7 @@ export async function publicCatalog(db,view,bucket) {
  const mediaCache=new Map();
  const sql={
   academies:"SELECT id,name,description,country,governorate,area,lat,lng,cover_url,logo_url,slug FROM academies WHERE is_public=1 ORDER BY name,id LIMIT 500",
+  'court-sports':"SELECT min(id) id,name FROM sports WHERE lower(name) IN ('volleyball','beach volleyball','basketball','padel','tennis') GROUP BY name ORDER BY name LIMIT 50",
   sports:"SELECT id,academy_id,name,created_at FROM sports WHERE academy_id IN (SELECT id FROM academies WHERE is_public=1) ORDER BY name,id LIMIT 1000",
   'public-sports':"SELECT academy_id,name FROM sports WHERE academy_id IN (SELECT id FROM academies WHERE is_public=1) AND lower(name) IN ('volleyball','beach volleyball','basketball','padel','tennis') ORDER BY academy_id,name LIMIT 1000",
   'sport-settings':"SELECT sport,min_players FROM sport_settings ORDER BY sport LIMIT 50",

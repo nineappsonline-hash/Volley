@@ -11,6 +11,8 @@ import { LocationFields } from "@/components/shared/location-fields";
 import { CourtAvailabilityEditor } from "./court-availability-editor";
 import { COURT_REVIEW_FIELDS, courtReviewFields } from "@/lib/court-review";
 import { workingHoursFromCourtAvailability } from "@/lib/venue-slots";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
+import {uploadSignupCourtPhoto} from "@/lib/court-photo-upload";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { errorMessage } from "@/lib/utils";
@@ -38,11 +40,13 @@ export function CourtCorrectionsDialog({ venue, open, onOpenChange }: { venue: V
   const { t, lang } = useI18n();
   const ar = lang === "ar";
   const locale = ar ? "ar" : "en";
+  const cloudflare=useCloudflareApplication();
   const fields = courtReviewFields(venue.review_missing_fields);
   const [draft, setDraft] = useState<Venue>({ ...venue, photos: venue.photos ?? [] });
   const [uploading, setUploading] = useState(false);
   const cache = useQueryClient();
   const { data: sports } = useQuery({ queryKey: ["court-sports"], queryFn: async () => {
+    if(cloudflare)return (await applicationRequest<{rows:{id:string;name:string}[]}>("/api/cloudflare/catalog/court-sports")).rows;
     const { data, error } = await createClient().rpc("court_sports"); if (error) throw error;
     return data as { id: string; name: string }[];
   }, enabled: fields.includes("sport") });
@@ -50,6 +54,7 @@ export function CourtCorrectionsDialog({ venue, open, onOpenChange }: { venue: V
   const save = useMutation({ mutationFn: async () => {
     const columns = fields.flatMap(field => [...COURT_REVIEW_FIELDS[field].columns]);
     const details = Object.fromEntries(columns.map(column => [column, draft[column as keyof Venue]]));
+    if(cloudflare){await applicationRequest("/api/cloudflare/venue-manager",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"correction",venueId:venue.id,requestId:crypto.randomUUID(),details})});return;}
     const { error } = await createClient().rpc("resubmit_court_corrections", { p_venue_id: venue.id, p_details: details });
     if (error) throw error;
   }, onSuccess: () => {
@@ -64,6 +69,7 @@ export function CourtCorrectionsDialog({ venue, open, onOpenChange }: { venue: V
     }
     setUploading(true);
     try {
+      if(cloudflare){const urls=[];for(const file of Array.from(files))urls.push(await uploadSignupCourtPhoto(file));setDraft(current=>({...current,photos:[...current.photos,...urls]}));return;}
       const client = createClient(); const { data: { user } } = await client.auth.getUser();
       if (!user) throw new Error(ar ? "يرجى تسجيل الدخول" : "Please sign in");
       const urls: string[] = [];

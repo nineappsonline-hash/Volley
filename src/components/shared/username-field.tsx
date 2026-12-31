@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { isValidUsername, normalizeUsername } from "@/lib/username";
@@ -19,7 +20,7 @@ export function UsernameField({
   onChange: (v: string) => void;
   label?: string;
 }) {
-  const { t } = useI18n();
+  const { t } = useI18n();const cloudflare=useCloudflareApplication();
   const [status, setStatus] = useState<Status>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestVersion = useRef(0);
@@ -39,6 +40,7 @@ export function UsernameField({
     const version = ++requestVersion.current;
     timer.current = setTimeout(async () => {
       try {
+        if(cloudflare){const r=await applicationRequest<{taken:boolean}>("/api/cloudflare/username?username="+encodeURIComponent(v));if(requestVersion.current===version)setStatus(r.taken?"taken":"available");return;}
         const { data, error } = await createClient().rpc("is_username_taken", {
           p_username: v,
         });
@@ -55,7 +57,7 @@ export function UsernameField({
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [value]);
+  }, [value,cloudflare]);
 
   return (
     <div className="space-y-2">

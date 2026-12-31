@@ -95,6 +95,15 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   Remaining import, rescheduling and other legacy member functions remain blocked
   rather than writing legacy data.
 
+- Native venue-owner registration and separate owner/court reviews, pending pool
+  claims (no transfer of court ownership before admin approval), R2 draft photo
+  cookie isolation and upload rate limits, public-only approved photos, scoped
+  corrections, schedule conflict protection and deletion guard. Both structural
+  fixtures passed; actual isolated web and R2 test pending.
+- SEO release gate: compare native sitemap public academy and court families with
+  pre-cutover and candidate D1 sources; verify canonical substantive pages and
+  missing/private results with no legacy client.
+
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.
    Current legacy dependencies include owner workflows, academy training, store

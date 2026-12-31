@@ -4,6 +4,7 @@ import { NextRequest,NextResponse } from 'next/server';
 import { applicationPreviewEnabled } from '@/lib/cloudflare/application-mode';
 import { MIGRATED_AUTH_COOKIE,migratedAuthCall } from '@/lib/cloudflare/migrated-auth';
 import { requireSameOrigin,runtimeFailure,RuntimeError } from '@/lib/cloudflare/server';
+import {courtDraft} from '@/lib/cloudflare/court-draft';
 import { readJson } from '../../../../../cloudflare/runtime/security.mjs';
 
 export const runtime='nodejs';
@@ -19,7 +20,7 @@ export async function POST(request:NextRequest) {
   if(!key||key.length<32)throw new RuntimeError(503,'RUNTIME_NOT_CONFIGURED');
   const ipHash=createHmac('sha256',key).update(ip).digest('hex');
   const passwordHash=await bcrypt.hash(input.password,12);
-  const result=await migratedAuthCall('/internal/auth/register',{...input,password:undefined,passwordHash,ipHash}) as {
+  const result=await migratedAuthCall('/internal/auth/register',{...input,password:undefined,passwordHash,ipHash,draftHash:input.ownerMode===true?courtDraft(request).hash:null}) as {
    token:string;user:{id:string};profile:unknown
   };
   const response=NextResponse.json({user:result.user,profile:result.profile},{headers:{'cache-control':'no-store'}});
