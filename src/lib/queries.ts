@@ -1537,9 +1537,11 @@ export function useFollowingFeed() {
 // ── Super admin: all academies ──────────────────────────────
 
 export function useAllAcademies() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["all-academies"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:Academy[]}>("/api/cloudflare/account/admin-management",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"academies"})})).rows;
       const { data, error } = await supabase()
         .from("academies")
         .select("*")
@@ -1684,6 +1686,7 @@ export function useSuperAdminDeleteAcademy() {
 }
 
 export function useExtendTrial() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -1693,6 +1696,7 @@ export function useExtendTrial() {
       academy_id: string;
       days: number;
     }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/admin-management",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"extend-trial",academyId:academy_id,days})});return;}
       const { error } = await supabase()
         .from("academies")
         .update({
@@ -1711,9 +1715,11 @@ export function useExtendTrial() {
 }
 
 export function useConvertToPaid() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (academy_id: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/admin-management",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"convert-paid",academyId:academy_id})});return;}
       const { error } = await supabase()
         .from("academies")
         .update({
@@ -4129,9 +4135,11 @@ export function useMarkNotificationsRead() {
 // ── Contact messages (platform inbox) ───────────────────────
 
 export function useContactMessages(limit = 200) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.contactMessages, limit],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:ContactMessage[]}>("/api/cloudflare/account/admin-management",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"messages",limit})})).rows;
       const { data, error } = await supabase()
         .from("contact_messages")
         .select("*")
@@ -4144,9 +4152,11 @@ export function useContactMessages(limit = 200) {
 }
 
 export function useUnreadContactCount() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.contactMessages, "unread"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{count:number}>("/api/cloudflare/account/admin-management",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"unread-messages"})})).count;
       const { count, error } = await supabase()
         .from("contact_messages")
         .select("*", { count: "exact", head: true })
@@ -4158,9 +4168,11 @@ export function useUnreadContactCount() {
 }
 
 export function useMarkContactRead() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ids?: string[]) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/admin-management",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"mark-messages",ids})});return;}
       let query = supabase()
         .from("contact_messages")
         .update({ is_read: true });
@@ -4727,6 +4739,7 @@ export function useSendBroadcast() {
 // ── Academy plan management (super admin) ──────────────────
 
 export function useSetAcademyPlan() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -4736,6 +4749,7 @@ export function useSetAcademyPlan() {
       academyId: string;
       plan: "starter" | "plus" | "elite";
     }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/admin-management",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"set-plan",academyId,plan})});return;}
       const { error } = await supabase().rpc("set_academy_plan", {
         p_academy_id: academyId,
         p_plan: plan,

@@ -1,5 +1,6 @@
 "use client";
 
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 import { matchesAdminSearch } from "@/lib/admin-record-search";
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
@@ -42,6 +43,7 @@ import type { ContactMessage } from "@/lib/types";
 type Filter = "all" | "unread";
 
 export function MessagesPage() {
+  const cloudflare=useCloudflareApplication();
   const { t, locale, lang } = useI18n();
   const { data: messages, isLoading } = useContactMessages(200);
   const markRead = useMarkContactRead();
@@ -51,7 +53,7 @@ export function MessagesPage() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined"||cloudflare) return;
     const client = createClient();
     const channel = client
       .channel("contact-messages-inbox")
@@ -67,7 +69,7 @@ export function MessagesPage() {
     return () => {
       client.removeChannel(channel);
     };
-  }, [t]);
+  }, [t,cloudflare]);
 
   const unread = useMemo(
     () => (messages ?? []).filter((m) => !m.is_read).length,
