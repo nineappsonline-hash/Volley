@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useQuery } from "@tanstack/react-query";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import { profileAge } from "@/lib/member-training";
@@ -25,10 +26,12 @@ interface CheckinQrCardProps {
 
 export function CheckinQrCard({ code, memberName, compact = false, profile, appearance = "pass" }: CheckinQrCardProps) {
   const { t, lang } = useI18n();
+  const cloudflare=useCloudflareApplication();
   const academy = useQuery({
-    queryKey: ["member-qr-academy", profile?.academy_id],
+    queryKey: ["member-qr-academy", profile?.academy_id,cloudflare],
     enabled: !!profile?.academy_id,
     queryFn: async () => {
+      if(cloudflare){const {academy}=await applicationRequest<{academy:{id:string;name:string}|null}>("/api/cloudflare/account/academy");return academy&&academy.id===profile?.academy_id?{name:academy.name}:null;}
       const { data, error } = await createClient().from("academies").select("name").eq("id", profile!.academy_id!).maybeSingle();
       if (error) throw error;
       return data;
@@ -43,7 +46,7 @@ export function CheckinQrCard({ code, memberName, compact = false, profile, appe
     [ar ? "الهاتف" : "Phone", profile.phone],
     [ar ? "النوع" : "Gender", profile.gender === "male" ? (ar ? "ذكر" : "Male") : profile.gender === "female" ? (ar ? "أنثى" : "Female") : null],
     [ar ? "العمر" : "Age", age == null ? null : String(age)],
-    [ar ? "الأكاديمية" : "Academy", profile.academy_id ? academy.data?.name ?? (academy.isError ? (ar ? "تعذر تحميل الاسم" : "Name unavailable") : (ar ? "جار التحميل…" : "Loading…")) : (ar ? "غير مسجل في أكاديمية" : "No academy membership")],
+    [ar ? "الأكاديمية" : "Academy", profile.academy_id ? academy.data?.name ?? (academy.isLoading ? (ar ? "جار التحميل…" : "Loading…") : (ar ? "الاسم غير متاح" : "Name unavailable")) : (ar ? "غير مسجل في أكاديمية" : "No academy membership")],
     [ar ? "الحالة" : "Status", profile.is_active ? (ar ? "نشط" : "Active") : (ar ? "غير نشط" : "Inactive")],
   ] : [];
   const [expanded, setExpanded] = useState(false);

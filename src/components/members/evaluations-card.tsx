@@ -1,6 +1,8 @@
 "use client";
 
 import { TrainingGoals } from "@/components/workflows/player-workflows";
+import { useQuery } from "@tanstack/react-query";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { useState } from "react";
 import { format } from "date-fns";
 import { ClipboardList, Pencil, Plus, Trash2 } from "lucide-react";
@@ -50,10 +52,13 @@ interface EvaluationsCardProps {
 
 export function EvaluationsCard({ memberId, isAdmin }: EvaluationsCardProps) {
   const { t, locale, lang } = useI18n();
+  const cloudflare=useCloudflareApplication();
   const ar = lang === "ar";
   useRealtime(["player_evaluations"]);
   const { data: evaluations, isLoading, isError, refetch } = useEvaluations(memberId);
-  const { data: coaches } = useCoaches();
+  const { data: legacyCoaches } = useCoaches(!cloudflare);
+  const {data:nativeCoaches}=useQuery({queryKey:["evaluation-coaches",memberId],enabled:cloudflare&&isAdmin,queryFn:async()=>(await applicationRequest<{coaches:{id:string;name:string}[]}>("/api/cloudflare/account/evaluations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"coaches",memberId})})).coaches});
+  const coaches=cloudflare?nativeCoaches:legacyCoaches;
   const save = useSaveEvaluation();
   const remove = useDeleteEvaluation();
 
@@ -171,7 +176,7 @@ export function EvaluationsCard({ memberId, isAdmin }: EvaluationsCardProps) {
                       {e.evaluated_by && (
                         <span className="text-xs text-muted-foreground">
                           {t("eval_by")}{" "}
-                          {(coaches ?? []).find((c) => c.id === e.evaluated_by)?.name ?? (ar ? "المدرب" : "Coach")}
+                          {(e as PlayerEvaluation & {coach_name?:string|null}).coach_name ?? (coaches ?? []).find((c) => c.id === e.evaluated_by)?.name ?? (ar ? "المدرب" : "Coach")}
                         </span>
                       )}
                     </p>

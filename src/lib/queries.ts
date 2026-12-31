@@ -1803,9 +1803,10 @@ export function useDeleteAnnouncement() {
 
 // ── Coaches ─────────────────────────────────────────────────
 
-export function useCoaches() {
+export function useCoaches(enabled=true) {
   return useQuery({
     queryKey: queryKeys.coaches,
+    enabled,
     queryFn: async () => {
       const { data, error } = await supabase()
         .from("coaches")
@@ -2304,9 +2305,11 @@ export function useDeleteExpense() {
 // ── Player evaluations ──────────────────────────────────────
 
 export function useEvaluations(memberId?: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
-    queryKey: queryKeys.evaluations(memberId),
+    queryKey: [...queryKeys.evaluations(memberId),cloudflare],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{evaluations:(PlayerEvaluation & {coach_name?:string|null})[]}>("/api/cloudflare/account/evaluations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"list",memberId})})).evaluations;
       let q = supabase()
         .from("player_evaluations")
         .select("*")
@@ -2319,11 +2322,12 @@ export function useEvaluations(memberId?: string) {
       return (data ?? []) as PlayerEvaluation[];
     },
     refetchInterval: 30000,
-    enabled: memberId ? !!memberId : true,
+    enabled: cloudflare ? !!memberId : memberId ? !!memberId : true,
   });
 }
 
 export function useSaveEvaluation() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -2333,6 +2337,7 @@ export function useSaveEvaluation() {
       member_id: string;
       evaluation_date: string;
     } & Record<"technique" | "tactics" | "fitness" | "attitude", number>) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/evaluations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"save",memberId:ev.member_id,id:id??crypto.randomUUID(),evaluation_date:ev.evaluation_date,evaluated_by:ev.evaluated_by??null,technique:ev.technique,tactics:ev.tactics,fitness:ev.fitness,attitude:ev.attitude,notes:ev.notes??null})});return;}
       const payload = {
         member_id: ev.member_id,
         evaluated_by: ev.evaluated_by || null,
@@ -2358,9 +2363,11 @@ export function useSaveEvaluation() {
 }
 
 export function useDeleteEvaluation() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/evaluations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"delete",id})});return;}
       const { error } = await supabase()
         .from("player_evaluations")
         .delete()
