@@ -79,8 +79,13 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   owner-only changes, validated text/prices/slug, branch create replay, audit log,
   and branch deletion rejects all dependent references. Native R2 cover/logo/gallery
   uploads validate bytes and scope; private previews, public-only display, deletion
-  and historical reference preservation. Both structural fixtures passed. Actual
-  isolated API/web smoke pending.
+  and historical reference preservation. Both structural fixtures and actual isolated D1/R2 branch CRUD, private/public media,
+  and scope tests passed. Rendered web admin still requires review.
+- Native academy workspace reads both structural schemas, member contact and finance
+  data restricted by capability, approved booking attendance and scoped branch
+  assignment guarded without altering existing package credits or financial history.
+  Remaining workspace actions (finance adjustments, staff management, leads, renewal,
+  import and rescheduling) remain explicitly blocked rather than writing legacy data.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

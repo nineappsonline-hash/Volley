@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import worker from '../cloudflare/auth-preview-worker.mjs';
+import {TestD1,TestR2,TEST_KEY,seedAccount} from './helpers/runtime-db.mjs';
+import {issueSession} from '../cloudflare/runtime/auth.mjs';
+const id=()=>crypto.randomUUID();
+test('workspace capability-scoped reads, agenda and confirmed attendance do not affect legacy credits',async()=>{
+ const db=new TestD1(),env={PLAYZA_DB:db,PLAYZA_FILES:new TestR2(),RUNTIME_SERVICE_KEY:TEST_KEY};
+ try{
+ db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0021_native_academy_workspace.sql',import.meta.url),'utf8'));
+ const [a,other,b,otherB,venue,sport,program,booking,session]=Array.from({length:9},id);
+ await db.prepare("INSERT INTO academies(id,name,slug,is_public) VALUES(?,'QA Academy','qa',1),(?,'Other','other',1)").bind(a,other).run();
+ await db.prepare("INSERT INTO academy_branches(id,academy_id,name,is_main) VALUES(?,?,'Main',1),(?,?,'Other',1)").bind(b,a,otherB,other).run();
+ await db.prepare("INSERT INTO sports(id,academy_id,name) VALUES(?,?,'Volleyball')").bind(sport,a).run();
+ await db.prepare("INSERT INTO venues(id,academy_id,name,approval_status) VALUES(?,?,'Court','approved')").bind(venue,a).run();
+ await db.prepare("INSERT INTO academy_training_programs(id,academy_id,sport_id,venue_id,name,active,branch_id) VALUES(?,?,?,?,'Group',1,?)").bind(program,a,sport,venue,b).run();
+ const [owner,coach,member,outsider]=await Promise.all([seedAccount(db),seedAccount(db),seedAccount(db),seedAccount(db)]);
+ for(const [x,aid,role] of [[owner,a,'admin'],[coach,a,'member'],[member,a,'member'],[outsider,other,'admin']])await db.prepare('UPDATE profiles SET academy_id=?,role=?,is_active=1,phone=?,subscription_sessions=8,branch_id=? WHERE id=?').bind(aid,role,'01000000000',aid===a?b:otherB,x.id).run();
+ await db.prepare("INSERT INTO academy_staff(academy_id,profile_id,role,active) VALUES(?,?,'coach',1)").bind(a,coach.id).run();
+ await db.prepare("INSERT INTO academy_member_details(member_id,academy_id,emergency_name,emergency_phone,consent_note) VALUES(?,?,'Emergency','00000000000','private')").bind(member.id,a).run();
+ await db.prepare("INSERT INTO academy_training_bookings(id,program_id,member_id,kind,amount,status,details) VALUES(?,?,?,'trial',0,'approved','{}')").bind(booking,program,member.id).run();
+ await db.prepare("INSERT INTO academy_training_booking_sessions(booking_id,program_id,session_date,starts_at,ends_at,court_number) VALUES(?,?,'2000-01-01','18:00:00','19:00:00',1)").bind(booking,program).run();
+ await db.prepare("INSERT INTO training_sessions(id,academy_id,date,time,status,branch_id) VALUES(?,?,'2000-01-01','20:00:00','scheduled',?)").bind(session,a,b).run();
+ const [os,cs,ms,xs]=await Promise.all([owner,coach,member,outsider].map(x=>issueSession(db,{userId:x.id,verifiedHash:x.encrypted_password})));
+ const req=(s,input)=>worker.fetch(new Request('https://test.invalid/account/academy-member',{method:'POST',headers:{'x-playza-service-key':TEST_KEY,'x-playza-session':s.token,'content-type':'application/json'},body:JSON.stringify(input)}),env);
+ const read=async(r,status=200)=>{assert.equal(r.status,status,await r.clone().text());return r.json()};
+ await read(await req(ms,{action:'workspace'}),403);
+ await read(await req(cs,{action:'workspace',branchId:otherB}),403);
+ const coachView=await read(await req(cs,{action:'workspace',day:'2000-01-01',branchId:b}));assert.equal(coachView.agenda.length,1);assert.equal(coachView.bookings.length,0);assert.equal(coachView.members.find(x=>x.id===member.id).email,null);assert.equal(coachView.members.find(x=>x.id===member.id).details.consent_note,undefined);assert.equal(coachView.members.find(x=>x.id===member.id).details.emergency_name,'Emergency');assert.equal(coachView.capabilities.attendance,true);
+ const ownerView=await read(await req(os,{action:'workspace',day:'2000-01-01'}));assert.equal(ownerView.bookings.length,1);assert.equal(ownerView.capabilities.finance,true);assert.equal(ownerView.members.find(x=>x.id===member.id).details.consent_note,'private');
+ const mark={action:'checkin',bookingId:booking,date:'2000-01-01',time:'18:00:00',present:true};
+ await read(await req(xs,mark),403);await read(await req(cs,{...mark,date:'2099-01-01'}),409);await read(await req(cs,mark));assert.ok((await read(await req(cs,mark))).replayed);
+ assert.equal((await read(await req(cs,{action:'workspace',day:'2000-01-01'}))).agenda[0].present,true);
+ assert.equal((await db.prepare('SELECT subscription_sessions FROM profiles WHERE id=?').bind(member.id).first()).subscription_sessions,8);
+ await read(await req(cs,{action:'cash-ledger'}),403);
+ await read(await req(os,{action:'assign-branch',kind:'presence',id:session,branchId:null}),400);
+ await read(await req(os,{action:'assign-branch',kind:'program',id:program,branchId:null}),409);
+ await read(await req(os,{action:'assign-branch',kind:'session',id:session,branchId:otherB}),409);
+ await read(await req(os,{action:'assign-branch',kind:'session',id:session,branchId:null}));
+ }finally{db.close()}
+});

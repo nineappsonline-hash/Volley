@@ -1,3 +1,4 @@
+import {academyPermissionQuery} from './academy-permissions.mjs';
 import { ApiError,isPlatformAdmin } from './security.mjs';
 export function accountRole(account){
  if(isPlatformAdmin(account))return 'super_admin';
@@ -48,5 +49,6 @@ export async function accountContext(db,session){
  if(!profile?.academy_id)return {academy:null,isCoach:false,hasAcademyWorkspace:false};
  const academy=await db.prepare('SELECT plan,is_trial,trial_ends_at FROM academies WHERE id=?').bind(profile.academy_id).first();
  const coach=await db.prepare('SELECT id FROM coaches WHERE profile_id=? AND academy_id=? LIMIT 1').bind(profile.id,profile.academy_id).first();
- return {academy:academy?{plan:academy.plan,isTrial:!!academy.is_trial,trialEndsAt:academy.trial_ends_at}:null,isCoach:!!coach,hasAcademyWorkspace:!!profile.is_active&&accountRole(session.account)==='admin'};
+ const q=academyPermissionQuery(session,profile.academy_id,'read'),access=await db.prepare(q.sql.replace('SELECT count(*)','SELECT count(*) n')).bind(...q.args).first();
+ return {academy:academy?{plan:academy.plan,isTrial:!!academy.is_trial,trialEndsAt:academy.trial_ends_at}:null,isCoach:!!coach,hasAcademyWorkspace:access?.n===1};
 }
