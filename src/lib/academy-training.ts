@@ -44,3 +44,10 @@ export function useRefreshTraining() {
  const cache=useQueryClient();
  return async()=>{await Promise.all([cache.invalidateQueries({queryKey:["academy-training-programs"]}),cache.invalidateQueries({queryKey:["academy-training-bookings"]}),cache.invalidateQueries({queryKey:["platform-records"]}),cache.invalidateQueries({queryKey:["all-academies"]}),cache.invalidateQueries({queryKey:["public-academies"]}),cache.invalidateQueries({queryKey:["academy-workspace"]}),cache.invalidateQueries({queryKey:["academy-ledger"]})]);};
 }
+export async function nativeTrainingAction<T=Record<string,unknown>>(action:string,payload:Record<string,unknown>={}):Promise<T>{
+ return applicationRequest<T>("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action,...payload})});
+}
+export async function nativeTrainingRead(bookingId:string):Promise<TrainingBooking|null>{
+ const {rows}=await nativeTrainingAction<{rows:TrainingBooking[]}>("training-history");
+ return rows.find(b=>b.id===bookingId)??null;
+}

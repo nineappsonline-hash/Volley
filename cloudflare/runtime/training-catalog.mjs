@@ -38,7 +38,7 @@ export function slotCourts(program,venue,existing,date,start,end){
  const capacity=Number(program.capacity);
  return {court:free[0]??null,seats:free.length&&Number.isInteger(capacity)&&capacity>0?Math.max(0,capacity-active.length):0};
 }
-export async function trainingCatalog(db,input,now=Date.now(),admin=false){
+export async function trainingCatalog(db,input,now=Date.now(),admin=false,internal=false){
  const id=input.id??null,academyId=input.academyId??null;
  if((id!==null&&!uuid(id))||(academyId!==null&&!uuid(academyId)))throw new ApiError(400,'INVALID_TRAINING_PROGRAM');
  const data=await rows(db,`SELECT p.*,a.name academy_name,a.slug academy_slug,s.name sport,v.name venue_name,v.address venue_address,v.lat venue_lat,v.lng venue_lng,v.area venue_area,v.governorate venue_governorate,v.court_count,v.working_hours,v.unavailable_slots,v.blocked_dates,v.court_availability,(SELECT round(avg(r.rating),1) FROM training_ratings r WHERE r.program_id=p.id) rating,(SELECT count(*) FROM training_ratings r WHERE r.program_id=p.id) rating_count
@@ -54,7 +54,7 @@ export async function trainingCatalog(db,input,now=Date.now(),admin=false){
     const starts_at=s.start.slice(0,5)+':00',ends_at=s.end.slice(0,5)+':00';
     let at;try{at=cairoStart(date,starts_at)}catch{continue}if(at<=now)continue;
     const available=slotCourts(p,p,cache.get(p.venue_id).get(date)??[],date,start,end);
-    slots.push({session_date:date,starts_at,ends_at,seats_left:available.seats});
+    slots.push({session_date:date,starts_at,ends_at,seats_left:available.seats,...(internal?{court:available.court}:{})});
    }
   }
   slots.sort((a,b)=>(a.session_date+a.starts_at).localeCompare(b.session_date+b.starts_at));
@@ -62,6 +62,6 @@ export async function trainingCatalog(db,input,now=Date.now(),admin=false){
   // or location rules. Migrated active program media is currently empty;
   // verified storage mapping is required before enabling any image references.
   const {court_count,working_hours,unavailable_slots,blocked_dates,court_availability,media,...info}=p;
-  return {...info,active:!!p.active,schedule,media:[],slots};
+  return {...info,active:!!p.active,schedule,media:[],slots,...(internal?{venueGuard:{court_count,working_hours,unavailable_slots,blocked_dates,court_availability},rawSchedule:p.schedule}:{})};
  })};
 }

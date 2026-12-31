@@ -38,8 +38,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
 - Academy follows and public follower counts, own training booking history and
   public 30-day Cairo training catalog/availability now use scoped D1 reads.
   Current and legacy fixture tests passed group capacity and venue conflict rules.
-  Reservation, receipt submit/review, program administration and training rating
-  remain release gates; QA training payment controls explicitly fail closed.
+  Native trial/monthly reserve, cancel unpaid, private receipt submit/review,
+  rating, replay, court capacity and cross-domain receipt/reference guards now
+  pass both structural test schemas. Legacy submitted training receipts have a
+  separate offline exact-owner reconciliation script; apply before 0014 guards.
+  Actual isolated deployment/browser verification and program administration
+  remain release gates. Never change a real payment status during testing.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

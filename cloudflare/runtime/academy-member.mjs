@@ -1,9 +1,13 @@
+import {reserveTraining,trainingPayment,rateTraining} from './training-booking.mjs';
 import {trainingCatalog} from './training-catalog.mjs';
 import {ApiError,isPlatformAdmin,uuid} from './security.mjs';
 import {presentAcademyMedia} from './public-media.mjs';
 const rows=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
 export async function academyMember(db,bucket,session,input){
  const owner=session.account.id;
+ if(input.action==='rate-training')return rateTraining(db,session,input);
+ if(input.action==='reserve-training')return reserveTraining(db,session,input);
+ if(input.action==='training-payment')return trainingPayment(db,bucket,session,{...input,action:input.operation});
  if(input.action==='training-catalog-admin'){if(!isPlatformAdmin(session.account))throw new ApiError(403,'ADMIN_REQUIRED');return trainingCatalog(db,input,Date.now(),true);}
  if(input.action==='follows'){
   const data=await rows(db,"SELECT f.id,f.member_id,f.academy_id,f.created_at,a.id public_id,a.name,a.slug,a.description,a.cover_url,a.country,a.governorate,a.area FROM academy_follows f LEFT JOIN academies a ON a.id=f.academy_id AND a.is_public=1 WHERE f.member_id=? ORDER BY f.created_at DESC,f.id DESC LIMIT 500",owner);
@@ -19,13 +23,13 @@ export async function academyMember(db,bucket,session,input){
  }
  if(input.action==='training-history'){
   const staff=input.admin===true;if(staff&&!isPlatformAdmin(session.account))throw new ApiError(403,'ADMIN_REQUIRED');
-  const data=await rows(db,"SELECT id,program_id,member_id,kind,registered_on,expires_on,amount,details,status,hold_until,pay_method,receipt_path,review_note,reviewed_at,created_at FROM academy_training_bookings "+(staff?"":"WHERE member_id=? ")+"ORDER BY created_at DESC,id DESC LIMIT 500",...(staff?[]:[owner]));
-  return {rows:data.map(({receipt_path,details,...b})=>{
+  const data=await rows(db,"SELECT b.id,b.program_id,b.member_id,b.kind,b.registered_on,b.expires_on,b.amount,b.details,b.status,b.hold_until,b.pay_method,b.receipt_path,b.review_note,b.reviewed_at,b.created_at,CASE WHEN EXISTS(SELECT 1 FROM playza_runtime_receipt_claims c JOIN playza_runtime_uploads u ON u.object_key=c.object_key AND u.owner_id=c.user_id JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id WHERE c.object_key=b.receipt_path AND c.participant_id=b.id AND c.user_id=b.member_id) THEN 1 ELSE 0 END receipt_verified FROM academy_training_bookings b "+(staff?"":"WHERE b.member_id=? ")+"ORDER BY b.created_at DESC,b.id DESC LIMIT 500",...(staff?[]:[owner]));
+  return {rows:data.map(({receipt_path,receipt_verified,details,...b})=>{
    let info;try{info=JSON.parse(details)}catch{info=null}
    if(!info||typeof info!=='object'||Array.isArray(info))info={};
    // Existing receipt references remain in D1. Until the native review route
    // validates verified migrated evidence, do not expose an arbitrary object path.
-   return {...b,receipt_path:null,receipt_available:!!receipt_path,details:{program:typeof info.program==='string'?info.program:'',academy:typeof info.academy==='string'?info.academy:'',academy_slug:typeof info.academy_slug==='string'?info.academy_slug:'',sport:typeof info.sport==='string'?info.sport:'',playground:typeof info.playground==='string'?info.playground:'',address:typeof info.address==='string'?info.address:null,member:typeof info.member==='string'?info.member:'',sessions:Array.isArray(info.sessions)?info.sessions.filter(s=>s&&typeof s.session_date==='string'&&typeof s.starts_at==='string'&&typeof s.ends_at==='string').map(s=>({session_date:s.session_date,starts_at:s.starts_at,ends_at:s.ends_at,seats_left:Number.isInteger(s.seats_left)?s.seats_left:0})):[]}};
+   return {...b,receipt_path:receipt_verified?receipt_path:null,receipt_available:!!receipt_path,details:{program:typeof info.program==='string'?info.program:'',academy:typeof info.academy==='string'?info.academy:'',academy_slug:typeof info.academy_slug==='string'?info.academy_slug:'',sport:typeof info.sport==='string'?info.sport:'',playground:typeof info.playground==='string'?info.playground:'',address:typeof info.address==='string'?info.address:null,member:typeof info.member==='string'?info.member:'',sessions:Array.isArray(info.sessions)?info.sessions.filter(s=>s&&typeof s.session_date==='string'&&typeof s.starts_at==='string'&&typeof s.ends_at==='string').map(s=>({session_date:s.session_date,starts_at:s.starts_at,ends_at:s.ends_at,seats_left:Number.isInteger(s.seats_left)?s.seats_left:0})):[]}};
   })};
  }
  throw new ApiError(400,'INVALID_ACTION');

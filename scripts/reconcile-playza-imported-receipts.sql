@@ -33,6 +33,9 @@ WITH refs AS (
    AND NOT EXISTS(SELECT 1 FROM _playza_migration_storage_objects d
     WHERE d.bucket_id='game-fee-receipts' AND d.verified_at IS NOT NULL
       AND d.source_sha256=s.source_sha256 AND d.object_name<>s.object_name)
+   AND NOT EXISTS(SELECT 1 FROM academy_training_bookings t WHERE t.receipt_path IN(g.old_ref,'game-fee-receipts/'||g.old_ref))
+   AND NOT EXISTS(SELECT 1 FROM friendly_game_rent_payments t WHERE t.pay_receipt_url IN(g.old_ref,'game-fee-receipts/'||g.old_ref))
+   AND NOT EXISTS(SELECT 1 FROM shop_orders t WHERE t.receipt_url IN(g.old_ref,'game-fee-receipts/'||g.old_ref))
    AND NOT EXISTS (SELECT 1 FROM friendly_game_participants x
      WHERE x.pay_receipt_url=g.old_ref AND (coalesce(x.sponsor_participant_id,x.id)<>g.root_id OR x.game_id<>g.game_id))
 )

@@ -9,9 +9,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { formatMoney } from "@/lib/constants";
+import {nativeTrainingAction,nativeTrainingRead,type TrainingBooking} from "@/lib/academy-training";
+import {TrainingBookingCard} from "@/components/academies/training-booking";
 import { GameSharePayment } from "@/components/games/game-share-payment";
 import { Topbar } from "@/components/layout/topbar";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { Calendar, MapPin, Users, Building2 } from "lucide-react";
 
@@ -31,6 +33,7 @@ export function TrainingDetail({
   const native=useCloudflareApplication();
   const [busy, setBusy] = useState(false);
   const [reserved, setReserved] = useState<any>(null);
+  const reserveAttempt=useRef<{key:string;id:string}|null>(null);
 
   const source = program ?? team;
   const academy = source?.academy ?? {
@@ -76,13 +79,19 @@ export function TrainingDetail({
   const programId = program?.id;
 
   const reserve = async (kind: "monthly" | "trial", slot: any = null) => {
-    if(native){toast.error(ar?"الحجز والدفع لسه تحت الاختبار.":"Reservation and payment verification in progress.");return;}
     if (!programId) {
       toast.error(ar ? "هذا النوع غير متاح للحجز." : "This type cannot be booked.");
       return;
     }
     setBusy(true);
     try {
+      if(native){
+       const expectedAmountPiastres=Math.round(Number(kind==="monthly"?monthlyPrice:trialPrice)*100),trialDate=kind==="trial"?slot?.session_date:null,trialTime=kind==="trial"?slot?.starts_at:null;
+       const key=JSON.stringify({kind,trialDate,trialTime,expectedAmountPiastres});
+       if(reserveAttempt.current?.key!==key)reserveAttempt.current={key,id:crypto.randomUUID()};
+       const result=await nativeTrainingAction<{booking:TrainingBooking}>("reserve-training",{programId,kind,trialDate,trialTime,expectedAmountPiastres,requestId:reserveAttempt.current.id});
+       setReserved(result.booking);reserveAttempt.current=null;return;
+      }
       const supabase = createClient();
       const { data: id, error } = await supabase.rpc("reserve_academy_training", {
         p_program_id: programId,
@@ -241,7 +250,7 @@ export function TrainingDetail({
           <h3 className="font-semibold mb-3">
             {ar ? "تفاصيل الحجز والدفع" : "Booking & payment"}
           </h3>
-          <GameSharePayment
+          {native?<TrainingBookingCard booking={reserved} onChange={async()=>{const data=await nativeTrainingRead(reserved.id);if(data)setReserved(data);}}/>:<GameSharePayment
             amount={reserved.amount}
             label={reserved.details?.program || source.name}
             submitting={busy}
@@ -279,7 +288,7 @@ export function TrainingDetail({
                 ? "ادفع برفع الإيصال للمراجعة من المشرف العام."
                 : "Pay by uploading receipt for super admin review."
             }
-          />
+          />}
         </div>
       )}
     </div>

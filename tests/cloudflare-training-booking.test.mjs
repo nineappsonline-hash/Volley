@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import worker from '../cloudflare/auth-preview-worker.mjs';
+import {TestD1,TestR2,TEST_KEY,seedAccount,seedGame} from './helpers/runtime-db.mjs';
+import {issueSession} from '../cloudflare/runtime/auth.mjs';
+const id=()=>crypto.randomUUID(),png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a76sAAAAASUVORK5CYII=','base64'));
+test('native training reservation atomic capacity, replay, verified receipt, staff review and rating',async()=>{
+ const db=new TestD1(),bucket=new TestR2(),env={PLAYZA_DB:db,PLAYZA_FILES:bucket,RUNTIME_SERVICE_KEY:TEST_KEY,PLAYZA_NATIVE_MATCH_ENABLED:'true',PLAYZA_WALLET_PREVIEW_ENABLED:'true'};
+ try{
+ db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0014_native_training.sql',import.meta.url),'utf8'));
+ const [a,b,c,admin]=await Promise.all([seedAccount(db),seedAccount(db),seedAccount(db),seedAccount(db,{email:'mo.dowaik@gmail.com'})]);
+ for(const u of [a,b,c,admin])await db.prepare("UPDATE profiles SET role='member',is_active=1,gender='male',birth_date='2000-01-01' WHERE id=?").bind(u.id).run();
+ const [aa,bb,cc,adm]=await Promise.all([a,b,c,admin].map(x=>issueSession(db,{userId:x.id,verifiedHash:x.encrypted_password})));
+ const academy=id(),sport=id(),venue=id(),program=id(),program2=id();
+ await db.prepare("INSERT INTO academies(id,name,slug,is_public) VALUES(?,?,?,1)").bind(academy,'Fixture','fixture').run();
+ await db.prepare("INSERT INTO sports(id,academy_id,name) VALUES(?,?,'Volleyball')").bind(sport,academy).run();
+ await db.prepare("INSERT INTO venues(id,academy_id,sport_id,name,approval_status,court_count,working_hours,unavailable_slots,blocked_dates,court_availability) VALUES(?,?,?,'Fixture Court','approved',1,'[]','[]','[]','[]')").bind(venue,academy,sport).run();
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date()),tomorrow=new Date(Date.parse(today+'T00:00:00Z')+86400000).toISOString().slice(0,10),schedule=JSON.stringify([{weekday:new Date(tomorrow+'T00:00:00Z').getUTCDay(),start:'18:00',end:'19:00'}]);
+ for(const p of [program,program2])await db.prepare("INSERT INTO academy_training_programs(id,academy_id,sport_id,venue_id,name,monthly_sessions,monthly_price,trial_price,capacity,schedule,active,gender) VALUES(?,?,?,?,'Fixture Class',3,300,100,2,?,1,'mixed')").bind(p,academy,sport,venue,schedule).run();
+ const req=(token,input,path='/account/academy-member',method='POST')=>worker.fetch(new Request('https://test.invalid'+path,{method,headers:{'x-playza-service-key':TEST_KEY,...(token?{'x-playza-session':token}:{}),'content-type':input instanceof Uint8Array?'image/png':'application/json'},body:input instanceof Uint8Array?input:JSON.stringify(input)}),env);
+ const check=async(r,status=200)=>{assert.equal(r.status,status,await r.clone().text());return r.json()};
+ const reserve={action:'reserve-training',programId:program,kind:'trial',trialDate:tomorrow,trialTime:'18:00:00',expectedAmountPiastres:10000,requestId:id()};
+ await check(await req(aa.token,{...reserve,expectedAmountPiastres:1}),409);
+ const x=await check(await req(aa.token,reserve));assert.equal(x.booking.status,'awaiting_payment');assert.equal(x.booking.amount,100);assert.equal((await check(await req(aa.token,reserve))).booking.id,x.booking.id);
+ await check(await req(aa.token,{...reserve,requestId:id()}),409);
+ await check(await req(bb.token,{...reserve,programId:program2,requestId:id()}),409);
+ const y=await check(await req(bb.token,{...reserve,requestId:id()}));assert.equal(y.booking.status,'awaiting_payment');
+ await check(await req(cc.token,{...reserve,requestId:id()}),409);
+ await check(await req(aa.token,{action:'rate-training',bookingId:x.booking.id,rating:5}),404);
+ const uploaded=await check(await req(aa.token,png,'/account/match-receipt','PUT'),201);
+ const payment={action:'training-payment',operation:'submit',bookingId:x.booking.id,method:'instapay',receiptKey:uploaded.key,expectedAmountPiastres:10000};
+ await check(await req(bb.token,payment),404);await check(await req(aa.token,{...payment,expectedAmountPiastres:1}),400);
+ await check(await req(aa.token,payment));await check(await req(aa.token,payment));
+ const other=await check(await req(bb.token,png,'/account/match-receipt','PUT'),201);
+ await check(await req(bb.token,{...payment,bookingId:y.booking.id,receiptKey:other.key}),409);
+ // A different receipt upload in any payment domain may not reuse the same digest.
+ await assert.rejects(()=>db.prepare('INSERT INTO playza_runtime_receipt_claims(object_key,participant_id,user_id) VALUES(?,?,?)').bind(other.key,id(),b.id).run(),/RECEIPT_ALREADY_CLAIMED/);
+ await check(await req(aa.token,{action:'training-payment',operation:'cancel',bookingId:x.booking.id}),409);
+ const review={action:'training-payment',operation:'approve',bookingId:x.booking.id,paymentReference:'fixture-transfer-1',expectedAmountPiastres:10000,note:'verified fixture'};
+ await check(await req(aa.token,review),404);await check(await req(adm.token,{...review,paymentReference:''}),400);await check(await req(adm.token,review));await check(await req(adm.token,review));
+ const history=await check(await req(aa.token,{action:'training-history'}));assert.equal(history.rows[0].status,'approved');assert.equal(history.rows[0].receipt_path,uploaded.key);
+ await check(await req(bb.token,{action:'training-payment',operation:'cancel',bookingId:y.booking.id}));
+ const z=await check(await req(cc.token,{...reserve,requestId:id()}));assert.equal(z.booking.status,'awaiting_payment');
+ await check(await req(aa.token,{action:'rate-training',bookingId:x.booking.id,rating:5}),409);
+ await db.prepare("UPDATE academy_training_booking_sessions SET session_date='2000-01-01' WHERE booking_id=?").bind(x.booking.id).run();
+ await check(await req(aa.token,{action:'rate-training',bookingId:x.booking.id,rating:5}));
+ assert.equal((await db.prepare('SELECT rating FROM training_ratings WHERE program_id=? AND member_id=?').bind(program,a.id).first()).rating,5);
+ await assert.rejects(()=>db.prepare("DELETE FROM academy_training_bookings WHERE id=?").bind(x.booking.id).run(),/TRAINING_PAYMENT_RECONCILIATION_REQUIRED/);
+ }finally{db.close()}
+});

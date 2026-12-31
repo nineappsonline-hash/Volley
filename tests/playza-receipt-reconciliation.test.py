@@ -33,3 +33,14 @@ run('scripts/reconcile-playza-imported-receipts.sql')
 assert db.execute("SELECT count(*) FROM _playza_migration_receipt_ref_map").fetchone()[0]==2
 assert db.execute("SELECT count(*) FROM playza_runtime_receipt_claims").fetchone()[0]==1
 print("PASS: actual source structural schema; verified owner group, guest, invalid ownership, preserved original reference, idempotent replay")
+# Training and match references use the same private bucket but distinct domains.
+tid=uid();training=payer+'/training.jpg';obj(training,payer,'d'*64,'2026-12-31')
+db.execute("INSERT INTO academy_training_bookings(id,member_id,amount,status,receipt_path) VALUES(?,?,100,'submitted',?)",(tid,payer,training))
+conflict=uid();db.execute("INSERT INTO academy_training_bookings(id,member_id,amount,status,receipt_path) VALUES(?,?,100,'submitted',?)",(conflict,payer,valid))
+run('scripts/reconcile-playza-imported-training-receipts.sql')
+assert db.execute("SELECT receipt_path,status FROM academy_training_bookings WHERE id=?",(tid,)).fetchone()==('game-fee-receipts/'+training,'submitted')
+assert db.execute("SELECT receipt_path FROM academy_training_bookings WHERE id=?",(conflict,)).fetchone()[0]==valid
+assert db.execute("SELECT participant_id,user_id FROM playza_runtime_receipt_claims WHERE object_key=?",('game-fee-receipts/'+training,)).fetchone()==(tid,payer)
+run('scripts/reconcile-playza-imported-training-receipts.sql')
+assert db.execute("SELECT count(*) FROM _playza_migration_training_receipt_map").fetchone()[0]==1
+print("PASS: training receipt owner provenance, cross-domain collision rejected and status preserved")
