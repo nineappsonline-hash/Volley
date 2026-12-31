@@ -1,0 +1,18 @@
+name: Match avatar regression QA
+on:
+  push:
+    branches:
+      - qa/playza-match-avatars-20261231
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node tests/game-participant-avatar.cjs && node tests/shared-game-participants.cjs
+      - run: node tests/member-dashboard-render.cjs && node tests/public-game-discovery.cjs && node tests/public-game-payment-approval.cjs
+      - run: npx tsc --noEmit
