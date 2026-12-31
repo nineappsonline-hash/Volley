@@ -1,0 +1,83 @@
+import {ApiError,boundedBytes,uuid} from './security.mjs';
+
+const PROJECTS=new Set(['hunnsvaodzptrvvdnrva','uhmcrsplprswkfbguguz','jqysnlkykznwdonicwsm']);
+const IMAGE_BUCKETS=new Set(['venue-photos','academy-media']);
+const MAX_BYTES=10*1024*1024;
+const PREFIX='/storage/v1/object/public/';
+const routeBase='/api/cloudflare/public-media?';
+const allowedSegment=segment=>segment.length>0&&segment.length<=255&&segment!=='.'&&segment!=='..'&&!/[\\/\u0000-\u001f\u007f]/.test(segment);
+
+export function mediaReference(value,expectedBucket){
+ if(typeof value!=='string'||!IMAGE_BUCKETS.has(expectedBucket))return null;
+ let parsed;try{parsed=new URL(value);}catch{return null;}
+ if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||parsed.search||parsed.hash||!parsed.pathname.startsWith(PREFIX))return null;
+ const project=parsed.hostname.endsWith('.supabase.co')?parsed.hostname.slice(0,-'.supabase.co'.length):'';
+ if(!PROJECTS.has(project))return null;
+ let parts;try{parts=parsed.pathname.slice(PREFIX.length).split('/').map(decodeURIComponent);}catch{return null;}
+ if(parts.length<2||parts[0]!==expectedBucket||!parts.every(allowedSegment))return null;
+ // Reject any attempted traversal encoded before URL normalization by requiring
+ // raw path to have no dot-segment or encoded slash/backslash.
+ if(/(?:^|\/)(?:\.{1,2}|%2e(?:%2e)?)(?:\/|$)|%2f|%5c/i.test(value.slice(value.indexOf(PREFIX))))return null;
+ const objectKey=parts.join('/');
+ return {project,bucket:expectedBucket,objectKey};
+}
+function provenanceMatches(object,ref){
+ const metadata=object?.customMetadata??object?.metadata?.customMetadata??{};
+ const sourceProject=metadata['source-project']??metadata.sourceProject??metadata.source_project;
+ // A matching path alone is not enough: venue assets in this project point
+ // to an older Supabase project, so an unrelated current-copy object must
+ // not be served under an old reference.
+ return sourceProject===ref.project&&!(typeof object?.size==='number'&&object.size>MAX_BYTES);
+}
+function photoArray(raw){
+ try{const items=typeof raw==='string'?JSON.parse(raw):raw;return Array.isArray(items)?items:[];}catch{return [];}
+}
+function localUrl(entity,id,slot,index){
+ const params=new URLSearchParams({entity,id,slot,...(index===undefined?{}:{index:String(index)})});
+ return routeBase+params.toString();
+}
+async function availableUrl(bucket,entity,id,slot,index,raw,cache){
+ const expected=entity==='venue'?'venue-photos':'academy-media',ref=mediaReference(raw,expected);
+ if(!bucket||!uuid(id)||!ref)return null;
+ const cacheKey=ref.project+':'+ref.objectKey;
+ if(!cache.has(cacheKey)){
+  cache.set(cacheKey,(async()=>{try{const object=typeof bucket.head==='function'?await bucket.head(ref.objectKey):await bucket.get(ref.objectKey);return !!object&&provenanceMatches(object,ref);}catch{return false;}})());
+ }
+ return await cache.get(cacheKey)?localUrl(entity,id,slot,index):null;
+}
+export async function presentVenueMedia(row,bucket,cache=new Map()){
+ const {_public_media,...venue}=row;
+ if(_public_media===0||_public_media===false)return {...venue,photos:[],cover_url:null};
+ const photos=photoArray(venue.photos).slice(0,100),urls=await Promise.all(photos.map((ref,i)=>availableUrl(bucket,'venue',venue.id,'photo',i,ref,cache)));
+ return {...venue,cover_url:await availableUrl(bucket,'venue',venue.id,'cover',undefined,venue.cover_url,cache),photos:urls.filter(Boolean)};
+}
+export async function presentAcademyMedia(row,bucket,cache=new Map()){
+ return {...row,cover_url:await availableUrl(bucket,'academy',row.id,'cover',undefined,row.cover_url,cache),logo_url:await availableUrl(bucket,'academy',row.id,'logo',undefined,row.logo_url,cache)};
+}
+function imageType(bytes){
+ if(bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)return 'image/jpeg';
+ if(bytes.length>=8&&[137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n))return 'image/png';
+ if(bytes.length>=12&&Buffer.from(bytes.subarray(0,4)).toString()==='RIFF'&&Buffer.from(bytes.subarray(8,12)).toString()==='WEBP')return 'image/webp';
+ return null;
+}
+export async function readPublicMedia(db,bucket,input){
+ if(!bucket||!uuid(input.id)||!['venue','academy'].includes(input.entity))throw new ApiError(404,'NOT_FOUND');
+ let raw,expected;
+ if(input.entity==='venue'){
+  if(!['cover','photo'].includes(input.slot))throw new ApiError(404,'NOT_FOUND');
+  const venue=await db.prepare(`SELECT v.cover_url,v.photos FROM venues v WHERE v.id=? AND v.approval_status='approved' AND (v.academy_id IS NULL OR EXISTS(SELECT 1 FROM academies a WHERE a.id=v.academy_id AND a.is_public=1)) LIMIT 1`).bind(input.id).first();
+  if(!venue)throw new ApiError(404,'NOT_FOUND');
+  if(input.slot==='cover')raw=venue.cover_url;
+  else{const index=Number(input.index);if(input.index===null||input.index===undefined||!Number.isInteger(index)||index<0||index>=100)throw new ApiError(404,'NOT_FOUND');raw=photoArray(venue.photos)[index];}
+  expected='venue-photos';
+ }else{
+  if(!['cover','logo'].includes(input.slot))throw new ApiError(404,'NOT_FOUND');
+  const academy=await db.prepare('SELECT cover_url,logo_url FROM academies WHERE id=? AND is_public=1 LIMIT 1').bind(input.id).first();
+  if(!academy)throw new ApiError(404,'NOT_FOUND');
+  raw=input.slot==='cover'?academy.cover_url:academy.logo_url;expected='academy-media';
+ }
+ const ref=mediaReference(raw,expected);if(!ref)throw new ApiError(404,'NOT_FOUND');
+ const object=await bucket.get(ref.objectKey);if(!object||!provenanceMatches(object,ref))throw new ApiError(404,'NOT_FOUND');
+ const bytes=await boundedBytes(new Response(object.body),MAX_BYTES),type=imageType(bytes);if(!type)throw new ApiError(404,'NOT_FOUND');
+ return new Response(bytes,{headers:{'content-type':type,'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'",'referrer-policy':'no-referrer','content-disposition':'inline'}});
+}

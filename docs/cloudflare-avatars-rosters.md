@@ -45,3 +45,19 @@ family, password and community-directory widgets still include legacy calls;
 booking/payment/receipt and admin operations, all other public pages, auth
 provider configuration, cron/outbox processing, final source delta and
 end-to-end checks remain governed by the migration release gate.
+
+## Scoped public media compatibility
+
+The current authoritative source project is `hunnsvaodzptrvvdnrva`. Snapshot
+inspection found 11 venue-photo and 2 academy-media references using the
+historical `jqysnlkykznwdonicwsm` public storage origin. The current storage
+inventory does not include these public media bytes. Native public catalogs
+and game venue projections replace those legacy references with same-origin
+media slots **only** if the corresponding private R2 object exists and its
+`source-project` custom metadata matches the original project. A same-name
+object copied from another source is never substituted. Missing or unverified
+files are removed from returned photo arrays and cover/logo fields become null,
+preserving normal UI fallback. The media read route rechecks approval/public
+academy status, selected slot and exact R2 provenance, and validates image
+bytes; no generic bucket/key route or receipt access is exposed. Historical
+media must be copied separately with verified source-project metadata.

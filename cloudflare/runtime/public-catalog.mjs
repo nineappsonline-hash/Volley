@@ -1,6 +1,8 @@
+import {presentVenueMedia,presentAcademyMedia} from './public-media.mjs';
 // Read-only public catalog. Never return owner contact details, private tokens,
 // pending venues or unpublished academies in a browser-facing response.
-export async function publicCatalog(db,view) {
+export async function publicCatalog(db,view,bucket) {
+ const mediaCache=new Map();
  const sql={
   academies:"SELECT id,name,description,country,governorate,area,lat,lng,cover_url,logo_url,slug FROM academies WHERE is_public=1 ORDER BY name,id LIMIT 500",
   sports:"SELECT id,academy_id,name,created_at FROM sports WHERE academy_id IN (SELECT id FROM academies WHERE is_public=1) ORDER BY name,id LIMIT 1000",
@@ -10,11 +12,12 @@ export async function publicCatalog(db,view) {
  }[view];
  if(!sql)return null;
  const result=await db.prepare(sql).all();
- return {rows:result.results.map(row=> {
+ return {rows:await Promise.all(result.results.map(async row=> {
+  if(view==='academies')return presentAcademyMedia(row,bucket,mediaCache);
   if(view!=='venues')return row;
   for(const key of ['photos','working_hours','unavailable_slots','blocked_dates','court_availability']){
    if(typeof row[key]==='string'){try{row[key]=JSON.parse(row[key]);}catch{row[key]=[];}}
   }
-  return row;
- })};
+  return presentVenueMedia(row,bucket,mediaCache);
+ }))};
 }
