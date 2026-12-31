@@ -1,3 +1,5 @@
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
+import { applicationSession } from "@/lib/cloudflare/application-session";
 import { isPlatformAdmin } from "@/lib/platform-admin";
 import { headers } from "next/headers";
 import { authLink } from "./auth-redirect";
@@ -19,12 +21,9 @@ export interface SessionData {
  * Server-side guard. Redirects to /login when unauthenticated.
  */
 export async function getSession(): Promise<SessionData | null> {
-  const supabase = createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const migrated = applicationPreviewEnabled() ? await applicationSession() : undefined;
+  const supabase = migrated === undefined ? createClient() : null;
+  const user = migrated === undefined ? (await supabase!.auth.getUser()).data.user : migrated?.user;
   if (!user) return null;
 
   const metadataRole = user.app_metadata?.role as Role | undefined;
@@ -37,11 +36,8 @@ export async function getSession(): Promise<SessionData | null> {
         : "member";
 
   // Fetch profile for display data
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
+  const profile = migrated === undefined ? (await supabase!
+    .from("profiles").select("*").eq("id", user.id).maybeSingle()).data : migrated?.profile;
 
   const fallback: Profile = {
     id: user.id,

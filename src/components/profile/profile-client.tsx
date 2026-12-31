@@ -12,6 +12,8 @@ import { useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { toast } from "sonner";
 import {
   Building2,
@@ -292,6 +294,8 @@ function AcademyProfile({ serverProfile }: { serverProfile: Profile }) {
 
 function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
   const router = useRouter();
+  const cloudflare=useCloudflareApplication();
+  const queryClient=useQueryClient();
   const { t, lang, locale } = useI18n();
   const { data: profile } = useProfile(serverProfile.id);
   const p = profile ?? serverProfile;
@@ -424,6 +428,16 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
 
   const saveCroppedAvatar = async (blob: Blob) => {
     setUploadingAvatar(true);
+    if(cloudflare){
+      try{
+        const saved=await applicationRequest<{avatar_url:string;avatar_is_custom:boolean}>("/api/cloudflare/avatar",{method:"PUT",headers:{"content-type":blob.type||"image/jpeg"},body:blob});
+        queryClient.setQueryData<Profile>(["profiles",p.id],old=>old?{...old,...saved}:{...p,...saved});
+        await Promise.all([queryClient.invalidateQueries({queryKey:["profiles"]}),queryClient.invalidateQueries({queryKey:["friendly-games"]}),queryClient.invalidateQueries({queryKey:["my-game-participants"]}),queryClient.invalidateQueries({queryKey:["community-members"]})]);
+        router.refresh();setCropFile(null);toast.success(t("profile_saved"));
+      }catch(error){toast.error(error&&typeof error==="object"&&"message" in error?String(error.message):t("common_error"));}
+      finally{setUploadingAvatar(false);}
+      return;
+    }
     const client = createClient();
     // Storage policies require the owner ID as the first folder.
     // A new filename also prevents browsers from showing a cached old photo.

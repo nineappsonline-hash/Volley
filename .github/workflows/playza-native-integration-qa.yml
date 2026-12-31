@@ -1,0 +1,32 @@
+name: Playza native integration QA
+on:
+  push:
+    branches: [migration/playza-native-integration-20261231]
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Full synthetic Cloudflare runtime regression suite
+        run: node --test tests/cloudflare-*.test.mjs
+      - name: Current structural-schema wallet, payment and roster tests
+        env:
+          PLAYZA_TEST_SCHEMA: current
+        run: node --test tests/cloudflare-wallet.test.mjs tests/cloudflare-wallet-http.test.mjs tests/cloudflare-native-match.test.mjs tests/cloudflare-avatar-roster.test.mjs tests/cloudflare-public-media.test.mjs
+      - name: Imported receipt ownership and mapping
+        run: python3 tests/playza-receipt-reconciliation.test.py
+      - name: Previous public and private avatar regressions
+        run: node tests/game-participant-avatar.cjs && node tests/shared-game-participants.cjs
+      - name: TypeScript
+        if: always()
+        run: npx tsc --noEmit

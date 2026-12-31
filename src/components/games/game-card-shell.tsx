@@ -30,7 +30,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
   }, [expanded,detailsHref,game.id,game.sport,game.area,game.playground?.country,game.playground?.governorate]);
   const pendingCreation = (game as FriendlyGameWithDetails & {creation_payment_approved?:boolean}).creation_payment_approved === false;
   const awaitingPayment = paymentPending || pendingCreation;
-  const players = (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved");
+  const players = game.confirmed_roster ?? (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved");
   const slots = game.status === "full" ? 0 : Math.max(0, game.max_players - game.participants_count);
   const percent = Math.min(100, Math.max(0, game.participants_count / Math.max(1, game.max_players) * 100));
   const sport = sportToSlug(game.sport);

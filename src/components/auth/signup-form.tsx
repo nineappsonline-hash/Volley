@@ -62,6 +62,7 @@ import { useI18n } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { GoogleSignInButton, OrDivider } from "@/components/auth/google-signin-button";
 import { useAuth, type SignupVenue } from "@/lib/auth";
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 
 const joinSchema = (t: (k: any) => string) =>
   z
@@ -155,6 +156,7 @@ export function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signUp } = useAuth();
+  const cloudflarePreview = useCloudflareApplication();
   const [loading, setLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pushPromptOpen, setPushPromptOpen] = useState(false);
@@ -258,7 +260,20 @@ export function SignupForm() {
     try {
       const gameInvite = searchParams.get("gameInvite");
       const destination = academy?.newName ? "/onboarding" : registrationDestination(searchParams.get("redirectedFrom"), gameInvite);
-      const { session } = await signUp(email, password, name, username, phone, academy, destination);
+      let session: unknown;
+      if (cloudflarePreview) {
+        if (academy?.newName || academy?.code) throw new Error("ACADEMY_SIGNUP_NOT_MIGRATED");
+        const response = await fetch("/api/cloudflare/register",{
+          method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},
+          body:JSON.stringify({email,password,name,username,phone,gender:academy?.gender,birth_date:academy?.birth_date,country:academy?.country}),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error ?? "SIGNUP_UNAVAILABLE");
+        session = payload.user;
+      } else {
+        const result = await signUp(email, password, name, username, phone, academy, destination);
+        session = result.session;
+      }
       if (session) {
         toast.success(t("signup_success"));
         const navigate = () => {

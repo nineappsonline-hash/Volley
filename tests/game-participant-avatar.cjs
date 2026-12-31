@@ -65,12 +65,13 @@ const pubDb = {from(table){
   };
 }};
 const publicApi={};
-new Function("exports","getAdmin","noStore","loadParticipantAvatars","publicParticipant",transpile(decl(pubSource,"getPublicGameParticipantNames")))(publicApi,()=>pubDb,()=>noStore++,helpers.loadParticipantAvatars,helpers.publicParticipant);
+new Function("exports","getAdmin","noStore","loadParticipantAvatars","publicParticipant","applicationPreviewEnabled",transpile(decl(pubSource,"getPublicGameParticipantNames")))(publicApi,()=>pubDb,()=>noStore++,helpers.loadParticipantAvatars,helpers.publicParticipant,()=>false);
 const rosterApi={};
-for (const hook of ["useUpcomingGameParticipants","useFriendlyGames"]) new Function("exports","useQuery","queryKeys","supabase","loadParticipantAvatars","avatarForParticipant",transpile(decl(querySource,hook)))(rosterApi, options=>(lastQuery=options),queryKeys,supabase,helpers.loadParticipantAvatars,helpers.avatarForParticipant);
+for (const hook of ["useUpcomingGameParticipants","useFriendlyGames"]) new Function("exports","useQuery","queryKeys","supabase","loadParticipantAvatars","avatarForParticipant","useCloudflareApplication",transpile(decl(querySource,hook)))(rosterApi, options=>(lastQuery=options),queryKeys,supabase,helpers.loadParticipantAvatars,helpers.avatarForParticipant,()=>false);
 const component = load(read("src/components/games/game-participant-names.tsx"), {
   "@/lib/queries": {useUpcomingGameParticipants:()=>({data:[]})},
   "@/lib/supabase/client": {createClient:()=>({})},
+  "@/lib/cloudflare/application-client": {useCloudflareApplication:()=>false},
   "@/lib/i18n": {useI18n:()=>({lang:"en"})},
   "@/components/shared/query-state": {QueryState:({children})=>children},
   "@/lib/utils": {cn:(...x)=>x.filter(Boolean).join(" ")},

@@ -1,0 +1,31 @@
+name: Playza Cloudflare migration checks
+on:
+  push:
+    branches:
+      - migration/cloudflare-complete-data
+  pull_request:
+    paths:
+      - 'cloudflare/**'
+      - 'src/lib/cloudflare/**'
+      - 'src/app/api/cloudflare/**'
+      - 'tests/cloudflare-*.test.mjs'
+      - 'tests/helpers/runtime-db.mjs'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: D1, auth, payment and scoped-account regression tests
+        run: node --test tests/cloudflare-*.test.mjs
+      - name: TypeScript
+        run: npm run typecheck

@@ -2,10 +2,11 @@
 
 import { confirmAcademyRegistration, confirmGameRegistration } from "@/lib/analytics/registrations";
 import { fetchMyGames } from "./my-games";
-import { avatarForParticipant, loadParticipantAvatars } from "@/lib/games/participant-avatars";
+import { avatarForParticipant, loadParticipantAvatars, type PublicGameParticipant } from "@/lib/games/participant-avatars";
 
 import { ACTIVE_SPORTS } from "@/lib/active-sports";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { COMMUNITY_SPORTS } from "@/lib/constants";
 import { isValidUsername } from "@/lib/username";
@@ -172,9 +173,11 @@ export function usePendingProfiles() {
 }
 
 export function useProfile(id: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.profile(id),
     queryFn: async () => {
+      if(cloudflare){const data=await applicationRequest<{user:{id:string};profile:Profile|null}>('/api/cloudflare/migrated-auth');if(data.user.id!==id)throw new Error('PROFILE_ACCESS_DENIED');return data.profile;}
       const { data, error } = await supabase()
         .from("profiles")
         .select("*")
@@ -188,9 +191,11 @@ export function useProfile(id: string) {
 
 /** Profile of the signed-in user (client-side). */
 export function useCurrentProfile() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["profile", "me"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{profile:Profile|null}>('/api/cloudflare/migrated-auth')).profile;
       const {
         data: { user },
       } = await supabase().auth.getUser();
@@ -219,9 +224,16 @@ function toPayments(data: any[]): Payment[] {
  * Fetch payments for a specific member. For all payments use useAllPayments().
  */
 export function usePayments(memberId: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.payments(memberId),
     queryFn: async () => {
+      if(cloudflare){
+        const current=await applicationRequest<{user:{id:string}}>('/api/cloudflare/migrated-auth');
+        if(current.user.id!==memberId)throw new Error('PAYMENTS_ACCESS_DENIED');
+        const history=await applicationRequest<{payments:Payment[]}>('/api/cloudflare/account/history');
+        return toPayments(history.payments);
+      }
       const { data, error } = await supabase()
         .from("payments")
         .select("*")
@@ -263,9 +275,11 @@ export function useSessions() {
 }
 
 export function useUpcomingSessions() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.sessions, "upcoming"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{upcomingSessions:TrainingSession[]}>('/api/cloudflare/account/history')).upcomingSessions;
       const today = new Date().toISOString().slice(0, 10);
       const { data, error } = await supabase()
         .from("training_sessions")
@@ -315,9 +329,11 @@ export function useMonthlyCosts() {
 }
 
 export function useMemberSessionCosts() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.costs, "member"],
     queryFn: async () => {
+      if(cloudflare){const {rows}=await applicationRequest<{rows:{month:number;year:number;cost_per_session:number|string}[]}>('/api/cloudflare/account/member-session-costs');return rows.map(c=>({...c,cost_per_session:Number(c.cost_per_session)}));}
       // Members may only read per-session costs via the member_session_costs
       // view — coach salary / court rental are admin-only.
       const { data, error } = await supabase()
@@ -335,9 +351,11 @@ export function useMemberSessionCosts() {
 }
 
 export function useMemberRoster() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.profiles, "roster"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:{id:string;name:string}[]}>('/api/cloudflare/account/member-roster')).rows;
       // Names-only view (no email/phone) so members can see the attendance
       // roster of every session without exposing other users' contact data.
       const { data, error } = await supabase()
@@ -406,9 +424,11 @@ export function useAttendanceCounts() {
 // ── Sports & Teams ──────────────────────────────────────────
 
 export function useSports() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.sports,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:Sport[]}>('/api/cloudflare/catalog/sports')).rows;
       const { data, error } = await supabase()
         .from("sports")
         .select("*")
@@ -425,9 +445,11 @@ export function useSports() {
  * callers then use the built-in SPORT_DEFAULT_MIN constants.
  */
 export function useSportSettings() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.sportSettings,
     queryFn: async () => {
+      if(cloudflare){const {rows}=await applicationRequest<{rows:{sport:string;min_players:number}[]}>('/api/cloudflare/catalog/sport-settings');return new Map(rows.map(r=>[r.sport,r.min_players]));}
       const { data, error } = await supabase()
         .from("sport_settings")
         .select("sport, min_players");
@@ -820,8 +842,14 @@ export function useSaveCosts() {
 
 export function useUpdateOwnProfile() {
   const qc = useQueryClient();
+  const cloudflare=useCloudflareApplication();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Profile> & { id: string }) => {
+      if(cloudflare){
+        const session=await applicationRequest<{user:{id:string}}>('/api/cloudflare/migrated-auth');
+        if(session.user.id!==id)throw new Error('PROFILE_ACCESS_DENIED');
+        await applicationRequest('/api/cloudflare/account/profile',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});return;
+      }
       const { error } = await supabase()
         .from("profiles")
         .update(updates)
@@ -830,6 +858,7 @@ export function useUpdateOwnProfile() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["profiles"] });
+      qc.invalidateQueries({ queryKey: ["profile"] });
       qc.invalidateQueries({ queryKey: queryKeys.communityMembers });
       qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
       qc.invalidateQueries({ queryKey: queryKeys.myGameParticipants });
@@ -847,9 +876,11 @@ export type UsernameAvailability =
   | "invalid";
 
 export function useUsernameAvailability(username: string | undefined) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["username-availability", username ?? ""],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{taken:boolean}>('/api/cloudflare/account/username?username='+encodeURIComponent(username??''))).taken?'taken':'available';
       const { data, error } = await supabase().rpc("is_username_taken", {
         p_username: username,
       });
@@ -863,9 +894,11 @@ export function useUsernameAvailability(username: string | undefined) {
 // ── Academy (tenant settings) ───────────────────────────────
 
 export function useAcademy() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.academy,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{academy:Academy|null}>('/api/cloudflare/account/academy')).academy;
       const client = supabase();
       const { data: { user }, error: authError } = await client.auth.getUser();
       if (authError) throw authError;
@@ -1008,9 +1041,11 @@ export function useDeleteBranch() {
 // ── Public academy directory & ratings ──────────────────────
 
 export function usePublicAcademies() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["public-academies"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:Academy[]}>('/api/cloudflare/catalog/academies')).rows;
       const { data, error } = await supabase()
         .from("academies")
         .select("id, name, description, country, governorate, area, lat, lng, cover_url, logo_url, slug")
@@ -1026,9 +1061,11 @@ export function usePublicAcademies() {
 }
 
 export function usePublicSports() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["public-sports"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:{ academy_id:string;name:string }[]}>('/api/cloudflare/catalog/public-sports')).rows;
       const { data, error } = await supabase()
         .from("sports")
         .select("academy_id, name")
@@ -1491,9 +1528,11 @@ export function useAllAcademies() {
 }
 
 export function useSuperAdminStats() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["super-admin-stats"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{stats:SuperAdminStats}>('/api/cloudflare/account/admin-stats')).stats;
       const { data, error } = await supabase().rpc("super_admin_stats");
       if (error) throw error;
       return data as SuperAdminStats;
@@ -1881,7 +1920,12 @@ export function useRespondCoachInvitation() {
 // ── Venues ──────────────────────────────────────────────────
 
 export function useVenues(includePending = false) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({ queryKey: [...queryKeys.venues, includePending], queryFn: async () => {
+    if(cloudflare){
+      const {venues}=await applicationRequest<{venues:Venue[]}>('/api/cloudflare/account/venues');
+      return venues.filter(v=>includePending||v.approval_status==='approved').sort((a,b)=>a.name.localeCompare(b.name));
+    }
     const [visible, managed] = await Promise.all([supabase().rpc("court_catalog", {p_manage:false}),supabase().rpc("court_catalog", {p_manage:true})]);
     if (visible.error) throw visible.error; if (managed.error) throw managed.error;
     const merged = new Map<string,Venue>();
@@ -3329,14 +3373,16 @@ export function useCommunityMembers() {
 }
 
 export function useFriendlyGames(enabled = true) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.friendlyGames,
     enabled,
-    staleTime: 0,
-    refetchOnMount: "always",
+    staleTime:0,
+    refetchOnMount:"always",
     refetchInterval: 15_000,
     refetchOnWindowFocus: "always",
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{games:FriendlyGameWithDetails[]}>('/api/cloudflare/account/games')).games;
       // Lazy-materialize weekly series so recurring games always show the
       // next instances without waiting for a scheduler.
       try {
@@ -3395,13 +3441,16 @@ export function useFriendlyGames(enabled = true) {
 
 /** All playgrounds (unassigned pool + academy venues) that members can pick for community games. */
 export function usePlaygrounds() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({queryKey:queryKeys.poolPlaygrounds,queryFn:async()=>{
+    if(cloudflare)return (await applicationRequest<{rows:Venue[]}>("/api/cloudflare/catalog/venues")).rows;
     const {data,error}=await supabase().rpc("court_catalog",{p_manage:false});
     if(error)throw error; return (data??[]) as Venue[];
   }});
 }
 
 export function useUpcomingGameParticipants(gameId: string | null, memberId: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.myGameParticipants, "roster", memberId, gameId],
     enabled: !!gameId && !!memberId,
@@ -3409,7 +3458,8 @@ export function useUpcomingGameParticipants(gameId: string | null, memberId: str
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
     refetchInterval: 15_000,
-    queryFn: async () => {
+    queryFn: async ():Promise<PublicGameParticipant[]> => {
+      if(cloudflare)return (await applicationRequest<{participants:PublicGameParticipant[]}>('/api/cloudflare/game-roster?gameId='+encodeURIComponent(gameId!))).participants;
       const { data, error } = await supabase().from("friendly_game_participants")
         .select("id, player_name, role, is_waitlisted, member_id, sponsor_participant_id")
         .eq("game_id", gameId!).eq("pay_status", "approved").eq("is_waitlisted", false)
@@ -3423,12 +3473,14 @@ export function useUpcomingGameParticipants(gameId: string | null, memberId: str
 }
 
 export function useMyUpcomingGames(memberId: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.myGameParticipants, "upcoming", memberId],
     enabled: !!memberId,
     refetchInterval: 15_000,
     refetchOnWindowFocus: "always",
     queryFn: async () => {
+      if(cloudflare){const session=await applicationRequest<{user:{id:string}}>('/api/cloudflare/migrated-auth');if(session.user.id!==memberId)throw new Error('ACCOUNT_ACCESS_DENIED');return (await applicationRequest<{upcoming:Array<{id:string;is_waitlisted:boolean;pay_status:string;game:FriendlyGameWithDetails}>}>('/api/cloudflare/account/games')).upcoming;}
       const { data, error } = await supabase().from("friendly_game_participants")
         .select("id, is_waitlisted, pay_status, game:friendly_games!inner(id, playground_id, creator_id, title, sport, gender, game_date, start_time, status, invite_code, area, location, duration_hours, description, max_players, min_players, lat, lng, is_public, share_price, host_pays, playground:venues(name, country, area, governorate, address, lat, lng, location_link, photos, cover_url))")
         .eq("member_id", memberId).eq("pay_status", "approved")
@@ -3483,9 +3535,11 @@ export function useMyUpcomingGames(memberId: string) {
 }
 
 export function useMyGameParticipants() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.myGameParticipants,
     queryFn: async () => {
+      if(cloudflare){const session=await applicationRequest<{user:{id:string}}>("/api/cloudflare/migrated-auth");return (await applicationRequest<{games:FriendlyGameWithDetails[]}>("/api/cloudflare/account/games")).games.flatMap(g=>g.participants.filter(p=>p.member_id===session.user.id));}
       const {
         data: { user },
       } = await supabase().auth.getUser();
@@ -3503,6 +3557,7 @@ export function useMyGameParticipants() {
 }
 
 export function useCreateFriendlyGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -3527,6 +3582,7 @@ export function useCreateFriendlyGame() {
       max_age?: number | null;
       hostPays?: boolean;
     }) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       if (!input.playgroundId) throw new Error("Select a playground listed on Playza.");
       const { data, error } = await supabase().rpc("create_friendly_game", {
         p_title: input.title,
@@ -3561,15 +3617,25 @@ export function useCreateFriendlyGame() {
 }
 
 export function useJoinFriendlyGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
       gameId: string;
       guests?: {name:string;gender:string;age:string}[];
       inviteCode?: string | null;
-      payMethod: "instapay" | "e_wallet" | "kashier" | null;
+      payMethod: "instapay" | "e_wallet" | "kashier" | "wallet" | null;
       payReceiptUrl: string | null;
+      requestId?:string;
+      expectedAmountPiastres?:number;
     }) => {
+      if(cloudflare){
+        const guests=(input.guests??[]).map(guest=>({name:guest.name,gender:guest.gender,age:guest.age?Number(guest.age):undefined}));
+        if(input.payMethod==='kashier')throw new Error('Card checkout is disabled.');
+        await applicationRequest('/api/cloudflare/account/match-book',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId:input.gameId,requestId:input.requestId??crypto.randomUUID(),inviteCode:input.inviteCode??undefined,guests,paymentMethod:input.payMethod,receiptKey:input.payReceiptUrl,expectedAmountPiastres:input.expectedAmountPiastres??(input.payMethod===null?0:undefined)})});
+        return false;
+      }
+      if(input.payMethod==='wallet')throw new Error('Wallet is not available in this backend.');
       const { data, error } = await supabase().rpc("join_game_with_guests", {
         p_guests: input.guests ?? [],
         p_game_id: input.gameId,
@@ -3593,7 +3659,7 @@ export function useJoinFriendlyGame() {
       return data as boolean;
     },
     onSuccess: (waitlisted, input) => {
-      if (waitlisted === false) void confirmGameRegistration(input.gameId);
+      if (!cloudflare&&waitlisted === false) void confirmGameRegistration(input.gameId);
       qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
       qc.invalidateQueries({ queryKey: queryKeys.myGameParticipants });
     },
@@ -3601,13 +3667,16 @@ export function useJoinFriendlyGame() {
 }
 
 export function usePayGameShare() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
       gameId: string;
       payMethod: "instapay" | "e_wallet" | "kashier" | null;
       payReceiptUrl: string | null;
+      expectedAmountPiastres?:number;
     }) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/match-pay',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId:input.gameId,paymentMethod:input.payMethod,receiptKey:input.payReceiptUrl,expectedAmountPiastres:input.expectedAmountPiastres})});return;}
       const { error } = await supabase().rpc("pay_game_share", {
         p_game_id: input.gameId,
         p_pay_method: input.payMethod,
@@ -3623,6 +3692,7 @@ export function usePayGameShare() {
 }
 
 export function usePayRentRemaining() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -3630,6 +3700,7 @@ export function usePayRentRemaining() {
       payMethod: "instapay" | "e_wallet" | null;
       payReceiptUrl: string;
     }) => {
+      if(cloudflare)throw new Error('Court rent payment requires native migration.');
       const { data, error } = await supabase().rpc("pay_rent_remaining", {
         p_game_id: input.gameId,
         p_pay_method: input.payMethod,
@@ -3646,13 +3717,18 @@ export function usePayRentRemaining() {
 }
 
 export function useLeaveFriendlyGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (gameId: string) => {
+      if(cloudflare){
+        return applicationRequest<{ok:boolean;requested?:boolean}>('/api/cloudflare/account/match-leave',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId})});
+      }
       const { error } = await supabase().rpc("leave_friendly_game", {
         p_game_id: gameId,
       });
       if (error) throw error;
+      return {ok:true,requested:false};
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
@@ -3768,9 +3844,11 @@ export function useSetKickoffReminder() {
 }
 
 export function useSetFriendlyGameVisibility() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ gameId, isPublic }: { gameId: string; isPublic: boolean }) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       const { error } = await supabase().rpc("set_friendly_game_visibility", {
         p_game_id: gameId,
         p_is_public: isPublic,
@@ -3782,9 +3860,11 @@ export function useSetFriendlyGameVisibility() {
 }
 
 export function useCancelFriendlyGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (gameId: string) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/match-cancel',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId})});return;}
       const { error } = await supabase().rpc("cancel_friendly_game", {
         p_game_id: gameId,
       });
@@ -3798,9 +3878,11 @@ export function useCancelFriendlyGame() {
 }
 
 export function useUpdateFriendlyGameMaxPlayers() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; maxPlayers: number }) => {
+      if(cloudflare)throw new Error('Requires native migration; legacy payment/match writes are disabled.');
       const { error } = await supabase().rpc(
         "organizer_update_friendly_game_max_players",
         { p_game_id: input.gameId, p_max_players: input.maxPlayers }
@@ -3815,9 +3897,11 @@ export function useUpdateFriendlyGameMaxPlayers() {
 }
 
 export function useAdminGameGuest() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; name: string } | { gameId: string; participantId: string; confirmPayment?: boolean }) => {
+      if(cloudflare){if("name" in input){await applicationRequest("/api/cloudflare/account/match-admin-add",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({gameId:input.gameId,name:input.name})});return;}if(input.confirmPayment)throw new Error("Use native payment review for the payer group.");await applicationRequest("/api/cloudflare/account/match-admin-remove",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({participantId:input.participantId})});return;}
       if ("name" in input) {
         // Guests entered by the super admin are complimentary, confirmed
         // immediately and never require a receipt or payment approval.
@@ -3846,9 +3930,11 @@ export function useAdminGameGuest() {
 }
 
 export function useAdminAddGameMember() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; memberId: string }) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/match-admin-add',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});return;}
       const { error } = await supabase().rpc("admin_add_friendly_game_member", {
         p_game_id: input.gameId,
         p_member_id: input.memberId,
@@ -3864,9 +3950,11 @@ export function useAdminAddGameMember() {
 }
 
 export function useAdminRemoveGameMember() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; memberId: string }) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/match-admin-remove',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});return;}
       const { error } = await supabase().rpc("admin_remove_friendly_game_member", {
         p_game_id: input.gameId,
         p_member_id: input.memberId,
@@ -3882,9 +3970,11 @@ export function useAdminRemoveGameMember() {
 }
 
 export function useStopRecurringGame() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (parentId: string) => {
+      if(cloudflare)throw new Error('Requires native migration; legacy payment/match writes are disabled.');
       const { error } = await supabase().rpc("stop_recurring_game", {
         p_parent_id: parentId,
       });
@@ -3944,9 +4034,11 @@ export function useUpdateCommunityProfile() {
 // ── Notifications ────────────────────────────────────────────
 
 export function useNotifications(limit = 30) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.notifications, limit],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{notifications:AppNotification[]}>('/api/cloudflare/account/notifications?limit='+Math.min(100,Math.max(1,limit)))).notifications;
       const {
         data: { user },
       } = await supabase().auth.getUser();
@@ -3965,8 +4057,10 @@ export function useNotifications(limit = 30) {
 
 export function useMarkNotificationsRead() {
   const qc = useQueryClient();
+  const cloudflare=useCloudflareApplication();
   return useMutation({
     mutationFn: async (ids?: string[]) => {
+      if(cloudflare){await applicationRequest('/api/cloudflare/account/notifications-read',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ids:ids??null})});return;}
       const { error } = await supabase().rpc("mark_notifications_read", {
         p_ids: ids ?? null,
       });
@@ -4033,9 +4127,11 @@ export function useMarkContactRead() {
 // ── Scores & records ─────────────────────────────────────────
 
 export function useSubmitGameScore() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { gameId: string; resultA: number; resultB: number }) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       const { error } = await supabase().rpc("submit_game_score", {
         p_game_id: input.gameId,
         p_result_a: input.resultA,
@@ -4326,6 +4422,7 @@ export function usePendingGamePayments() {
 }
 
 export function useReviewParticipantShare() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -4335,6 +4432,7 @@ export function useReviewParticipantShare() {
       participantId: string;
       approve: boolean;
     }) => {
+      if(cloudflare)throw new Error('Use the native match review panel with payment verification.');
       const { error } = await supabase().rpc("review_participant_share", {
         p_participant_id: participantId,
         p_approve: approve,
@@ -4422,6 +4520,7 @@ export function useAllGamePayments() {
 }
 
 export function useReviewRentPayment() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -4431,6 +4530,7 @@ export function useReviewRentPayment() {
       paymentId: string;
       approve: boolean;
     }) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       const { error } = await supabase().rpc("review_rent_payment", {
         p_payment_id: paymentId,
         p_approve: approve,
@@ -4783,8 +4883,10 @@ export function useToggleScoutNote() {
 }
 
 export function useRequestGamePlayers() {
+  const cloudflare=useCloudflareApplication();
   return useMutation({
     mutationFn: async (gameId: string) => {
+      if(cloudflare)throw new Error('This match operation requires native migration; no legacy write.');
       const { data, error } = await supabase().rpc("request_game_players", { p_game_id: gameId });
       if (error) throw error;
       return Number(data ?? 0);
@@ -4794,21 +4896,26 @@ export function useRequestGamePlayers() {
 
 
 export function useMyGames(memberId: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.friendlyGames, "mine", memberId],
     enabled: !!memberId,
     refetchInterval: 15_000,
     refetchOnWindowFocus: "always",
-    queryFn: () => fetchMyGames(supabase(), memberId),
+    queryFn: async () => cloudflare
+      ? (await applicationRequest<{games:FriendlyGameWithDetails[]}>('/api/cloudflare/account/my-games')).games
+      : fetchMyGames(supabase(), memberId),
   });
 }
 
 // Collection state is separate from an administrator's review of a payment.
 export function useCardPaymentOrders() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["card-payment-orders"],
     refetchInterval: 30000,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{orders: { id: string; kind: string; target_id: string; user_id: string | null; status: string; details: {admin_review?:string}; amount:number;currency:string;mode:string;transaction_id:string|null;paid_at:string|null;created_at:string }[]}>('/api/cloudflare/account/admin-orders')).orders;
       const { data, error } = await supabase().from("kashier_orders")
         .select("id,kind,target_id,user_id,status,details,amount,currency,mode,transaction_id,paid_at,created_at")
         .order("created_at", { ascending: false }).limit(1000);

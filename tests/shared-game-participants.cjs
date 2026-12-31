@@ -15,11 +15,11 @@ let noStoreCalls = 0;
 const sample = {id:'game',title:'Game',status:'open',participants:[{id:'a',member_id:'account-a',player_name:'Alice',is_waitlisted:false,pay_status:'approved'},{id:'b',member_id:'account-b',player_name:'Bob',is_waitlisted:true,pay_status:'pending'},{id:'c',member_id:'account-c',player_name:'Cathy',is_waitlisted:true,pay_status:'approved'},{id:'g',member_id:null,player_name:'Guest',is_waitlisted:false,pay_status:'approved'}],playground:null};
 let avatar = { id:'account-a',avatar_url:null,avatar_id:'char-02' };
 const api = {};
-new Function('exports','noStore','getAdmin','loadParticipantAvatars','publicParticipant',js)(api,() => noStoreCalls++,() => ({from:(table) => table === 'profiles' ? ({ select(columns) { assert.equal(columns, 'id, avatar_url, avatar_id'); return this; }, async in(column, keys) { assert.equal(column, 'id'); assert.deepEqual(keys,['account-a']); return {data:[avatar],error:null}; } }) : ({
+new Function('exports','noStore','getAdmin','loadParticipantAvatars','publicParticipant','applicationPreviewEnabled',js)(api,() => noStoreCalls++,() => ({from:(table) => table === 'profiles' ? ({ select(columns) { assert.equal(columns, 'id, avatar_url, avatar_id'); return this; }, async in(column, keys) { assert.equal(column, 'id'); assert.deepEqual(keys,['account-a']); return {data:[avatar],error:null}; } }) : ({
   select(columns){selected=columns;return this;},eq(key,value){if(key==='creation_payment_approved'){assert.equal(value,true);return this;}assert.equal(key,'invite_code');requestedCode=value;return this;},
   neq(key,value){excluded=[key,value];return this;},limit(){return this;},
   async single(){return requestedCode==='VALID' ? {data:sample,error:null} : {data:null,error:new Error('missing')};}
-})}),helper.loadParticipantAvatars,helper.publicParticipant);
+})}),helper.loadParticipantAvatars,helper.publicParticipant,()=>false);
 (async () => {
   const game = await api.getGameByInviteCode(' valid ');
   assert.deepEqual(game.participants,[{id:'a',player_name:'Alice',is_waitlisted:false,avatar_url:null,avatar_id:'char-02'},{id:'g',player_name:'Guest',is_waitlisted:false,avatar_url:null,avatar_id:null}]);

@@ -1,4 +1,5 @@
 import { ACTIVE_SPORTS, isActiveSport } from "@/lib/active-sports";
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
 import { cache } from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -21,6 +22,14 @@ import { loadParticipantAvatars, publicParticipant, type ParticipantIdentity, ty
  *
  * Never import this module from a Client Component.
  */
+
+async function nativeGameQuery<T>(body:Record<string,unknown>,fallback:T):Promise<T>{
+  try{
+    const {migratedAuthFetch}=await import("@/lib/cloudflare/migrated-auth");
+    const response=await migratedAuthFetch('/public/games',{method:'POST',body});
+    return response.ok?await response.json() as T:fallback;
+  }catch{return fallback;}
+}
 
 export type PublicGame = {
   duration_hours?: number;
@@ -61,6 +70,7 @@ export type PublicGameDetail = PublicGame & {
 export const getPublicGame = cache(async (id: string): Promise<PublicGameDetail | null> => {
   noStore();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{game:PublicGameDetail|null}>({action:"detail",gameId:id},{game:null})).game;
   const admin = getAdmin();
   if (!admin) return null;
   const { data, error } = await admin.from("friendly_games").select(
@@ -89,6 +99,16 @@ export const getPublicGame = cache(async (id: string): Promise<PublicGameDetail 
  * Cancelled, private, and never-approved games are excluded.
  */
 export async function getPublicGameIds(): Promise<string[]> {
+  if(applicationPreviewEnabled()){
+    const ids:string[]=[];let after="";
+    for(;;){
+      const data=await nativeGameQuery<{ids:string[]}>({action:"ids",after},{ids:[]});
+      ids.push(...data.ids);
+      if(data.ids.length<1000||data.ids[data.ids.length-1]===after)break;
+      after=data.ids[data.ids.length-1];
+    }
+    return ids;
+  }
   const admin = getAdmin();
   if (!admin) return [];
   const ids: string[] = [];
@@ -140,6 +160,7 @@ function getAdmin() {
 export async function getPublicGames(sport?: string, maxRows = 100): Promise<PublicGame[]> {
   noStore();
   if (sport && !isActiveSport(sport)) return [];
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{games:PublicGame[]}>({action:"list",sport,limit:maxRows},{games:[]})).games;
   const admin = getAdmin();
   if (!admin) return [];
   let query = admin
@@ -193,6 +214,7 @@ export async function getPublicGames(sport?: string, maxRows = 100): Promise<Pub
 export async function getRecentPublicGames(sport: string, maxResults = 12): Promise<PublicGame[]> {
   noStore();
   if (!isActiveSport(sport)) return [];
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{games:PublicGame[]}>({action:"recent",sport,limit:maxResults},{games:[]})).games;
   const admin = getAdmin();
   if (!admin) return [];
   try {
@@ -255,6 +277,7 @@ export type SharedGameMeta = {
 
 export async function getGameByInviteCode(code: string): Promise<SharedGameMeta | null> {
   noStore();
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{game:SharedGameMeta|null}>({action:"invite",code},{game:null})).game;
   const admin = getAdmin();
   if (!admin || !code) return null;
   try {
@@ -320,6 +343,7 @@ export async function getGameByInviteCode(code: string): Promise<SharedGameMeta 
 
 /** Distinct sports that currently have upcoming public games. */
 export async function getPublicGameSports(): Promise<string[]> {
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{sports:string[]}>({action:"sports"},{sports:[]})).sports;
   const admin = getAdmin();
   if (!admin) return [];
   try {
@@ -343,6 +367,7 @@ export async function getPublicGameSports(): Promise<string[]> {
 export async function getPublicTournaments(sport?: string): Promise<PublicTournament[]> {
   noStore();
   if (sport && !isActiveSport(sport)) return [];
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{tournaments:PublicTournament[]}>({action:"tournaments",sport},{tournaments:[]})).tournaments;
   const admin = getAdmin();
   if (!admin) return [];
   let query = admin
@@ -396,6 +421,7 @@ export async function getPublicTournaments(sport?: string): Promise<PublicTourna
 
 /** Distinct sports that currently have public tournaments. */
 export async function getPublicTournamentSports(): Promise<string[]> {
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{sports:string[]}>({action:"tournament-sports"},{sports:[]})).sports;
   const admin = getAdmin();
   if (!admin) return [];
   try {
@@ -420,6 +446,7 @@ export async function getPublicTournamentSports(): Promise<string[]> {
 export async function getPublicGameParticipantNames(gameId: string): Promise<PublicGameParticipant[]> {
   noStore();
   if (!/^[0-9a-f-]{36}$/i.test(gameId)) return [];
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{participants:PublicGameParticipant[]}>({action:"roster",gameId},{participants:[]})).participants;
   const admin = getAdmin();
   if (!admin) return [];
   const { data: game, error: gameError } = await admin.from("friendly_games")

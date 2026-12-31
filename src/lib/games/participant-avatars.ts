@@ -11,6 +11,7 @@ export type PublicGameParticipant = {
   id: string;
   player_name: string;
   is_waitlisted: boolean;
+  is_guest?: boolean;
 } & ParticipantAvatar;
 
 const emptyAvatar: ParticipantAvatar = { avatar_url: null, avatar_id: null };

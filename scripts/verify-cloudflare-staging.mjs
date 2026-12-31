@@ -34,4 +34,9 @@ await check("/v1/sports", "POST", 405, body => {
 await check("/profiles", "GET", 404, body => {
   if (body.error !== "Not found") throw new Error("Private endpoint must be unavailable");
 });
+for (const path of ["/_playza_auth_users", "/_playza_auth_identities", "/_playza_migration_audit", "/rest/v1/_playza_auth_users", "/auth/v1/token"]) {
+  await check(path, "GET", 404, body => {
+    if (body.error !== "Not found") throw new Error("Private migration archive must be unavailable");
+  });
+}
 console.log("Cloudflare staging smoke tests complete. Production is untouched.");

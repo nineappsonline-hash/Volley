@@ -34,15 +34,18 @@ import {
   formatTime12h,
 } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
+import {uploadNativeMatchReceipt} from "@/lib/cloudflare/match-receipt-client";
 import { useJoinFriendlyGame, usePayGameShare, usePayRentRemaining } from "@/lib/queries";
 import { errorMessage } from "@/lib/utils";
 
-type PayMethod = "instapay" | "e_wallet";
+type PayMethod = "instapay" | "e_wallet" | "wallet";
 
 const PAY_METHODS: { value: PayMethod; icon: typeof Wallet; disabled?: boolean }[] =
   [
     { value: "instapay", icon: LinkIcon },
     { value: "e_wallet", icon: Wallet },
+    { value: "wallet", icon: Wallet },
   ];
 
 export function JoinGameDialog({
@@ -78,7 +81,9 @@ export function JoinGameDialog({
   onSuccess?: () => void;
 }) {
   const { t, lang } = useI18n();
-  const supabase = createClient();
+  const cloudflare=useCloudflareApplication();
+  const requestId=useRef<string|null>(null);
+  const [walletBalance,setWalletBalance]=useState<number|null>(null);
   const join = useJoinFriendlyGame();
   const pay = usePayGameShare();
   const rentPay = usePayRentRemaining();
@@ -97,6 +102,7 @@ export function JoinGameDialog({
   useEffect(() => {
     if (open) {
       submissionLock.current = false;
+      requestId.current=crypto.randomUUID();setWalletBalance(null);
       setSubmitted(false);
       setGuests([]);
       setPayMethod(null);
@@ -106,6 +112,7 @@ export function JoinGameDialog({
       setGuestsExpanded(false);
     }
   }, [open]);
+  useEffect(()=>{if(!open||!cloudflare||mode!=="join"||game.host_pays)return;let alive=true;applicationRequest<{balancePiastres:number}>("/api/cloudflare/account/wallet").then(x=>{if(alive)setWalletBalance(x.balancePiastres);}).catch(()=>{});return()=>{alive=false;};},[open,cloudflare,mode,game.host_pays]);
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -116,6 +123,8 @@ export function JoinGameDialog({
   const uploadReceipt = async (file: File) => {
     setUploading(true);
     try {
+      if(cloudflare){if(isRent||(isPay&&game.host_pays))throw new Error("Payment requires native reconciliation.");setReceiptUrl(await uploadNativeMatchReceipt(file));return;}
+      const supabase=createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -159,7 +168,7 @@ export function JoinGameDialog({
 
   const submit = async () => {
     if (noPlaces || submissionLock.current || busy || uploading) return;
-    if (!isFree && (!payMethod || !receiptUrl)) return;
+    if (!isFree && (!payMethod || (payMethod!=="wallet"&&!receiptUrl))) return;
     submissionLock.current = true;
     if (isFree) {
       try {
@@ -168,7 +177,7 @@ export function JoinGameDialog({
           guests,
           inviteCode,
           payMethod: null,
-          payReceiptUrl: null,
+          payReceiptUrl: null,requestId:requestId.current??undefined,expectedAmountPiastres:0,
         });
         toast.success(`${game.title} · ${t("community_joined")}`);
         setSubmitted(true);
@@ -181,22 +190,23 @@ export function JoinGameDialog({
       return;
     }
     if (!payMethod) return;
-    if (!receiptUrl) {
+    if (!receiptUrl&&payMethod!=="wallet") {
       toast.error(t("game_fee_receipt_required"));
       return;
     }
     try {
+      if(payMethod==="wallet"&&(!cloudflare||mode!=="join"))throw new Error("Wallet can cover only a new match booking.");
       if (isPay) {
         await pay.mutateAsync({
           gameId: game.id,
-          payMethod,
-          payReceiptUrl: receiptUrl,
+          payMethod:payMethod==="wallet"?null:payMethod,
+          payReceiptUrl: receiptUrl,expectedAmountPiastres:Math.round(amount*100),
         });
         toast.success(t("games_share_submitted"));
       } else if (isRent) {
         await rentPay.mutateAsync({
           gameId: game.id,
-          payMethod,
+          payMethod:payMethod==="wallet"?null:payMethod,
           payReceiptUrl: receiptUrl,
         });
         toast.success(t("games_rent_submitted"));
@@ -206,9 +216,9 @@ export function JoinGameDialog({
           guests,
           inviteCode,
           payMethod,
-          payReceiptUrl: receiptUrl,
+          payReceiptUrl: payMethod==="wallet"?null:receiptUrl,requestId:requestId.current??undefined,expectedAmountPiastres:Math.round(amount*100),
         });
-        toast.success(`${game.title} · ${t("community_joined")}`);
+        toast.success(cloudflare&&payMethod!=="wallet"?(lang==="ar"?"تم إرسال الحجز للمراجعة.":"Booking submitted for review."):`${game.title} · ${t("community_joined")}`);
       }
       setSubmitted(true);
       onOpenChange(false);
@@ -233,7 +243,7 @@ export function JoinGameDialog({
   const canSubmit = !submitted && !noPlaces && guestsValid && (isFree
     ? !busy
     : !!payMethod &&
-      !!receiptUrl &&
+      (payMethod==="wallet"?(walletBalance??-1)>=Math.round(amount*100):!!receiptUrl) &&
       !uploading &&
       !busy &&
       amount > 0);
@@ -344,14 +354,14 @@ export function JoinGameDialog({
                 <h3 className="text-sm font-extrabold text-[#f4f7fa]">{isArabic ? "طريقة الدفع" : "Payment method"}</h3>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                {PAY_METHODS.map(({value,icon:Icon,disabled}) => {
+                {PAY_METHODS.filter(({value})=>value!=="wallet"||cloudflare&&mode==="join"&&walletBalance!==null).map(({value,icon:Icon,disabled}) => {
                   const selected=payMethod === value;
-                  return <button key={value} type="button" disabled={disabled || busy || uploading}
+                  return <button key={value} type="button" disabled={disabled || busy || uploading || (value==="wallet"&&(walletBalance??-1)<Math.round(amount*100))}
                     aria-pressed={selected} onClick={()=>{if (payMethod !== value) {setPayMethod(value);setReceiptUrl("");}}}
                     className={cn("relative flex min-h-14 items-center gap-2 rounded-xl border px-3 text-start transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] active:scale-[.98] motion-reduce:transition-none disabled:opacity-50",
                       selected ? "border-[#e4e526] bg-[#07594c]" : "border-white/15 bg-white/5 hover:border-[#e4e526]")}>
                     <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#e4e526]",selected?"bg-[#367568]":"bg-[#07594c]")}><Icon className="h-5 w-5" strokeWidth={1.5} /></span>
-                    <span className="min-w-0 text-xs font-extrabold text-[#f4f7fa]">{t(`game_fee_method_${value}`)}</span>
+                    <span className="min-w-0 text-xs font-extrabold text-[#f4f7fa]">{value==="wallet"?(isArabic?"محفظة Playza":"Playza Wallet"):t(`game_fee_method_${value}`)}</span>
                     {selected && <Check className="absolute end-1.5 top-1.5 h-3.5 w-3.5 text-[#e4e526]" />}
                   </button>;
                 })}
@@ -380,7 +390,8 @@ export function JoinGameDialog({
                   </div>
                 </div>
               )}
-              {payMethod && (
+              {payMethod==="wallet"&&<p className="rounded-xl bg-[#06493e] p-3 text-xs font-semibold">{isArabic?"الرصيد المتاح":"Available balance"}: {formatMoney((walletBalance??0)/100,lang)}</p>}
+              {payMethod && payMethod!=="wallet" && (
                 <div className="space-y-2">
                   <label className={cn("flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-3 text-sm font-black transition-colors",
                     receiptUrl ? "border-[#69a65e] bg-[#eff8e8] text-[#27652c]" : "border-dashed border-[#637887] bg-[#06493e] text-[#f4f7fa] hover:border-[#e4e526]",
@@ -401,7 +412,7 @@ export function JoinGameDialog({
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4"/>}
             {busy ? t("common_saving") : isFree ? t("games_free_join") : isRent ? t("games_rent_submit_button") : isPay ? t("games_share_pay_submit") : isArabic ? "تأكيد الحجز" : "Confirm booking"}
           </Button>
-          {!isFree && <p className="text-center text-[11px] leading-snug text-[#c5ded7]">{isArabic ? "الحجز قيد المراجعة بعد إرسال الإيصال." : "Booking is pending receipt review."}</p>}
+          {!isFree && <p className="text-center text-[11px] leading-snug text-[#c5ded7]">{payMethod==="wallet"?(isArabic?"الحجز هيتأكد بعد خصم المبلغ من المحفظة.":"Booking confirms after wallet debit."):(isArabic ? "الحجز قيد المراجعة بعد إرسال الإيصال." : "Booking is pending receipt review.")}</p>}
         </div>
       </DialogContent>
     </Dialog>

@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 import { avatarSrc, AVATAR_COUNT } from "@/lib/avatars";
 import { cn } from "@/lib/utils";
 
@@ -23,13 +24,16 @@ export function ProfileAvatar({
   className,
   fallbackClassName,
 }: ProfileAvatarProps) {
+  const cloudflare=useCloudflareApplication();
   const uploadedSrc = useMemo(() => {
     if (!url) return undefined;
+    if(url.startsWith("/api/cloudflare/roster-avatar?"))return url;
+    if(cloudflare)return "/api/cloudflare/avatar?v="+encodeURIComponent(url);
     const { data } = createClient()
       .storage.from("avatars")
       .getPublicUrl(url);
     return data.publicUrl;
-  }, [url]);
+  }, [url,cloudflare]);
 
   const defaultSrc = useMemo(() => {
     let hash = 0;
@@ -47,7 +51,7 @@ export function ProfileAvatar({
     <Avatar className={cn("[container-type:inline-size]", className)}>
       {(src || uploadedSrc) && <AvatarImage src={src ?? uploadedSrc} alt={name} title={name} loading="eager" />}
       <AvatarFallback delayMs={0} className={cn("overflow-hidden bg-purple-100", fallbackClassName)}>
-        <img src={defaultSrc} alt="" className="h-full w-full object-cover" />
+        <img src={avatarSrc(avatarId) ?? defaultSrc} alt="" className="h-full w-full object-cover" />
       </AvatarFallback>
     </Avatar>
   );
