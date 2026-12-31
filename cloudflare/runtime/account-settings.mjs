@@ -57,3 +57,25 @@ export async function accountAcademy(db,session){
  const row=await db.prepare(`SELECT ${fields}${manager?',calendar_token,invite_code':''} FROM academies WHERE id=?`).bind(p.academy_id).first();
  if(!row)return {academy:null};for(const key of ['is_public','is_trial','session_booking_enabled'])row[key]=!!row[key];return {academy:row};
 }
+
+// Sport-follow settings preserve unrelated profile fields and concurrent edits.
+const ACTIVE_ALERT_SPORTS=['Tennis','Padel','Basketball','Volleyball','Beach Volleyball'];
+const HISTORIC_ALERT_SPORTS=['Football','Handball','Swimming','Squash','Table Tennis','Badminton','Gymnastics','Karate','Boxing','Athletics','Kung Fu','Taekwondo','CrossFit','Judo','Kickboxing','Wrestling','Archery','Fencing','Equestrian','Cycling','Weightlifting','Parkour'];
+export async function accountGameAlerts(db,session,input){
+ const uid=session.account.id;
+ const get=()=>db.prepare('SELECT interested_sports,notify_game_alerts FROM profiles WHERE id=?').bind(uid).first();
+ const asPrefs=row=>{let sports=[];try{sports=JSON.parse(row.interested_sports??'[]')}catch{throw new ApiError(409,'INVALID_STORED_PREFERENCES')}if(sports===null)sports=[];if(!Array.isArray(sports)||sports.some(s=>typeof s!=='string'))throw new ApiError(409,'INVALID_STORED_PREFERENCES');return {authenticated:true,interested_sports:sports,notify_game_alerts:!!row.notify_game_alerts}};
+ if(input===null){const row=await get();if(!row)throw new ApiError(409,'COMPLETE_PROFILE');return asPrefs(row)}
+ if(!input||typeof input.sport!=='string'||typeof input.following!=='boolean')throw new ApiError(400,'INVALID_PREFERENCE');
+ const slug=input.sport.toLowerCase().replace(/\s+/g,'-');
+ const canonical=[...ACTIVE_ALERT_SPORTS,...HISTORIC_ALERT_SPORTS].find(x=>x.toLowerCase().replace(/\s+/g,'-')===slug);
+ if(!canonical||(input.following&&!ACTIVE_ALERT_SPORTS.includes(canonical)))throw new ApiError(400,'UNKNOWN_SPORT');
+ for(let i=0;i<4;i++){
+  const row=await get();if(!row)throw new ApiError(409,'COMPLETE_PROFILE');const prefs=asPrefs(row);
+  const sports=prefs.interested_sports.filter(s=>s.trim().toLowerCase()!==canonical.toLowerCase());if(input.following)sports.push(canonical);
+  const enabled=input.following||(sports.length>0&&prefs.notify_game_alerts);
+  const r=await db.prepare(`UPDATE profiles SET interested_sports=?,notify_game_alerts=? WHERE id=? AND interested_sports IS ? AND notify_game_alerts IS ? AND ${LIVE_SESSION}`).bind(JSON.stringify(sports),Number(enabled),uid,row.interested_sports,row.notify_game_alerts,uid,session.hash).run();
+  if(r.meta.changes===1)return {authenticated:true,interested_sports:sports,notify_game_alerts:enabled};
+ }
+ throw new ApiError(409,'PREFERENCES_CHANGED');
+}

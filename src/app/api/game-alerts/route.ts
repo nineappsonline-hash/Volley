@@ -1,10 +1,25 @@
-import { NextResponse } from "next/server";
+import { NextRequest,NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
+import { migratedAuthFetch,MIGRATED_AUTH_COOKIE } from "@/lib/cloudflare/migrated-auth";
+import { requireSameOrigin,runtimeFailure,RuntimeError } from "@/lib/cloudflare/server";
+import { readJson } from "../../../../cloudflare/runtime/security.mjs";
 import { updateGameAlertPreferences } from "@/lib/game-alert-preferences";
 
 export const dynamic = "force-dynamic";
 const fields = "interested_sports, notify_game_alerts";
-export async function GET() {
+async function native(request:NextRequest){
+  try{
+    const token=request.cookies.get(MIGRATED_AUTH_COOKIE)?.value;
+    if(!token){if(request.method==='GET')return NextResponse.json({authenticated:false},{headers:{"Cache-Control":"private, no-store"}});throw new RuntimeError(401,'NOT_AUTHENTICATED');}
+    if(request.method==='PATCH')requireSameOrigin(request);
+    const response=await migratedAuthFetch('/account/game-alerts',{method:request.method,token,...(request.method==='PATCH'?{body:await readJson(request)}:{})});
+    if(response.status===401&&request.method==='GET')return NextResponse.json({authenticated:false},{headers:{"Cache-Control":"private, no-store"}});
+    return NextResponse.json(await response.json(),{status:response.status,headers:{"Cache-Control":"private, no-store"}});
+  }catch(e){return runtimeFailure(e);}
+}
+export async function GET(request:NextRequest) {
+  if(applicationPreviewEnabled())return native(request);
   const db = createClient();
   const { data: { user }, error: authError } = await db.auth.getUser();
   if (!user) return NextResponse.json({ authenticated: false }, { headers: { "Cache-Control": "private, no-store" } });
@@ -14,7 +29,8 @@ export async function GET() {
   return NextResponse.json({ authenticated: true, ...data }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function PATCH(request: Request) {
+export async function PATCH(request: NextRequest) {
+  if(applicationPreviewEnabled())return native(request);
   const origin = request.headers.get("origin");
   if (origin) {
     try {

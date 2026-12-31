@@ -9,7 +9,7 @@ import {gameChat} from './runtime/game-chat.mjs';
 import { ApiError, json, readJson, requireSession, secretMatches } from './runtime/security.mjs';
 import { passwordAccount, issueSession, sessionDetails, revokeSession } from './runtime/auth.mjs';
 
-import { updateAccountProfile,usernameAvailability,accountNotifications,readAccountNotifications,accountAcademy } from './runtime/account-settings.mjs';
+import { updateAccountProfile,usernameAvailability,accountNotifications,readAccountNotifications,accountAcademy,accountGameAlerts } from './runtime/account-settings.mjs';
 import { academyViewQuery } from './academy-view-query.mjs';
 import {publicDetails,shopCatalog} from './runtime/public-details.mjs';
 import {communityMembers,readCommunityAvatar} from './runtime/community.mjs';
@@ -102,7 +102,7 @@ export default {
       if(path==='/account/shop'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));const input=await readJson(request);if(input.action==='receipt')return await readShopReceipt(db,env.PLAYZA_FILES,session,input);const result=await shopOrders(db,env.PLAYZA_FILES,session,input);return result instanceof Response?result:json(result);}
       if(path==='/account/shop-receipt'&&request.method==='PUT'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await submitShopReceipt(db,env.PLAYZA_FILES,session,request));}
       if(path==='/account/training-media'&&['POST','PUT'].includes(request.method)){const session=await requireSession(db,request.headers.get('x-playza-session'));return request.method==='PUT'?json(await uploadTrainingMedia(db,env.PLAYZA_FILES,session,request),201):await readTrainingMedia(db,env.PLAYZA_FILES,await readJson(request),session);}
-      if (!['POST /account/academy-member','POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      if (!['POST /account/academy-member','POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/game-alerts','PATCH /account/game-alerts','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
       if(path==='/account/academy-member'){const result=await academyMember(db,env.PLAYZA_FILES,session,await readJson(request));return result instanceof Response?result:json(result);}
       if(path==='/account/moderation')return json(await communityModeration(db,session,await readJson(request)));
@@ -111,6 +111,7 @@ export default {
       if(path==='/account/roster')return json(await accountGameRoster(db,session,await readJson(request),env.RUNTIME_SERVICE_KEY));
       if(path==='/account/avatar-read')return await readOwnAvatar(db,env.PLAYZA_FILES,session,await readJson(request));
       if(path==='/account/avatar')return json(await uploadOwnAvatar(db,env.PLAYZA_FILES,session,request),201);
+      if (path==='/account/game-alerts') return json(await accountGameAlerts(db,session,request.method==='GET'?null:await readJson(request)));
       if (path==='/account/profile') return json(await updateAccountProfile(db,session,await readJson(request)));
       if (path==='/account/username') return json(await usernameAvailability(db,session,await readJson(request)));
       if (path==='/account/notifications') return json(await accountNotifications(db,session,await readJson(request)));

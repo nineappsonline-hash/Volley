@@ -58,8 +58,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
 - Native venue-owner direct rentals and payout recording: scoped owner/admin,
   court-capacity conflict guards, idempotent rental requests, immutable paid entries,
   due-date and verified manual reference gates. No transfer execution. Synthetic
-  structural tests passed; actual isolated API and frontend QA pending. Source snapshot
+  structural tests passed; actual isolated API passed scoped rental and payout recording.
+  Exact QA web build succeeded; rendered owner panel still requires review. Source snapshot
   has zero direct rentals and owner payout entries.
+- Native sport-follow/alert preference route uses own account only and compare-and-set
+  update preserving other preferences; fixture tests passed on both schemas. Actual
+  native web smoke, alert dispatch, push registrations and reminders still required.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.
