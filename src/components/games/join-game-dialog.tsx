@@ -123,7 +123,7 @@ export function JoinGameDialog({
   const uploadReceipt = async (file: File) => {
     setUploading(true);
     try {
-      if(cloudflare){if(isRent||(isPay&&game.host_pays))throw new Error("Payment requires native reconciliation.");setReceiptUrl(await uploadNativeMatchReceipt(file));return;}
+      if(cloudflare){setReceiptUrl(await uploadNativeMatchReceipt(file));return;}
       const supabase=createClient();
       const {
         data: { user },
@@ -207,7 +207,7 @@ export function JoinGameDialog({
         await rentPay.mutateAsync({
           gameId: game.id,
           payMethod:payMethod==="wallet"?null:payMethod,
-          payReceiptUrl: receiptUrl,
+          payReceiptUrl: receiptUrl,expectedAmountPiastres:Math.round(amount*100),
         });
         toast.success(t("games_rent_submitted"));
       } else {

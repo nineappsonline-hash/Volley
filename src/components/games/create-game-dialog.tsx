@@ -399,7 +399,7 @@ export function CreateGameDialog({
   return (
     <>
     <Dialog open={open} onOpenChange={(next) => {
-        if (!next && createdGame && !pay.isPending && !sharePaid) {
+        if (!next && createdGame && !pay.isPending && !sharePaid && !cloudflare) {
           void cancelCreatedGame(createdGame.id);
           setCreatedGame(null);
         }
@@ -426,6 +426,7 @@ export function CreateGameDialog({
                 </span>
               </div>
               <GameSharePayment
+                key="rent"
                 cardTarget={{kind:"rent",targetId:createdGame.id}}
                 amount={createdGame.remaining}
                 label={t("games_rent_label")}
@@ -436,6 +437,7 @@ export function CreateGameDialog({
             </>
           ) : (
             <GameSharePayment
+              key="organizer"
               cardTarget={{kind:"share",targetId:createdGame.id}}
               amount={createdGame.amount}
               label={hostPays ? t("games_host_pays") : t("games_share_per_player")}
@@ -682,7 +684,7 @@ export function CreateGameDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="once">{t("community_once")}</SelectItem>
-                <SelectItem value="weekly" disabled={!isPro}>
+                <SelectItem value="weekly" disabled={!isPro || cloudflare}>
                   {t("community_weekly")}
                   {!isPro && ` · ${t("mplan_tier_pro")}`}
                 </SelectItem>
