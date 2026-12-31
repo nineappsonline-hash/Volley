@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import worker from '../cloudflare/auth-preview-worker.mjs';
+import {TestD1,TestR2,TEST_KEY,seedAccount} from './helpers/runtime-db.mjs';
+import {issueSession} from '../cloudflare/runtime/auth.mjs';
+const id=()=>crypto.randomUUID();
+test('native academy credit, cancellation, legacy membership and verified manual refund/renewal guards',async()=>{
+ const db=new TestD1(),env={PLAYZA_DB:db,PLAYZA_FILES:new TestR2(),RUNTIME_SERVICE_KEY:TEST_KEY};
+ try{
+ for(const f of ['0012_native_organizer_rent.sql','0014_native_training.sql','0015_native_training_ledger.sql','0016_native_training_media.sql','0017_native_shop.sql','0018_native_owner_rentals.sql','0023_native_academy_finance.sql'])db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+f,import.meta.url),'utf8'));
+ const a=id(),other=id(),program=id(),booking=id(),legacy=id(),renew=id();await db.prepare("INSERT INTO academies(id,name,slug,is_public) VALUES(?,'QA Academy','qa',1),(?,'Other','other',1)").bind(a,other).run();
+ const [owner,member,outsider]=await Promise.all([seedAccount(db),seedAccount(db),seedAccount(db)]);
+ for(const [x,aid,role] of [[owner,a,'admin'],[member,a,'member'],[outsider,other,'admin']])await db.prepare('UPDATE profiles SET academy_id=?,role=?,is_active=1,subscription_sessions=8 WHERE id=?').bind(aid,role,x.id).run();
+ await db.prepare("INSERT INTO academy_training_programs(id,academy_id,name,active) VALUES(?,?,'QA group',1)").bind(program,a).run();
+ await db.prepare("INSERT INTO academy_training_bookings(id,program_id,member_id,kind,amount,status,hold_until,expires_on,details) VALUES(?,?,?,'trial',50,'awaiting_payment','2099-01-01T00:00:00Z','2099-01-02','{}')").bind(booking,program,member.id).run();
+ await db.prepare("INSERT INTO payments(id,academy_id,member_id,amount,payment_date,subscription_sessions,method) VALUES(?,?,?,100,'2026-01-01',8,'cash')").bind(legacy,a,member.id).run();
+ await db.prepare("INSERT INTO renewal_requests(id,academy_id,member_id,sessions,amount,status) VALUES(?,?,?,12,500,'pending')").bind(renew,a,member.id).run();
+ const [os,ms,xs]=await Promise.all([owner,member,outsider].map(x=>issueSession(db,{userId:x.id,verifiedHash:x.encrypted_password})));
+ const req=(s,input)=>worker.fetch(new Request('https://test.invalid/account/academy-member',{method:'POST',headers:{'x-playza-service-key':TEST_KEY,'x-playza-session':s.token,'content-type':'application/json'},body:JSON.stringify(input)}),env);
+ const read=async(r,status=200)=>{assert.equal(r.status,status,await r.clone().text());return r.json()};
+ const adjustment=(kind,details={})=>({action:'adjust-membership',memberId:member.id,kind,requestId:id(),details:{reason:'Synthetic QA',...details}});
+ const credit=adjustment('credit',{amount:100});
+ await read(await req(ms,credit),403);await read(await req(xs,credit),404);await read(await req(os,credit));assert.ok((await read(await req(os,credit))).replayed);
+ await read(await req(os,{...credit,details:{...credit.details,amount:200}}),409);
+ await read(await req(os,adjustment('credit_used',{booking_id:booking})));
+ assert.equal((await db.prepare('SELECT status FROM academy_training_bookings WHERE id=?').bind(booking).first()).status,'approved');
+ assert.equal((await db.prepare("SELECT amount FROM academy_member_ledger WHERE booking_id=? AND kind='payment'").bind(booking).first()).amount,0);
+ await read(await req(os,adjustment('credit_used',{booking_id:booking})),409);
+ await read(await req(os,adjustment('refund',{booking_id:booking,amount:1,confirmed:true,transfer_reference:'qa-should-fail'})),409);
+ await read(await req(os,adjustment('cancel',{booking_id:booking})));assert.equal((await db.prepare('SELECT status FROM academy_training_bookings WHERE id=?').bind(booking).first()).status,'cancelled');
+ const ref=adjustment('refund',{payment_id:legacy,amount:40,confirmed:true,transfer_reference:'QA ref-1'});
+ await read(await req(os,{...ref,details:{...ref.details,confirmed:false}}),400);await read(await req(os,ref));assert.ok((await read(await req(os,ref))).replayed);
+ await read(await req(os,adjustment('refund',{payment_id:legacy,amount:70,confirmed:true,transfer_reference:'QA ref-2'})),409);
+ await read(await req(os,adjustment('refund',{payment_id:legacy,amount:1,confirmed:true,transfer_reference:'qa REF-1'})),409);
+ await read(await req(os,adjustment('makeup')));assert.equal((await db.prepare('SELECT subscription_sessions FROM profiles WHERE id=?').bind(member.id).first()).subscription_sessions,9);
+ const complete={action:'resolve-renewal',id:renew,status:'completed',method:'cash'};
+ await read(await req(os,complete),400);await read(await req(os,{...complete,confirmed:true}));assert.ok((await read(await req(os,{...complete,confirmed:true}))).replayed);
+ assert.equal((await db.prepare('SELECT subscription_sessions FROM profiles WHERE id=?').bind(member.id).first()).subscription_sessions,12);
+ assert.equal((await db.prepare("SELECT count(*) n FROM payments WHERE notes=?").bind('Training renewal '+renew).first()).n,1);
+ }finally{db.close()}
+});

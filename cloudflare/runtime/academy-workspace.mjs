@@ -1,3 +1,4 @@
+import {academyFinance} from './academy-finance.mjs';
 import {academyOperations} from './academy-operations.mjs';
 import {trainingCatalog} from './training-catalog.mjs';
 import {ApiError,uuid} from './security.mjs';
@@ -17,6 +18,7 @@ async function caps(db,s,aid){
 }
 export async function academyWorkspace(db,s,input){
  const aid=await aidFor(db,s),action=input.action;
+ if(['adjust-membership','resolve-renewal'].includes(action))return academyFinance(db,s,input,aid);
  if(['set-staff','member-details','save-lead','renewal-reminder'].includes(action))return academyOperations(db,s,input,aid);
  if(action==='access'){await requireAcademyPermission(db,s,aid,'read');return {allowed:true}}
  if(action==='checkin'){

@@ -86,10 +86,12 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   assignment guarded without altering existing package credits or financial history.
   Native staff delegation, member details and verified adult guardian links, leads and
   in-app renewal reminder (idempotent, 24-hour cooldown and payment preference)
-  now pass both structural schemas; actual isolated API pending. Source notification
-  preference filter also preserved for all native inserts. Remaining workspace actions
-  (finance adjustments, renewal collection, import and rescheduling) remain explicitly
-  blocked rather than writing legacy data.
+  now pass both structural schemas and actual isolated API. Source notification
+  preference filter also preserved for all native inserts. Native finance adjustments, exact academy credit use (no duplicate cash), immutable
+  manual refund records with amount/reference guards, training cancellation and verified
+  manual renewal collection pass both structural schemas; actual isolated API pending.
+  Remaining import, rescheduling and other legacy member functions remain blocked
+  rather than writing legacy data.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

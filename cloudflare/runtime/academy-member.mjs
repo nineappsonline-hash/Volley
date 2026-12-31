@@ -9,7 +9,7 @@ import {presentAcademyMedia} from './public-media.mjs';
 const rows=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
 export async function academyMember(db,bucket,session,input){
  const owner=session.account.id;
- if(['access','workspace','cash-ledger','checkin','assign-branch','set-staff','member-details','save-lead','renewal-reminder'].includes(input.action))return academyWorkspace(db,session,input);
+ if(['access','workspace','cash-ledger','checkin','assign-branch','set-staff','member-details','save-lead','renewal-reminder','adjust-membership','resolve-renewal'].includes(input.action))return academyWorkspace(db,session,input);
  if(['branches','venues','save-academy','create-branch','update-branch','delete-branch'].includes(input.action))return academySettings(db,session,input);
  if(input.action==='save-training-program')return saveTrainingProgram(db,session,input);
  if(input.action==='training-receipt')return trainingReceipt(db,bucket,session,input);
