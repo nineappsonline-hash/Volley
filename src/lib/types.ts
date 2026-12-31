@@ -1122,6 +1122,8 @@ export interface FriendlyGameWithDetails extends FriendlyGame {
   participants_count: number;
   waitlist_count: number;
   participants: FriendlyGameParticipant[];
+  /** Confirmed roster only; other players\u0027 financial records are not exposed. */
+  confirmed_roster?: Array<{id:string;player_name:string;is_waitlisted:boolean;is_guest?:boolean;avatar_url?:string|null;avatar_id?:string|null}>;
   // Amounts members topped up to cover the remaining court rent.
   rent_payments?: FriendlyGameRentPayment[];
 }
@@ -1132,9 +1134,11 @@ export interface FriendlyGameParticipant {
   game_id: string;
   member_id: string;
   role: "organizer" | "player";
-  // Display name snapshotted at join time (nickname → name); renders without
-  // a profile lookup so rosters work across academies.
+  // Display name snapshotted at join time (nickname → name); avatars are
+  // hydrated from the current profile when rendering the confirmed roster.
   player_name: string;
+  avatar_url?: string | null;
+  avatar_id?: string | null;
   is_waitlisted: boolean;
   joined_at: string;
   share_amount: number | null;

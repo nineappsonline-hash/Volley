@@ -1,8 +1,11 @@
 import { ACTIVE_SPORTS, isActiveSport } from "@/lib/active-sports";
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
+import { migratedAuthFetch } from "@/lib/cloudflare/migrated-auth";
 import { cache } from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { gameIsJoinable } from "@/lib/seo-eligibility";
+import { loadParticipantAvatars, publicParticipant, type ParticipantIdentity, type PublicGameParticipant } from "@/lib/games/participant-avatars";
 
 /**
  * Server-only public reads for the SEO landing pages (/games, /tournaments).
@@ -20,6 +23,13 @@ import { gameIsJoinable } from "@/lib/seo-eligibility";
  *
  * Never import this module from a Client Component.
  */
+
+async function nativeGameQuery<T>(body:Record<string,unknown>,fallback:T):Promise<T>{
+  try{
+    const response=await migratedAuthFetch('/public/games',{method:'POST',body});
+    return response.ok?await response.json() as T:fallback;
+  }catch{return fallback;}
+}
 
 export type PublicGame = {
   duration_hours?: number;
@@ -60,6 +70,7 @@ export type PublicGameDetail = PublicGame & {
 export const getPublicGame = cache(async (id: string): Promise<PublicGameDetail | null> => {
   noStore();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{game:PublicGameDetail|null}>({action:"detail",gameId:id},{game:null})).game;
   const admin = getAdmin();
   if (!admin) return null;
   const { data, error } = await admin.from("friendly_games").select(
@@ -88,6 +99,16 @@ export const getPublicGame = cache(async (id: string): Promise<PublicGameDetail 
  * Cancelled, private, and never-approved games are excluded.
  */
 export async function getPublicGameIds(): Promise<string[]> {
+  if(applicationPreviewEnabled()){
+    const ids:string[]=[];let after="";
+    for(;;){
+      const data=await nativeGameQuery<{ids:string[]}>({action:"ids",after},{ids:[]});
+      ids.push(...data.ids);
+      if(data.ids.length<1000||data.ids[data.ids.length-1]===after)break;
+      after=data.ids[data.ids.length-1];
+    }
+    return ids;
+  }
   const admin = getAdmin();
   if (!admin) return [];
   const ids: string[] = [];
@@ -139,6 +160,7 @@ function getAdmin() {
 export async function getPublicGames(sport?: string, maxRows = 100): Promise<PublicGame[]> {
   noStore();
   if (sport && !isActiveSport(sport)) return [];
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{games:PublicGame[]}>({action:"list",sport,limit:maxRows},{games:[]})).games;
   const admin = getAdmin();
   if (!admin) return [];
   let query = admin
@@ -192,6 +214,7 @@ export async function getPublicGames(sport?: string, maxRows = 100): Promise<Pub
 export async function getRecentPublicGames(sport: string, maxResults = 12): Promise<PublicGame[]> {
   noStore();
   if (!isActiveSport(sport)) return [];
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{games:PublicGame[]}>({action:"recent",sport,limit:maxResults},{games:[]})).games;
   const admin = getAdmin();
   if (!admin) return [];
   try {
@@ -249,11 +272,12 @@ export type SharedGameMeta = {
   photos: string[] | null;
   lat: number | null;
   lng: number | null;
-  participants: { id: string; player_name: string; is_waitlisted: boolean; pay_status?: string }[];
+  participants: PublicGameParticipant[];
 };
 
 export async function getGameByInviteCode(code: string): Promise<SharedGameMeta | null> {
   noStore();
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{game:SharedGameMeta|null}>({action:"invite",code},{game:null})).game;
   const admin = getAdmin();
   if (!admin || !code) return null;
   try {
@@ -263,7 +287,7 @@ export async function getGameByInviteCode(code: string): Promise<SharedGameMeta 
         `id, title, description, sport, gender, area, location, lat, lng, game_date, start_time, duration_hours,
          max_players, status, share_price, host_pays, host_total, booking_total, is_public, creator_name,
          playground:venues(name, area, governorate, location_link, cover_url, photos),
-         participants:friendly_game_participants(id, player_name, is_waitlisted,pay_status)`
+         participants:friendly_game_participants(id, player_name, is_waitlisted,pay_status,member_id)`
       )
       .eq("invite_code", code.trim().toUpperCase())
       .neq("status", "cancelled")
@@ -271,10 +295,12 @@ export async function getGameByInviteCode(code: string): Promise<SharedGameMeta 
       .single();
     if (error || !data) return null;
     const row = data as unknown as {
-      participants?: SharedGameMeta["participants"] | null;
+      participants?: (ParticipantIdentity & { pay_status: string })[] | null;
       playground?: PublicGame["playground"] | NonNullable<PublicGame["playground"]>[];
     };
     const playground = Array.isArray(row.playground) ? row.playground[0] ?? null : row.playground;
+    const confirmed = (row.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved");
+    const avatars = await loadParticipantAvatars(admin, confirmed);
     const meta: SharedGameMeta = {
       location_link: playground?.location_link ?? null,
       cover_url: playground?.cover_url ?? null,
@@ -294,8 +320,8 @@ export async function getGameByInviteCode(code: string): Promise<SharedGameMeta 
       start_time: data.start_time,
       duration_hours: data.duration_hours,
       max_players: data.max_players,
-      joined: (row.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved").length,
-      participants: (row.participants ?? []).filter(p=>p.pay_status==="approved").map(({pay_status,...participant})=>participant),
+      joined: confirmed.length,
+      participants: confirmed.map(p => publicParticipant(p, avatars)),
       share_price: data.share_price,
       host_pays: data.host_pays,
       host_total: data.host_total,
@@ -317,6 +343,7 @@ export async function getGameByInviteCode(code: string): Promise<SharedGameMeta 
 
 /** Distinct sports that currently have upcoming public games. */
 export async function getPublicGameSports(): Promise<string[]> {
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{sports:string[]}>({action:"sports"},{sports:[]})).sports;
   const admin = getAdmin();
   if (!admin) return [];
   try {
@@ -340,6 +367,7 @@ export async function getPublicGameSports(): Promise<string[]> {
 export async function getPublicTournaments(sport?: string): Promise<PublicTournament[]> {
   noStore();
   if (sport && !isActiveSport(sport)) return [];
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{tournaments:PublicTournament[]}>({action:"tournaments",sport},{tournaments:[]})).tournaments;
   const admin = getAdmin();
   if (!admin) return [];
   let query = admin
@@ -393,6 +421,7 @@ export async function getPublicTournaments(sport?: string): Promise<PublicTourna
 
 /** Distinct sports that currently have public tournaments. */
 export async function getPublicTournamentSports(): Promise<string[]> {
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{sports:string[]}>({action:"tournament-sports"},{sports:[]})).sports;
   const admin = getAdmin();
   if (!admin) return [];
   try {
@@ -413,18 +442,22 @@ export async function getPublicTournamentSports(): Promise<string[]> {
   }
 }
 
-/** Public game roster: confirmed player display names only; no contact details. */
-export async function getPublicGameParticipantNames(gameId: string): Promise<{ id: string; player_name: string; is_waitlisted: boolean }[]> {
+/** Public game roster: confirmed player display names and avatars only; no contact details or account IDs. */
+export async function getPublicGameParticipantNames(gameId: string): Promise<PublicGameParticipant[]> {
+  noStore();
   if (!/^[0-9a-f-]{36}$/i.test(gameId)) return [];
+  if(applicationPreviewEnabled())return (await nativeGameQuery<{participants:PublicGameParticipant[]}>({action:"roster",gameId},{participants:[]})).participants;
   const admin = getAdmin();
   if (!admin) return [];
   const { data: game, error: gameError } = await admin.from("friendly_games")
-    .select("id").eq("id", gameId).eq("is_public", true).maybeSingle();
+    .select("id").eq("id", gameId).eq("is_public", true).eq("creation_payment_approved", true).maybeSingle();
   if (gameError || !game) return [];
   const { data, error } = await admin.from("friendly_game_participants")
-    .select("id, player_name, is_waitlisted")
+    .select("id, player_name, is_waitlisted, member_id")
     .eq("game_id", gameId).eq("pay_status", "approved").eq("is_waitlisted", false)
     .order("player_name").limit(100);
   if (error) return [];
-  return (data ?? []).map(p => ({ id: p.id, player_name: p.player_name, is_waitlisted: false }));
+  const confirmed = (data ?? []) as ParticipantIdentity[];
+  const avatars = await loadParticipantAvatars(admin, confirmed);
+  return confirmed.map(p => publicParticipant(p, avatars));
 }

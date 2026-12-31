@@ -254,7 +254,7 @@ export function GameCard({
       {cinematic ? (
         <section className="flex flex-col gap-3 bg-[#1e112c] p-3 text-white" aria-label={lang === "ar" ? "تفاصيل الماتش" : "Game details"} dir="ltr">
           <GameParticipantNames
-            participants={(game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved")}
+            participants={game.confirmed_roster ?? (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved")}
             defaultOpen
             premium
           />
@@ -322,7 +322,7 @@ export function GameCard({
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col gap-2">
-        <GameParticipantNames participants={(game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved")} />
+        <GameParticipantNames participants={game.confirmed_roster ?? (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved")} />
         {/* Venue, directions and sharing */}
         <div className="rounded-lg border bg-muted/30 p-2.5">
           <div className="flex items-center gap-2.5">

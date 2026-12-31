@@ -30,7 +30,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
   }, [expanded,detailsHref,game.id,game.sport,game.area,game.playground?.country,game.playground?.governorate]);
   const pendingCreation = (game as FriendlyGameWithDetails & {creation_payment_approved?:boolean}).creation_payment_approved === false;
   const awaitingPayment = paymentPending || pendingCreation;
-  const players = (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved");
+  const players = game.confirmed_roster ?? (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved");
   const slots = game.status === "full" ? 0 : Math.max(0, game.max_players - game.participants_count);
   const percent = Math.min(100, Math.max(0, game.participants_count / Math.max(1, game.max_players) * 100));
   const sport = sportToSlug(game.sport);
@@ -48,9 +48,9 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
   const optimizeLandingPhoto = deferPhotoLoading && optimizeVenuePhoto;
   const share = <GameShareActions compact game={{...game,joined:game.participants_count,place:[game.playground?.name,game.playground?.area??game.area,game.playground?.governorate].filter(Boolean).join(", ")||game.location||""}} />;
   const overview = <>
-      <span data-game-photo="" className="relative isolate block h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-brand" style={venuePhoto && !deferPhotoLoading && !optimizeVenuePhoto ? { backgroundImage: `linear-gradient(130deg, rgba(67,33,107,.3), rgba(67,33,107,.1)), url("${venuePhoto.replace(/"/g, "%22")}")`, backgroundPosition: "center", backgroundSize: "cover" } : undefined}>
-        {!deferPhotoLoading && optimizeVenuePhoto && venuePhoto && <><Image src={venuePhoto} alt="" fill sizes="80px" quality={70} loading="lazy" className="object-cover" onError={event => { event.currentTarget.style.display = "none"; }} /><span aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#43216b]/30 to-[#43216b]/10" /></>}
-        {deferPhotoLoading && venuePhoto && <>{optimizeLandingPhoto ? <Image src={venuePhoto} alt="" fill sizes="80px" quality={70} loading="lazy" className="object-cover" onError={event => { event.currentTarget.style.display = "none"; }} /> : <img src={venuePhoto} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" onError={event => { event.currentTarget.style.display = "none"; }} />}<span aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#43216b]/30 to-[#43216b]/10" /></>}
+      <span data-game-photo="" className="relative isolate block h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-brand" style={venuePhoto && !deferPhotoLoading && !optimizeVenuePhoto ? { backgroundImage: `linear-gradient(130deg, rgba(0,75,64,.3), rgba(0,75,64,.1)), url("${venuePhoto.replace(/"/g, "%22")}")`, backgroundPosition: "center", backgroundSize: "cover" } : undefined}>
+        {!deferPhotoLoading && optimizeVenuePhoto && venuePhoto && <><Image src={venuePhoto} alt="" fill sizes="80px" quality={70} loading="lazy" className="object-cover" onError={event => { event.currentTarget.style.display = "none"; }} /><span aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#06574a]/30 to-[#06574a]/10" /></>}
+        {deferPhotoLoading && venuePhoto && <>{optimizeLandingPhoto ? <Image src={venuePhoto} alt="" fill sizes="80px" quality={70} loading="lazy" className="object-cover" onError={event => { event.currentTarget.style.display = "none"; }} /> : <img src={venuePhoto} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" onError={event => { event.currentTarget.style.display = "none"; }} />}<span aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#06574a]/30 to-[#06574a]/10" /></>}
         <span className="absolute inset-0 flex items-center justify-center text-white/70" aria-hidden="true">{SportIcon({ id: sport, size: 48 })}</span>
         <span className={styles.mobileStatus}>{game.status === "open" ? (slots <= 2 ? (ar ? "قرب يكتمل" : "Almost Full") : (ar ? "متاح" : "Open")) : t(`community_status_${game.status}`)}</span>
         <span className="absolute inset-x-0 bottom-0 bg-brand/95 px-1 py-1.5 text-center text-[9px] font-bold leading-tight text-highlight sm:text-[10px]">{game.sport}</span>
@@ -86,16 +86,17 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
       : slots === 0 ? (ar ? "تفاصيل الماتش" : "Game details")
       : ar ? "انضم للماتش" : "Join Game";
     const canJoin = slots > 0 && !joined && game.status === "open";
+    const ctaClassName = joined ? `${styles.cinematicJoin} ${styles.cinematicBooked}` : styles.cinematicJoin;
     const openDetails = (label: ReactNode) => canJoin && joinHref
-      ? <Link href={joinHref} className={styles.cinematicJoin}>{label}<ArrowUpRight size={18} aria-hidden="true" /></Link>
+      ? <Link href={joinHref} className={ctaClassName}>{label}<ArrowUpRight size={18} aria-hidden="true" /></Link>
       : canJoin && onJoinClick
-        ? <button type="button" onClick={onJoinClick} className={styles.cinematicJoin}>{label}<ArrowUpRight size={18} aria-hidden="true" /></button>
+        ? <button type="button" onClick={onJoinClick} className={ctaClassName}>{label}<ArrowUpRight size={18} aria-hidden="true" /></button>
         : detailsHref
-          ? <Link href={detailsHref} className={styles.cinematicJoin}>{label}<ArrowUpRight size={18} aria-hidden="true" /></Link>
-          : <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls={detailsId} className={styles.cinematicJoin}>{expanded ? (ar ? "إخفاء التفاصيل" : "Hide details") : label}<ArrowUpRight size={18} aria-hidden="true" /></button>;
-    return <article data-game-overview="" data-sport={imageSport} dir="ltr" className={styles.cinematicCard}>
+          ? <Link href={detailsHref} className={ctaClassName}>{label}<ArrowUpRight size={18} aria-hidden="true" /></Link>
+          : <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls={detailsId} className={ctaClassName}>{expanded ? (ar ? "إخفاء التفاصيل" : "Hide details") : label}<ArrowUpRight size={18} aria-hidden="true" /></button>;
+    return <article data-game-overview="" data-sport={imageSport} dir={ar ? "rtl" : "ltr"} className={styles.cinematicCard}>
       <div className={styles.cinematicScene}>
-        <div className={styles.cinematicPhoto} style={{backgroundImage:`url("/images/match-cards/${imageSport}.webp")`}} aria-hidden="true"/>
+        <div className={styles.cinematicPhoto} aria-hidden="true"><img src={imageSport === "volleyball" ? "/images/volley-dig.webp" : `/images/match-cards/${imageSport}.webp`} alt="" loading="lazy" decoding="async" className="block h-full w-full object-cover object-[center_40%]" /></div>
         <div className={styles.cinematicTint} aria-hidden="true"/>
         <div className={styles.cinematicBody}>
           <div className={styles.cinematicTop}>
@@ -113,11 +114,13 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
                     : `${ar ? "حتى" : "Up to"} ${game.max_age} ${ar ? "سنة" : "yrs"}`}</span>
             </div>
           </div>
+          <div className={styles.matchSummary}>
           <div className={styles.cinematicHeading}>
             {!detailsHref ? <button type="button" className={styles.cinematicTitleToggle} onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls={detailsId} aria-label={expanded ? (ar ? "إخفاء تفاصيل الماتش" : "Hide game details") : (ar ? "عرض المشاركين وتفاصيل الماتش" : "View participants and game details")}><h3 data-game-info="" dir="auto" className={styles.cinematicTitle}>{game.title}</h3></button> : <h3 data-game-info="" dir="auto" className={styles.cinematicTitle}>{game.title}</h3>}
           </div>
           <div className={styles.cinematicWhen}><span><CalendarDays size={16}/><time dateTime={game.game_date}>{format(new Date(`${game.game_date}T00:00:00`),"EEE, d MMM",{locale})}</time></span><span><Clock size={16}/><span dir="ltr">{formatTime12h(game.start_time,lang)}{endTime ? ` – ${endTime}` : ""}</span></span></div>
           <div className={styles.cinematicWhere}><MapPin size={17}/><span dir="auto">{game.playground?.name || game.location || game.area || t("games_no_playground")}</span></div>
+          </div>
           <div className={styles.cinematicBottom}>
             <div className={styles.cinematicMetrics}>
               <div className={styles.cinematicPrice}><strong>{game.host_pays ? (ar ? "مجاني" : "Free") : game.share_price == null ? "—" : formatMoney(game.share_price,lang)}</strong><small>{ar ? "للفرد" : "per player"}</small></div>
@@ -135,7 +138,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
 
   if (layout === "list") return <article data-game-overview="" className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground transition-shadow hover:shadow-sm">
     <div className={`${styles.surface} sm:grid sm:grid-cols-[minmax(0,1fr)_auto]`}>
-    {!hideBackgroundArt && <div className={styles.art} aria-hidden="true">{venuePhoto ? <>{optimizeVenuePhoto ? <Image src={venuePhoto} alt="" fill sizes="(max-width: 640px) 100vw, 420px" quality={70} loading={deferPhotoLoading ? "lazy" : "eager"} className="object-cover" onError={event => { event.currentTarget.style.display = "none"; }} /> : <img src={venuePhoto} alt="" loading={deferPhotoLoading ? "lazy" : "eager"} decoding="async" className="absolute inset-0 h-full w-full object-cover" onError={event => { event.currentTarget.style.display = "none"; }} />}<div className="absolute inset-0 bg-gradient-to-r from-[#251044]/90 via-[#251044]/65 to-[#251044]/40" /></> : <GameCardBackground sport={game.sport} />}</div>}
+    {!hideBackgroundArt && <div className={styles.art} aria-hidden="true">{venuePhoto ? <>{optimizeVenuePhoto ? <Image src={venuePhoto} alt="" fill sizes="(max-width: 640px) 100vw, 420px" quality={70} loading={deferPhotoLoading ? "lazy" : "eager"} className="object-cover" onError={event => { event.currentTarget.style.display = "none"; }} /> : <img src={venuePhoto} alt="" loading={deferPhotoLoading ? "lazy" : "eager"} decoding="async" className="absolute inset-0 h-full w-full object-cover" onError={event => { event.currentTarget.style.display = "none"; }} />}<div className="absolute inset-0 bg-gradient-to-r from-[#004b40]/90 via-[#004b40]/65 to-[#004b40]/40" /></> : <GameCardBackground sport={game.sport} />}</div>}
     {detailsHref ? <Link href={detailsHref} data-game-summary="" className={overviewClass}>{overview}</Link> : <button type="button" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpanded(!expanded)} data-game-summary="" className={overviewClass}>{overview}</button>}
     {(!hideActionsWhenExpanded || !expanded) && <div className={`${styles.content} ${styles.actions} flex flex-wrap items-start justify-end gap-2 px-3 pb-2 sm:items-end sm:py-3 sm:ps-0`}>{directions && <GoogleMapsDirectionsButton compact href={directions} />}{share}</div>}
     </div>
@@ -143,7 +146,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
   </article>;
   return <article className={`group/card self-start overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm transition-shadow hover:shadow-lg hover:shadow-primary/10 ${game.status === "completed" ? "border-emerald-500/50" : game.status === "open" ? "border-blue-400/60 ring-1 ring-blue-400/15" : "border-border"}`}>
     <div className={`relative isolate flex min-h-40 items-end gap-3 overflow-hidden bg-gradient-to-br ${theme} px-4 pb-4 pt-12 text-white`}>
-      {venuePhoto ? (<>{optimizeVenuePhoto ? <Image src={venuePhoto} alt="" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px" quality={70} loading="lazy" className="pointer-events-none absolute inset-0 z-0 object-cover" onError={event => { event.currentTarget.style.display = "none"; }} /> : <img src={venuePhoto} alt="" aria-hidden="true" loading="lazy" decoding="async" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover" onError={event => { event.currentTarget.style.display = "none"; }} />}<div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-[#170c2e]/95 via-[#170c2e]/60 to-[#170c2e]/30" /></>) : <GameCardBackground sport={game.sport} />}
+      {venuePhoto ? (<>{optimizeVenuePhoto ? <Image src={venuePhoto} alt="" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px" quality={70} loading="lazy" className="pointer-events-none absolute inset-0 z-0 object-cover" onError={event => { event.currentTarget.style.display = "none"; }} /> : <img src={venuePhoto} alt="" aria-hidden="true" loading="lazy" decoding="async" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover" onError={event => { event.currentTarget.style.display = "none"; }} />}<div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-[#003c33]/95 via-[#003c33]/60 to-[#003c33]/30" /></>) : <GameCardBackground sport={game.sport} />}
       {game.status === "completed" && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[2] bg-emerald-900/55" />}
       <span className={`absolute end-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold text-white shadow-sm ${statusStyle}`}>
         {game.status === "completed" ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : game.status === "open" ? <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" /> : null}

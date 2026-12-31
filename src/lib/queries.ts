@@ -2,6 +2,7 @@
 
 import { confirmAcademyRegistration, confirmGameRegistration } from "@/lib/analytics/registrations";
 import { fetchMyGames } from "./my-games";
+import { avatarForParticipant, loadParticipantAvatars, type PublicGameParticipant } from "@/lib/games/participant-avatars";
 
 import { ACTIVE_SPORTS } from "@/lib/active-sports";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -859,6 +860,8 @@ export function useUpdateOwnProfile() {
       qc.invalidateQueries({ queryKey: ["profiles"] });
       qc.invalidateQueries({ queryKey: ["profile"] });
       qc.invalidateQueries({ queryKey: queryKeys.communityMembers });
+      qc.invalidateQueries({ queryKey: queryKeys.friendlyGames });
+      qc.invalidateQueries({ queryKey: queryKeys.myGameParticipants });
       qc.invalidateQueries({ queryKey: ["community-leaderboard"] });
       qc.refetchQueries({ queryKey: ["sport-leaderboard"] });
     },
@@ -3374,6 +3377,8 @@ export function useFriendlyGames(enabled = true) {
   return useQuery({
     queryKey: queryKeys.friendlyGames,
     enabled,
+    staleTime:0,
+    refetchOnMount:"always",
     refetchInterval: 15_000,
     refetchOnWindowFocus: "always",
     queryFn: async () => {
@@ -3413,10 +3418,13 @@ export function useFriendlyGames(enabled = true) {
       if (error) throw error;
 
       const hidden = new Set(blockedIds);
-      return ((data ?? []) as any[])
-        .filter((g) => !hidden.has(g.creator_id))
-        .map((g) => {
-          const participants = (g.participants ?? []) as FriendlyGameParticipant[];
+      const visible = ((data ?? []) as any[]).filter(g => !hidden.has(g.creator_id));
+      const confirmed = visible.flatMap(g => (g.participants ?? []).filter((p: FriendlyGameParticipant) => !p.is_waitlisted && p.pay_status === "approved"));
+      const avatars = await loadParticipantAvatars(supabase(), confirmed, true);
+      return visible.map((g) => {
+          const participants = ((g.participants ?? []) as FriendlyGameParticipant[]).map(p => ({
+            ...p, ...avatarForParticipant(p, avatars),
+          }));
           const active = participants.filter((p) => !p.is_waitlisted && p.pay_status === "approved");
           const waitlisted = participants.filter((p) => p.is_waitlisted);
           return {
@@ -3433,23 +3441,33 @@ export function useFriendlyGames(enabled = true) {
 
 /** All playgrounds (unassigned pool + academy venues) that members can pick for community games. */
 export function usePlaygrounds() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({queryKey:queryKeys.poolPlaygrounds,queryFn:async()=>{
+    if(cloudflare)return (await applicationRequest<{rows:Venue[]}>("/api/cloudflare/catalog/venues")).rows;
     const {data,error}=await supabase().rpc("court_catalog",{p_manage:false});
     if(error)throw error; return (data??[]) as Venue[];
   }});
 }
 
 export function useUpcomingGameParticipants(gameId: string | null, memberId: string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: [...queryKeys.myGameParticipants, "roster", memberId, gameId],
     enabled: !!gameId && !!memberId,
-    queryFn: async () => {
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    refetchInterval: 15_000,
+    queryFn: async ():Promise<PublicGameParticipant[]> => {
+      if(cloudflare)return (await applicationRequest<{participants:PublicGameParticipant[]}>('/api/cloudflare/game-roster?gameId='+encodeURIComponent(gameId!))).participants;
       const { data, error } = await supabase().from("friendly_game_participants")
-        .select("id, player_name, role, is_waitlisted")
+        .select("id, player_name, role, is_waitlisted, member_id, sponsor_participant_id")
         .eq("game_id", gameId!).eq("pay_status", "approved").eq("is_waitlisted", false)
         .order("player_name");
       if (error) throw error;
-      return data ?? [];
+      const participants = data ?? [];
+      const avatars = await loadParticipantAvatars(supabase(), participants, true);
+      return participants.map(p => ({ ...p, ...avatarForParticipant(p, avatars) }));
     },
   });
 }
@@ -3517,9 +3535,11 @@ export function useMyUpcomingGames(memberId: string) {
 }
 
 export function useMyGameParticipants() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.myGameParticipants,
     queryFn: async () => {
+      if(cloudflare){const session=await applicationRequest<{user:{id:string}}>("/api/cloudflare/migrated-auth");return (await applicationRequest<{games:FriendlyGameWithDetails[]}>("/api/cloudflare/account/games")).games.flatMap(g=>g.participants.filter(p=>p.member_id===session.user.id));}
       const {
         data: { user },
       } = await supabase().auth.getUser();

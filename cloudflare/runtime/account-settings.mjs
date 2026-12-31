@@ -21,7 +21,7 @@ export function profileUpdates(input){
   else if(key==='birth_date'){if(value===null)result[key]=null;else result[key]=completionInput({phone:'01001234567',gender:'male',birth_date:value}).birth_date;}
   else if(key==='lat'||key==='lng'){if(value!==null&&(typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>(key==='lat'?90:180)))throw new ApiError(400,'INVALID_LOCATION');result[key]=value;}
   else if(key==='avatar_id'){if(typeof value!=='string'||!/^char-(0[1-9]|1\d|20)$/.test(value))throw new ApiError(400,'INVALID_AVATAR');result[key]=value;}
-  else if(key==='avatar_url'){if(value!==null)throw new ApiError(409,'AVATAR_UPLOAD_NOT_MIGRATED');result[key]=null;}
+  else if(key==='avatar_url'){if(value!==null)throw new ApiError(409,'AVATAR_UPLOAD_REQUIRED');result[key]=null;}
   else throw new ApiError(400,'PROFILE_FIELD_NOT_ALLOWED');
  }
  if(!Object.keys(result).length)throw new ApiError(400,'EMPTY_PROFILE_UPDATE');

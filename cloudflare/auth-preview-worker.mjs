@@ -18,6 +18,9 @@ import { accountGames } from './runtime/account-games.mjs';
 import { accountHistory } from './runtime/account-history.mjs';
 import { completeAccountProfile,accountContext } from './runtime/account.mjs';
 import { migratedGoogleSession } from './runtime/google-recovery.mjs';
+import {publicGamesQuery} from './runtime/public-games.mjs';
+import {accountGameRoster} from './runtime/game-rosters.mjs';
+import {uploadOwnAvatar,readOwnAvatar,readRosterAvatar} from './runtime/avatars.mjs';
 
 // Scoped account API. Booking, payment, upload and signup routes are not exposed.
 export default {
@@ -26,6 +29,8 @@ export default {
     if (!await secretMatches(request.headers.get('x-playza-service-key'), env.RUNTIME_SERVICE_KEY)) return json({error:'NOT_FOUND'},404);
     const db = env.PLAYZA_DB.withSession('first-primary');
     try {
+      if(path==='/public/games'&&request.method==='POST')return json(await publicGamesQuery(db,await readJson(request),env.RUNTIME_SERVICE_KEY));
+      if(path==='/public/roster-avatar'&&request.method==='POST')return await readRosterAvatar(db,env.PLAYZA_FILES,env.RUNTIME_SERVICE_KEY,await readJson(request));
       if (path.startsWith('/catalog/') && request.method==='GET') return json(await publicCatalog(db,path.slice('/catalog/'.length)));
       if (path==='/internal/payments/settle' && request.method==='POST') return json(await settlePayment(db,await readJson(request)));
       if (path==='/internal/auth/reset-request' && request.method==='POST') return json(await requestPasswordReset(db,await readJson(request)));
@@ -44,8 +49,11 @@ export default {
         if(path==='/account/wallet-refund-claim')return json(await claimExternalRefund(db,session,await readJson(request)));
         if(path==='/account/wallet-refund')return json(await resolveRefund(db,session,await readJson(request)));
       }
-      if (!['GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      if (!['POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
+      if(path==='/account/roster')return json(await accountGameRoster(db,session,await readJson(request),env.RUNTIME_SERVICE_KEY));
+      if(path==='/account/avatar-read')return await readOwnAvatar(db,env.PLAYZA_FILES,session,await readJson(request));
+      if(path==='/account/avatar')return json(await uploadOwnAvatar(db,env.PLAYZA_FILES,session,request),201);
       if (path==='/account/profile') return json(await updateAccountProfile(db,session,await readJson(request)));
       if (path==='/account/username') return json(await usernameAvailability(db,session,await readJson(request)));
       if (path==='/account/notifications') return json(await accountNotifications(db,session,await readJson(request)));
@@ -65,7 +73,7 @@ export default {
       if (path==='/account/venues') return json(await accountVenues(db,session));
       if (path==='/account/history') return json(await accountHistory(db,session));
       if (path==='/account/my-games') return json(await accountMyGames(db,session));
-      if (path==='/account/games') return json(await accountGames(db,session));
+      if (path==='/account/games') return json(await accountGames(db,session,env.RUNTIME_SERVICE_KEY));
       if (path==='/account/complete') return json(await completeAccountProfile(db,session,await readJson(request)));
       if (path==='/account/context') return json(await accountContext(db,session));
       if (path==='/session') return json(await sessionDetails(db,session));

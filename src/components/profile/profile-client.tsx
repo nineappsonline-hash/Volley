@@ -11,6 +11,9 @@ import { TrainingGoals, TrainingRenewal } from "@/components/workflows/player-wo
 import { useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { toast } from "sonner";
 import {
   Building2,
@@ -290,6 +293,9 @@ function AcademyProfile({ serverProfile }: { serverProfile: Profile }) {
 }
 
 function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
+  const router = useRouter();
+  const cloudflare=useCloudflareApplication();
+  const queryClient=useQueryClient();
   const { t, lang, locale } = useI18n();
   const { data: profile } = useProfile(serverProfile.id);
   const p = profile ?? serverProfile;
@@ -422,6 +428,16 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
 
   const saveCroppedAvatar = async (blob: Blob) => {
     setUploadingAvatar(true);
+    if(cloudflare){
+      try{
+        const saved=await applicationRequest<{avatar_url:string;avatar_is_custom:boolean}>("/api/cloudflare/avatar",{method:"PUT",headers:{"content-type":blob.type||"image/jpeg"},body:blob});
+        queryClient.setQueryData<Profile>(["profiles",p.id],old=>old?{...old,...saved}:{...p,...saved});
+        await Promise.all([queryClient.invalidateQueries({queryKey:["profiles"]}),queryClient.invalidateQueries({queryKey:["friendly-games"]}),queryClient.invalidateQueries({queryKey:["my-game-participants"]}),queryClient.invalidateQueries({queryKey:["community-members"]})]);
+        router.refresh();setCropFile(null);toast.success(t("profile_saved"));
+      }catch(error){toast.error(error&&typeof error==="object"&&"message" in error?String(error.message):t("common_error"));}
+      finally{setUploadingAvatar(false);}
+      return;
+    }
     const client = createClient();
     // Storage policies require the owner ID as the first folder.
     // A new filename also prevents browsers from showing a cached old photo.
@@ -434,6 +450,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
       if (error) throw error;
       uploaded = true;
       await updateProfile.mutateAsync({ id: p.id, avatar_url: path, avatar_is_custom: true });
+      router.refresh(); // Clear any cached server-rendered game rosters after the avatar changes.
       setCropFile(null);
       toast.success(t("profile_saved"));
       if (p.avatar_url?.startsWith(`${p.id}/`)) {
@@ -452,6 +469,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
     setAvatarPickerOpen(false);
     try {
       await updateProfile.mutateAsync({ id: p.id, avatar_id: avatarDraft, avatar_url: null, avatar_is_custom: true });
+      router.refresh();
       toast.success(t("profile_saved"));
     } catch {
       toast.error(t("common_error"));
@@ -461,10 +479,10 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="arena-profile min-w-0 space-y-4">
       <AcademySuggestionOnboarding memberName={p.name} hasAcademy={!!p.academy_id} />
       <PageHeader title={t("profile_title")} subtitle={t("profile_subtitle")} />
-      <nav aria-label={lang === "ar" ? "أقسام الملف" : "Profile sections"} className="flex flex-wrap gap-2">
+      <nav aria-label={lang === "ar" ? "أقسام الملف" : "Profile sections"} className="flex flex-nowrap gap-2 overflow-x-auto pb-2 [&>a]:shrink-0 [&>a]:min-h-11">
         {[
           ["family", lang === "ar" ? "عيلتي" : "My family"],
           ["evaluations", lang === "ar" ? "التقييم والتطور" : "Feedback & progress"],
@@ -500,7 +518,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* Profile card */}
         <Card className="lg:col-span-1">
           <CardHeader className="pb-3">
@@ -514,14 +532,14 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
               <div className="relative">
                 <button
                   type="button"
-                  aria-label="Change Avatar"
+                  aria-label={lang === "ar" ? "غير صورة حسابك" : "Change profile photo"}
                   disabled={uploadingAvatar}
                   onClick={() => setAvatarChoiceOpen(true)}
-                  className="group relative block h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-primary/25 shadow-md transition hover:border-primary hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:h-28 sm:w-28"
+                  className="group relative block h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border transition-colors hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:h-28 sm:w-28"
                 >
                   <ProfileAvatar name={p.name} url={p.avatar_url} avatarId={p.avatar_id} className="h-full w-full rounded-2xl" />
                   <span className="absolute inset-x-0 bottom-0 bg-black/75 px-1 py-2 text-center text-[11px] font-bold text-white sm:text-xs">
-                    {uploadingAvatar ? "Uploading..." : "Change Avatar"}
+                    {uploadingAvatar ? (lang === "ar" ? "جاري الرفع..." : "Uploading...") : (lang === "ar" ? "غير الصورة" : "Change photo")}
                   </span>
                 </button>
                 <input
@@ -605,7 +623,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
                 onChange={(e) => setBirthDate(e.target.value)}
               />
             </div>
-            <Button onClick={handleSave} disabled={saving} className="w-full">
+            <Button onClick={handleSave} disabled={saving} className="min-h-11 w-full rounded-xl">
               <Save className="h-4 w-4" />
               {saving ? t("common_saving") : t("profile_save")}
             </Button>
@@ -634,7 +652,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
         <Dialog open={avatarChoiceOpen} onOpenChange={setAvatarChoiceOpen}>
           <DialogContent className="w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl p-6">
             <DialogHeader>
-              <DialogTitle>Change Avatar</DialogTitle>
+              <DialogTitle>{lang === "ar" ? "غير صورة حسابك" : "Change profile photo"}</DialogTitle>
               <DialogDescription>Choose a Playza character or upload your own photo.</DialogDescription>
             </DialogHeader>
             <div className="grid gap-3">
@@ -701,7 +719,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
         </Dialog>
 
         {/* Middle column: subscription + payments */}
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
 <section id="family" className="scroll-mt-24"><FamilyCard /></section>
 <section id="training-renewal" className="scroll-mt-24"><TrainingRenewal memberId={p.id} academyId={p.academy_id}/></section><TrainingGoals memberId={p.id} canEdit ownGoals/><section id="evaluations" className="scroll-mt-24"><EvaluationsCard memberId={p.id} isAdmin={false} /></section>
 {p.checkin_code && (
@@ -743,7 +761,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
                 <div className="rounded-lg bg-muted/50 p-2">
                   <p className="text-lg font-bold">{record?.played ?? "–"}</p>
                   <p className="text-[10px] text-muted-foreground">{t("record_played")}</p>

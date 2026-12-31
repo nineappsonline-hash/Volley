@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Users } from "lucide-react";
 import { useUpcomingGameParticipants } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/client";
+import { useCloudflareApplication, applicationRequest } from "@/lib/cloudflare/application-client";
 import { useI18n } from "@/lib/i18n";
 import { QueryState } from "@/components/shared/query-state";
 import { cn } from "@/lib/utils";
 import premiumStyles from "./game-participant-names.module.css";
 import { ProfileAvatar } from "@/components/shared/profile-avatar";
 
-type Player = { member_id?: string | null; sponsor_participant_id?: string | null; id: string; player_name: string; is_waitlisted: boolean };
+type Player = { member_id?: string | null; sponsor_participant_id?: string | null; id: string; player_name: string; is_waitlisted: boolean; is_guest?: boolean; avatar_url?: string | null; avatar_id?: string | null };
 
 export function GameParticipantNames({ participants, defaultOpen = false, premium = false }: { participants: Player[]; defaultOpen?: boolean; premium?: boolean }) {
   const { lang } = useI18n();
@@ -48,8 +49,8 @@ export function GameParticipantNames({ participants, defaultOpen = false, premiu
             <ul className={premium ? premiumStyles.playerGrid : "flex flex-wrap gap-2"}>
               {[...participants].sort((a, b) => a.player_name.localeCompare(b.player_name, lang)).map((player) => (
                 <li key={player.id} className={premium ? premiumStyles.player : "rounded-md bg-background px-2 py-1 text-sm"}>
-                  {premium && <ProfileAvatar name={player.player_name} className={premiumStyles.avatar} />}
-                  <span className={premium ? premiumStyles.playerName : ""} dir="auto">{player.player_name}</span>{(player.member_id === null || player.sponsor_participant_id) && <span className={premium ? premiumStyles.guest : "ms-1 text-xs text-muted-foreground"}>{premium ? (ar ? "ضيف" : "Guest") : `(${ar ? "ضيف" : "Guest"})`}</span>}
+                  <ProfileAvatar name={player.player_name} url={player.avatar_url} avatarId={player.avatar_id} className={premium ? premiumStyles.avatar : "me-1 inline-flex h-6 w-6 align-middle"} />
+                  <span className={premium ? premiumStyles.playerName : ""} dir="auto">{player.player_name}</span>{(player.is_guest || player.member_id === null || player.sponsor_participant_id) && <span className={premium ? premiumStyles.guest : "ms-1 text-xs text-muted-foreground"}>{premium ? (ar ? "ضيف" : "Guest") : `(${ar ? "ضيف" : "Guest"})`}</span>}
                   {player.is_waitlisted && (
                     <span className={premium ? premiumStyles.guest : "ms-1 text-xs text-muted-foreground"}>
                       ({ar ? "قائمة الانتظار" : "Waitlisted"})
@@ -68,8 +69,10 @@ export function GameParticipantNames({ participants, defaultOpen = false, premiu
 /** Public pages fetch names only after checking the visitor's session. */
 export function SignedInGameParticipantNames({ gameId, publicCount, defaultOpen = false, premium = false }: { gameId: string; publicCount?: number; defaultOpen?: boolean; premium?: boolean }) {
   const { lang } = useI18n();
+  const cloudflare=useCloudflareApplication();
   const [memberId, setMemberId] = useState("");
   useEffect(() => {
+    if(cloudflare){let active=true;void applicationRequest<{user:{id:string}}>("/api/cloudflare/migrated-auth").then(({user})=>{if(active)setMemberId(user.id);}).catch(()=>{if(active)setMemberId("");});return ()=>{active=false;};}
     const client = createClient();
     let active = true;
     let authChanged = false;
@@ -81,7 +84,7 @@ export function SignedInGameParticipantNames({ gameId, publicCount, defaultOpen 
       if (active && !authChanged) setMemberId(data.user?.id ?? "");
     }).catch(() => {});
     return () => { active = false; subscription.unsubscribe(); };
-  }, []);
+  }, [cloudflare]);
   const query = useUpcomingGameParticipants(gameId, memberId);
   if (!memberId) return publicCount == null ? null : <p className="flex items-center gap-2 rounded-lg border px-3 py-3 text-sm font-semibold"><Users className="h-4 w-4 text-primary" aria-hidden="true" />{lang === "ar" ? "المشاركين" : "Participants"} ({publicCount})</p>;
   return <QueryState queries={[query]}><GameParticipantNames participants={query.data ?? []} defaultOpen={defaultOpen} premium={premium} /></QueryState>;
