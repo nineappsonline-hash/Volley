@@ -39,6 +39,7 @@ import { walletAccount,bookWithWallet,requestCancellation,adminRefundCandidates,
 import { adminOrders } from './runtime/admin-orders.mjs';
 import { adminStats } from './runtime/admin-stats.mjs';
 import { accountVenues } from './runtime/account-venues.mjs';
+import { accountMyTournaments,accountUpcomingTournaments } from './runtime/account-tournaments.mjs';
 import { accountMyGames } from './runtime/account-my-games.mjs';
 import { accountGames } from './runtime/account-games.mjs';
 import { accountHistory } from './runtime/account-history.mjs';
@@ -127,7 +128,7 @@ export default {
       if(path==='/account/shop'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));const input=await readJson(request);if(input.action==='receipt')return await readShopReceipt(db,env.PLAYZA_FILES,session,input);const result=await shopOrders(db,env.PLAYZA_FILES,session,input);return result instanceof Response?result:json(result);}
       if(path==='/account/shop-receipt'&&request.method==='PUT'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await submitShopReceipt(db,env.PLAYZA_FILES,session,request));}
       if(path==='/account/training-media'&&['POST','PUT'].includes(request.method)){const session=await requireSession(db,request.headers.get('x-playza-session'));return request.method==='PUT'?json(await uploadTrainingMedia(db,env.PLAYZA_FILES,session,request),201):await readTrainingMedia(db,env.PLAYZA_FILES,await readJson(request),session);}
-      if (!['POST /account/platform-records','POST /account/admin-management','POST /account/push-broadcast','POST /account/push-registration','POST /account/academy-member','POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/game-alerts','PATCH /account/game-alerts','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      if (!['POST /account/platform-records','POST /account/admin-management','POST /account/push-broadcast','POST /account/push-registration','POST /account/academy-member','POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','GET /account/my-tournaments','GET /account/upcoming-tournaments','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/game-alerts','PATCH /account/game-alerts','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
       if(path==='/account/platform-records'){const r=await platformRecords(db,env.PLAYZA_FILES,session,await readJson(request));return r instanceof Response?r:json(r);}
       if(path==='/account/admin-management')return json(await adminManagement(db,env.PLAYZA_FILES,session,await readJson(request)));
@@ -159,6 +160,8 @@ export default {
       if (path==='/account/admin-stats') return json(await adminStats(db,session));
       if (path==='/account/venues') return json(await accountVenues(db,session,env.PLAYZA_FILES));
       if (path==='/account/history') return json(await accountHistory(db,session));
+      if (path==='/account/my-tournaments') return json(await accountMyTournaments(db,session));
+      if (path==='/account/upcoming-tournaments') return json(await accountUpcomingTournaments(db));
       if (path==='/account/my-games') return json(await accountMyGames(db,session));
       if (path==='/account/games') return json(await accountGames(db,session,env.RUNTIME_SERVICE_KEY,env.PLAYZA_FILES));
       if (path==='/account/complete') return json(await completeAccountProfile(db,session,await readJson(request)));

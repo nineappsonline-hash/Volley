@@ -2484,10 +2484,12 @@ export function useSaveCoachAvailability() {
 /** Tournaments the current member participates in, with matches, the
  *  member's team, and the roster of every team (for standings). */
 export function useMyTournaments(memberId: string | null) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
-    queryKey: ["my-tournaments", memberId],
+    queryKey: ["my-tournaments", memberId, cloudflare],
     enabled: !!memberId,
     queryFn: async () => {
+      if(cloudflare){const {entries}=await applicationRequest<{entries: {participant_id:string;tournament:TournamentWithMatches & {teams:{id:string;name:string;created_at:string;members:{id:string;participant_id:string}[]}[]};myTeam:{id:string;name:string;tournament_id:string;created_at:string}|null}[]}>("/api/cloudflare/account/my-tournaments");return entries;}
       const { data, error } = await supabase()
         .from("tournament_participants")
         .select(
@@ -2568,9 +2570,11 @@ export function useTournaments() {
 /** All tournaments across the platform, with sport + academy info and match
  *  counts — used by the member dashboard's "upcoming tournaments" card. */
 export function useAllTournaments() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
-    queryKey: ["all-tournaments"],
+    queryKey: ["all-tournaments",cloudflare],
     queryFn: async () => {
+      if(cloudflare){const {tournaments}=await applicationRequest<{tournaments:(TournamentWithMatches & {academy:{id:string;name:string;slug:string|null}|null})[]}>("/api/cloudflare/account/upcoming-tournaments");return tournaments;}
       const { data, error } = await supabase()
         .from("tournaments")
         .select(

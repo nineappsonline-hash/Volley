@@ -2,7 +2,12 @@
 // Discovery's future cutoff and public-only limit must not affect own games.
 export async function accountMyGames(db,session){
  const uid=session.account.id;
- const games=await db.prepare(`SELECT g.id,g.creation_payment_approved,g.creator_id,g.creator_name,
+ const PAGE_SIZE=80; // D1 permits at most 100 bind parameters per query.
+ const games=[];
+ let after=null;
+ const grouped=new Map(),groupRents=new Map();
+ while(true){
+ const page=await db.prepare(`SELECT g.id,g.creation_payment_approved,g.creator_id,g.creator_name,
  g.creator_username,g.creator_nickname,g.sport,g.title,g.description,g.area,g.location,g.game_date,
  g.start_time,g.max_players,g.min_players,g.duration_hours,g.share_price,g.host_pays,g.host_total,
  g.booking_total,g.pricing_version,g.skill_level,g.is_public,g.status,g.created_at,g.lat,g.lng,
@@ -12,10 +17,11 @@ export async function accountMyGames(db,session){
  'address',v.address,'lat',v.lat,'lng',v.lng,'location_link',v.location_link,'photos',v.photos,
  'cover_url',v.cover_url) venue_json
  FROM friendly_games g LEFT JOIN venues v ON v.id=g.playground_id
- WHERE g.creator_id=? OR EXISTS(SELECT 1 FROM friendly_game_participants p WHERE p.game_id=g.id AND p.member_id=?)
- ORDER BY g.game_date DESC,g.start_time DESC,g.id DESC LIMIT 500`).bind(uid,uid).all();
- if(!games.results.length)return {games:[]};
- const ids=games.results.map(g=>g.id);
+ WHERE (g.creator_id=? OR EXISTS(SELECT 1 FROM friendly_game_participants p WHERE p.game_id=g.id AND p.member_id=?))
+ AND (? IS NULL OR g.id>?) ORDER BY g.id ASC LIMIT ?`).bind(uid,uid,after,after,PAGE_SIZE).all();
+ if(!page.results.length)break;
+ games.push(...page.results);
+ const ids=page.results.map(g=>g.id);
  // The selection is derived from authenticated ownership, never a request param.
  const placeholders=ids.map(()=>'?').join(',');
  const [participants,rents]=await db.batch([
@@ -26,12 +32,17 @@ export async function accountMyGames(db,session){
     AND (member_id=? OR game_id IN (SELECT id FROM friendly_games WHERE creator_id=?))
     ORDER BY created_at DESC`).bind(...ids,uid,uid)
  ]);
- const grouped=new Map(),groupRents=new Map();
  for(const row of participants.results){const arr=grouped.get(row.game_id)??[];arr.push({
   ...row,is_waitlisted:!!row.is_waitlisted,kickoff_remind_opt_in:!!row.kickoff_remind_opt_in
  });grouped.set(row.game_id,arr);}
  for(const row of rents.results){const arr=groupRents.get(row.game_id)??[];arr.push(row);groupRents.set(row.game_id,arr);}
- return {games:games.results.map(({venue_json,...row})=>{
+ if(page.results.length<PAGE_SIZE)break;
+ after=page.results.at(-1).id;
+ }
+ // Preserve the historical descending date/time/id order after keyset paging.
+ const textDesc=(a,b)=>a===b?0:a==null?1:b==null?-1:a>b?-1:1;
+ games.sort((a,b)=>textDesc(a.game_date,b.game_date)||textDesc(a.start_time,b.start_time)||textDesc(a.id,b.id));
+ return {games:games.map(({venue_json,...row})=>{
   let venue=JSON.parse(venue_json);
   if(typeof venue.photos==='string'){try{venue.photos=JSON.parse(venue.photos);}catch{venue.photos=[];}}
   const people=grouped.get(row.id)??[];
