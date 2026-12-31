@@ -1312,10 +1312,12 @@ type FollowedAcademy = AcademyFollow & {
 
 /** All public academies followed by the signed-in member (joined details). */
 export function useMyAcademyFollows(enabled = true) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: queryKeys.academyFollows,
     enabled,
     queryFn: async () => {
+      if(cloudflare){try{return (await applicationRequest<{rows:FollowedAcademy[]}>("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"follows"})})).rows;}catch(error){if((error as {status?:number}).status===401)return [];throw error;}}
       const { data: session } = await supabase().auth.getSession();
       const uid = session.session?.user.id;
       if (!uid) return [] as FollowedAcademy[];
@@ -1334,9 +1336,11 @@ export function useMyAcademyFollows(enabled = true) {
 
 /** Follow (or re-follow) a public academy. */
 export function useFollowAcademy() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (academyId: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"follow",academyId})});return;}
       const { data: session } = await supabase().auth.getSession();
       const uid = session.session?.user.id;
       if (!uid) throw new Error("not authenticated");
@@ -1350,15 +1354,18 @@ export function useFollowAcademy() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.academyFollows });
+      qc.invalidateQueries({ queryKey: ["academy-followers"] });
     },
   });
 }
 
 /** Unfollow an academy. */
 export function useUnfollowAcademy() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (academyId: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"unfollow",academyId})});return;}
       const { data: session } = await supabase().auth.getSession();
       const uid = session.session?.user.id;
       if (!uid) throw new Error("not authenticated");
@@ -1371,16 +1378,19 @@ export function useUnfollowAcademy() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.academyFollows });
+      qc.invalidateQueries({ queryKey: ["academy-followers"] });
     },
   });
 }
 
 /** Who follows a given academy (for follower counts). */
 export function useAcademyFollowerCount(academyId: string | null | undefined) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["academy-followers", academyId],
     enabled: !!academyId,
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{count:number}>("/api/cloudflare/academy-followers?academyId="+encodeURIComponent(academyId!))).count;
       const { count, error } = await supabase()
         .from("academy_follows")
         .select("id", { count: "exact", head: true })

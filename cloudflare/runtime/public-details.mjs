@@ -1,3 +1,5 @@
+import {trainingCatalog} from './training-catalog.mjs';
+import {academyFollowerCount} from './academy-member.mjs';
 import {uuid,ApiError} from './security.mjs';
 import {presentVenueMedia,presentAcademyMedia,presentAcademyGallery,presentShopVariant} from './public-media.mjs';
 const PUBLIC_VENUE="v.approval_status='approved' AND (v.academy_id IS NULL OR EXISTS(SELECT 1 FROM academies a WHERE a.id=v.academy_id AND a.is_public=1))";
@@ -11,6 +13,8 @@ async function programs(db,academyId=null){
  return data;
 }
 export async function publicDetails(db,bucket,input){
+ if(input.view==='training-catalog')return trainingCatalog(db,input);
+ if(input.view==='academy-followers')return academyFollowerCount(db,input.id);
  const cache=new Map(),today=new Date().toISOString().slice(0,10);
  if(input.view==='venue'){
   if(!uuid(input.id))return null;

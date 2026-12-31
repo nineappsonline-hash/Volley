@@ -1,5 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 export type TrainingMedia = { kind: "image" | "video" | "youtube"; url: string };
 export type TrainingSlot = { session_date: string; starts_at: string; ends_at: string; seats_left: number };
@@ -19,13 +20,17 @@ export type TrainingBooking = {
  details: { program: string; academy: string; academy_slug: string; sport: string; playground: string; address: string | null; member: string; sessions: TrainingSlot[] };
 };
 export function useTrainingPrograms(academyId?: string) {
+ const native=useCloudflareApplication();
  return useQuery({ queryKey: ["academy-training-programs", academyId ?? "all"], queryFn: async () => {
+  if(native)return (await applicationRequest<{rows:TrainingProgram[]}>("/api/cloudflare/training-catalog"+(academyId?"?academyId="+encodeURIComponent(academyId):""))).rows;
   const {data,error} = await createClient().rpc("academy_training_catalog", {p_academy_id: academyId ?? null});
   if(error) throw error; return data as TrainingProgram[];
  }});
 }
 export function useTrainingBookings(admin = false) {
+ const native=useCloudflareApplication();
  return useQuery({queryKey:["academy-training-bookings",admin],queryFn:async()=>{
+  if(native){try{return (await applicationRequest<{rows:TrainingBooking[]}>("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"training-history",admin})})).rows;}catch(error){if((error as {status?:number}).status===401)return [];throw error;}}
   const client=createClient();
   const {data:{user}}=await client.auth.getUser();
   if(!user) return [];

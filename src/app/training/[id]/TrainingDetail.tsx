@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { AcademyLogo } from "@/components/academies/academy-logo";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +28,7 @@ export function TrainingDetail({
 }) {
   const { t, lang } = useI18n();
   const ar = lang === "ar";
+  const native=useCloudflareApplication();
   const [busy, setBusy] = useState(false);
   const [reserved, setReserved] = useState<any>(null);
 
@@ -74,6 +76,7 @@ export function TrainingDetail({
   const programId = program?.id;
 
   const reserve = async (kind: "monthly" | "trial", slot: any = null) => {
+    if(native){toast.error(ar?"الحجز والدفع لسه تحت الاختبار.":"Reservation and payment verification in progress.");return;}
     if (!programId) {
       toast.error(ar ? "هذا النوع غير متاح للحجز." : "This type cannot be booked.");
       return;

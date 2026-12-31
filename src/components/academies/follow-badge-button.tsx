@@ -1,5 +1,6 @@
 "use client";
 
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { authLink } from "@/lib/auth-redirect";
 import { usePathname, useSearchParams } from "next/navigation";
 
@@ -28,6 +29,7 @@ export function FollowAcademyButton({
   showCount?: boolean;
 }) {
   const router = useRouter();
+  const native=useCloudflareApplication();
   const path = usePathname();
   const params = useSearchParams();
   const login = authLink("/login", `${path}${params.size ? `?${params}` : ""}`);
@@ -45,12 +47,11 @@ export function FollowAcademyButton({
 
   const onClick = async () => {
     if (authChecked === null) {
-      const { createClient } = await import("@/lib/supabase/client");
-      const {
-        data: { user },
-      } = await createClient().auth.getUser();
-      setAuthChecked(!!user);
-      if (!user) {
+      let signedIn=false;
+      if(native){try{await applicationRequest("/api/cloudflare/migrated-auth");signedIn=true;}catch(error){if((error as {status?:number}).status!==401)throw error;}}
+      else{const {createClient}=await import("@/lib/supabase/client");const {data:{user}}=await createClient().auth.getUser();signedIn=!!user;}
+      setAuthChecked(signedIn);
+      if (!signedIn) {
         router.push(login);
         return;
       }

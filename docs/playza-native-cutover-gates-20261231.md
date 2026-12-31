@@ -33,7 +33,13 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   Final-score auto-posting and unreferenced upload cleanup remain separate checks.
 - Community profile updates, own blocked-member list, block/unblock, reports
   and staff resolution are scoped native actions. Both structural fixture schemas
-  passed cross-account denial, report replay and blocked visibility tests.
+  passed cross-account denial, report replay and blocked visibility tests; actual
+  isolated API also passed block/unblock and report replay.
+- Academy follows and public follower counts, own training booking history and
+  public 30-day Cairo training catalog/availability now use scoped D1 reads.
+  Current and legacy fixture tests passed group capacity and venue conflict rules.
+  Reservation, receipt submit/review, program administration and training rating
+  remain release gates; QA training payment controls explicitly fail closed.
 
 ## Strict release gates
 1. Port or explicitly replace all existing client/server read and mutation paths.

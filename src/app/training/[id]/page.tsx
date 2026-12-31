@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import {applicationPreviewEnabled} from "@/lib/cloudflare/application-mode";
+import {nativePublicDetails} from "@/lib/cloudflare/public-details";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSession } from "@/lib/session";
 import { OG_IMAGE, SITE_URL } from "@/lib/seo";
@@ -11,6 +13,10 @@ type TrainingData = { program: any; team: any; isProgram: boolean };
 const loadTraining = cache(async (id: string): Promise<TrainingData> => {
   const isProgram = id.startsWith("program-");
   const programId = isProgram ? id.replace("program-", "") : null;
+  if(applicationPreviewEnabled()){
+    if(isProgram&&programId){const {rows}=await nativePublicDetails<{rows:any[]}>({view:"training-catalog",id:programId});if(!rows.length)notFound();return {program:rows[0],team:null,isProgram};}
+    const rows=await nativePublicDetails<any[]>({view:"teams"});const team=rows.find(row=>row.id===id);if(!team)notFound();return {program:null,team,isProgram};
+  }
   const client = createAdminClient();
 
   let program: any = null;
