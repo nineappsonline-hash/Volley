@@ -20,7 +20,8 @@ const values={
  PLAYZA_QA_WEB:"true",NEXT_PUBLIC_SITE_URL:"https://playza-native-qa-web.zaitandfilter.workers.dev",
  NEXT_PUBLIC_SUPABASE_URL:"https://unused.invalid",NEXT_PUBLIC_SUPABASE_ANON_KEY:"disabled-in-native-qa",
 };
-const secretNames=["PLAYZA_MIGRATED_AUTH_SERVICE_KEY","PLAYZA_RUNTIME_SERVICE_KEY"];
+// These values are provisioned in the QA Worker as encrypted secrets; never embed them in source.
+const secretNames=["PLAYZA_MIGRATED_AUTH_SERVICE_KEY","PLAYZA_RUNTIME_SERVICE_KEY","PLAYZA_RUNTIME_GOOGLE_CLIENT_ID","PLAYZA_RUNTIME_GOOGLE_CLIENT_SECRET"];
 const required=[...Object.keys(values),...secretNames];
 for(const k of required)if(new RegExp("\\b"+k+"\\s*:").test(generated))throw new Error("Unexpected existing binding "+k);
 const entries=[...Object.entries(values).map(([k,v])=>k+": bindings.text("+JSON.stringify(v)+"),"),...secretNames.map(k=>k+": bindings.secret(),")];
