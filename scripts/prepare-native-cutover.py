@@ -105,7 +105,7 @@ def main():
     if PROJECT not in (u.username or '') and PROJECT not in (u.hostname or ''):raise RuntimeError('Wrong source project')
     if u.scheme not in ('postgres','postgresql') or not (u.hostname or '').endswith(('.supabase.co','.supabase.com')):raise RuntimeError('Wrong source host')
     # An unbound empty target is mandatory. Do not overwrite any previous copy.
-    existing=rows(NEW_DB,"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+    existing=rows(NEW_DB,"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name<>'_cf_KV'")
     if existing:raise RuntimeError('Target not empty; stop rather than overwrite')
     old_map={(r['bucket_id'],r['object_name']):r for r in read_all(OLD_DB,'_playza_migration_storage_objects')}
     public_map=read_all(OLD_DB,'_playza_migration_public_media')
