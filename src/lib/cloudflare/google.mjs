@@ -41,7 +41,20 @@ export async function verifiedGoogleIdentity(idToken,clientId,nonce,client=new O
 }
 export async function exchangeGoogleCode(code,state,config) {
   const client=new OAuth2Client(config.clientId,config.clientSecret,config.redirectURI);
-  const {tokens}=await client.getToken({code,codeVerifier:state.verifier});
-  if(!tokens.id_token)throw new Error('INVALID_GOOGLE_IDENTITY');
-  return verifiedGoogleIdentity(tokens.id_token,config.clientId,state.nonce,client);
+  let tokens;
+  try{({tokens}=await client.getToken({code,codeVerifier:state.verifier}));}
+  catch(error){
+    // Never return or log Google's raw error, request, code, or tokens.
+    const provider=error?.response?.data?.error;
+    const categories={invalid_client:'GOOGLE_TOKEN_INVALID_CLIENT',invalid_grant:'GOOGLE_TOKEN_INVALID_GRANT',unauthorized_client:'GOOGLE_TOKEN_UNAUTHORIZED_CLIENT',redirect_uri_mismatch:'GOOGLE_TOKEN_REDIRECT_MISMATCH',invalid_request:'GOOGLE_TOKEN_INVALID_REQUEST'};
+    const category=typeof provider==='string'&&Object.hasOwn(categories,provider)?categories[provider]:'GOOGLE_TOKEN_EXCHANGE_FAILED';
+    throw new Error(category);
+  }
+  if(!tokens.id_token)throw new Error('GOOGLE_ID_TOKEN_MISSING');
+  try{return await verifiedGoogleIdentity(tokens.id_token,config.clientId,state.nonce,client);}
+  catch(error){
+    if(error?.message==='INVALID_GOOGLE_NONCE')throw new Error('GOOGLE_ID_TOKEN_NONCE_INVALID');
+    if(error?.message==='INVALID_GOOGLE_IDENTITY')throw new Error('GOOGLE_ID_TOKEN_CLAIMS_INVALID');
+    throw new Error('GOOGLE_ID_TOKEN_VERIFY_FAILED');
+  }
 }
