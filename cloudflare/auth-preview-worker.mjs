@@ -1,6 +1,7 @@
 import {platformRecords} from './runtime/platform-records.mjs';
 import {adminManagement,contactMessage} from './runtime/admin-management.mjs';
 import {dispatchTransactionEmails} from './runtime/transaction-email.mjs';
+import {sendNativePasswordReset} from './runtime/native-email.mjs';
 import {dispatchPush,queueBroadcast} from './runtime/push-dispatch.mjs';
 import {generateReminders} from './runtime/reminders.mjs';
 import {pushRegistration} from './runtime/push-registration.mjs';
@@ -74,6 +75,7 @@ export default {
       if(path==='/public/roster-avatar'&&request.method==='POST')return await readRosterAvatar(db,env.PLAYZA_FILES,env.RUNTIME_SERVICE_KEY,await readJson(request));
       if (path.startsWith('/catalog/') && request.method==='GET') return json(await publicCatalog(db,path.slice('/catalog/'.length),env.PLAYZA_FILES));
       if (path==='/internal/payments/settle' && request.method==='POST') return json(await settlePayment(db,await readJson(request)));
+      if (path==='/internal/auth/reset-send' && request.method==='POST') return json(await sendNativePasswordReset(db,env,await readJson(request)));
       if (path==='/internal/auth/reset-request' && request.method==='POST') return json(await requestPasswordReset(db,await readJson(request)));
       if (path==='/internal/auth/reset-confirm' && request.method==='POST') return json(await confirmPasswordReset(db,await readJson(request)));
       if (path==='/internal/auth/register' && request.method==='POST'){const input=await readJson(request);return json(input.ownerMode===true?await registerOwner(db,env.PLAYZA_FILES,input):await registerMember(db,input));}
