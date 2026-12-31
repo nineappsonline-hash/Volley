@@ -27,11 +27,15 @@ function checkPendingConversions(): void {
     .catch(() => { /* Analytics must never block navigation or sign-in. */ });
 }
 import { createClient } from "@/lib/supabase/client";
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 
 export function BusinessAnalytics() {
   const pathname=usePathname();const previous=useRef<string>();
+  const native=useCloudflareApplication();
   useEffect(()=>{if(previous.current!==pathname){previous.current=pathname;trackPageView();}},[pathname]);
   useEffect(()=>{
+    // Native account sessions do not expose a legacy auth subscription.
+    if(native)return;
     checkPendingConversions();
     const check = checkPendingConversions;
     const onVisible=()=>{if(document.visibilityState==="visible")check();};
@@ -39,7 +43,7 @@ export function BusinessAnalytics() {
     document.addEventListener("visibilitychange",onVisible);
     const {data:{subscription}}=createClient().auth.onAuthStateChange(()=>{setTimeout(check,0);});
     return()=>{subscription.unsubscribe();window.removeEventListener("focus",check);document.removeEventListener("visibilitychange",onVisible);};
-  },[]);
+  },[native]);
   return null;
 }
 export function AnalyticsView({event,id,context={}}:{event:"game_view"|"academy_view";id:string;context?:AnalyticsContext}) {

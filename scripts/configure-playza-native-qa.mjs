@@ -1,7 +1,15 @@
 // Isolated frontend QA only. Never target the live Worker or real data.
 import {readFileSync,writeFileSync} from "node:fs";
-const file="cloudflare.config.ts",generated=readFileSync(file,"utf8");
+const file="cloudflare.config.ts";let generated=readFileSync(file,"utf8");
 if (!/\bname\s*:\s*["']playza-native-qa-web["']/.test(generated)) throw new Error("Refusing to configure any worker except playza-native-qa-web");
+// workers.dev Worker-to-Worker fetch must explicitly use public routing.
+// The API is still service-key protected and QA contains only fixtures.
+if(/\bcompatibilityFlags\s*:\s*\[/.test(generated)){
+ if(!generated.includes('"global_fetch_strictly_public"'))generated=generated.replace(/(\bcompatibilityFlags\s*:\s*\[)/,'$1"global_fetch_strictly_public", ');
+}else{
+ generated=generated.replace(/(\bname\s*:\s*["']playza-native-qa-web["']\s*,)/,'$1\n      compatibilityFlags: ["global_fetch_strictly_public"],');
+}
+if(!generated.includes('"global_fetch_strictly_public"'))throw new Error("QA fetch flag not configured");
 const blocks=[...generated.matchAll(/\benv\s*:\s*\{/g)];
 if(blocks.length!==1)throw new Error("Unexpected Worker env block");
 const values={

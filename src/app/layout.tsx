@@ -93,6 +93,7 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const qa = process.env.PLAYZA_QA_WEB === "true";
   const pathname = headers().get("x-playza-path") ?? "/";
   const { lang, dir } = htmlLocaleForPath(pathname);
   return (
@@ -130,7 +131,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans">
-        <Script
+        {!qa && <><Script
           src="https://www.googletagmanager.com/gtag/js?id=G-XJPEX3WY2B"
           strategy="afterInteractive"
         />
@@ -148,10 +149,10 @@ export default function RootLayout({
               window.playzaGaQueue = [];
             }
           `}
-        </Script>
+        </Script></>}
         <ScrollToTop />
         <Providers cloudflareApplication={applicationPreviewEnabled()}>
-          <BusinessAnalytics />
+          {!qa && <BusinessAnalytics />}
           <AppBackground />
           {children}
           <ContactWidget />
