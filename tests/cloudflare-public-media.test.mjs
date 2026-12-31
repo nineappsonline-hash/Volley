@@ -5,6 +5,11 @@ import {sha256} from '../cloudflare/runtime/security.mjs';
 import {mediaReference,readPublicMedia} from '../cloudflare/runtime/public-media.mjs';
 import worker from '../cloudflare/auth-preview-worker.mjs';
 
+// Match real R2 GET/HEAD: the shared fixture's get() returns body only.
+class MediaR2 extends TestR2 {
+ async get(key){const object=this.objects.get(key);return object?{body:object.bytes,size:object.bytes.length,customMetadata:object.metadata?.customMetadata}:null;}
+ async head(key){const object=await this.get(key);if(!object)return null;const {body,...metadata}=object;return metadata;}
+}
 const project='jqysnlkykznwdonicwsm';
 const url=(bucket,key)=>'https://'+project+'.supabase.co/storage/v1/object/public/'+bucket+'/'+key;
 const png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a76sAAAAASUVORK5CYII=','base64'));
@@ -18,7 +23,7 @@ test('public source project/bucket reference parser rejects arbitrary URLs, priv
 });
 
 test('public media is returned only for approved venues and public academies after exact source provenance match',async()=>{
- const db=new TestD1(),bucket=new TestR2(),env={PLAYZA_DB:db,PLAYZA_FILES:bucket,RUNTIME_SERVICE_KEY:TEST_KEY};try{
+ const db=new TestD1(),bucket=new MediaR2(),env={PLAYZA_DB:db,PLAYZA_FILES:bucket,RUNTIME_SERVICE_KEY:TEST_KEY};try{
   await db.prepare('CREATE TABLE _playza_migration_public_media(source_url TEXT PRIMARY KEY,source_project TEXT,bucket_id TEXT,object_name TEXT,r2_key TEXT,sha256 TEXT,bytes INTEGER,content_type TEXT,verified_at TEXT)').run();
   const academy=crypto.randomUUID(),privateAcademy=crypto.randomUUID(),venue=crypto.randomUUID(),pending=crypto.randomUUID(),privateVenue=crypto.randomUUID();
   const cover=url('venue-photos','court/cover.png'),photo=url('venue-photos','court/photo.png'),logo=url('academy-media','logo.png');
