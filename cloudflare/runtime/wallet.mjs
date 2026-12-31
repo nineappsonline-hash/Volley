@@ -1,0 +1,157 @@
+import {ApiError,uuid,isPlatformAdmin,accountAllowed} from './security.mjs';
+import {cairoStart,piastres,reservationPlan} from './games.mjs';
+const fail=(code,status=409)=>{throw new ApiError(status,code);};
+const now=()=>new Date().toISOString();
+const assert=(db,sql,...args)=>db.prepare('INSERT OR REPLACE INTO playza_runtime_assert(id,ok) VALUES(1,('+sql+'))').bind(...args);
+const activeAccount="json_extract(u.record_json,'$.deleted_at') IS NULL AND (json_extract(u.record_json,'$.banned_until') IS NULL OR julianday(json_extract(u.record_json,'$.banned_until'))<=julianday('now')) AND coalesce(json_extract(u.record_json,'$.is_anonymous'),0)=0";
+function activeSession(db,session,admin=false){
+ return assert(db,`SELECT count(*) FROM playza_runtime_sessions s JOIN _playza_auth_users u ON u.id=s.user_id WHERE s.user_id=? AND s.token_hash=? AND s.revoked_at IS NULL AND ${activeAccount}${admin?" AND lower(json_extract(u.record_json,'$.email'))=? AND json_extract(u.record_json,'$.email_confirmed_at') IS NOT NULL":''}`,
+ ...[session.account.id,session.hash,...(admin?[session.account.email.toLowerCase()]:[])]);
+}
+const balance=async(db,uid)=>Number((await db.prepare('SELECT coalesce(sum(delta_piastres),0) AS n FROM playza_wallet_entries WHERE user_id=?').bind(uid).first()).n);
+const upcoming=game=>!!game&&['open','full'].includes(game.status)&&cairoStart(game.game_date,game.start_time)>Date.now();
+const string=(value,max=200)=>typeof value==='string'?value.trim().slice(0,max):'';
+
+async function verifiedGroup(db,participantId){
+ const root=await db.prepare('SELECT * FROM friendly_game_participants WHERE id=?').bind(participantId).first();
+ if(!root||!uuid(root.member_id)||root.role!=='player'||root.sponsor_participant_id!==null||root.is_waitlisted!==0||root.pay_status!=='approved')fail('NOT_REFUNDABLE_BOOKING');
+ const game=await db.prepare('SELECT id,title,creator_id,host_pays,game_date,start_time,status,max_players,share_price FROM friendly_games WHERE id=?').bind(root.game_id).first();
+ if(!upcoming(game)||game.host_pays!==0||root.member_id===game.creator_id)fail('NOT_REFUNDABLE_BOOKING');
+ const payer=await db.prepare('SELECT record_json FROM _playza_auth_users WHERE id=?').bind(root.member_id).first();
+ if(!payer||!accountAllowed(JSON.parse(payer.record_json)))fail('NOT_REFUNDABLE_ACCOUNT');
+ const guests=(await db.prepare('SELECT * FROM friendly_game_participants WHERE sponsor_participant_id=? ORDER BY id').bind(root.id).all()).results;
+ if(guests.length>20)fail('AMBIGUOUS_GUEST_GROUP');
+ const rows=[root,...guests];
+ const method=root.pay_method,receipt=root.pay_receipt_url;
+ if(!['instapay','e_wallet','wallet'].includes(method))fail('UNSUPPORTED_PAYMENT');
+ const each=piastres(root.share_amount);
+ if(each<=0||rows.some((p,i)=>p.game_id!==game.id||p.role!=='player'||p.is_waitlisted!==0||p.pay_status!=='approved'||p.pay_method!==method||p.pay_receipt_url!==receipt||piastres(p.share_amount)!==each||(i>0&&(p.member_id!==null||p.sponsor_participant_id!==root.id))))fail('AMBIGUOUS_GUEST_GROUP');
+ const total=each*rows.length;
+ if(!Number.isSafeInteger(total)||total<=0||total>1000000000)fail('INVALID_PRICE');
+ const ids=rows.map(row=>row.id),slots=ids.map(()=>'?').join(',');
+ const prior=await db.prepare('SELECT participant_id FROM game_waitlist_refund_records WHERE participant_id IN('+slots+') UNION ALL SELECT participant_id FROM playza_wallet_refunds WHERE participant_id IN('+slots+') LIMIT 1').bind(...ids,...ids).first();
+ if(prior)fail('REFUND_PREVIOUSLY_RECORDED');
+ if(method==='wallet'){
+  const debit=await db.prepare("SELECT user_id,game_id,delta_piastres FROM playza_wallet_entries WHERE participant_id=? AND kind='booking_debit'").bind(root.id).first();
+  if(!debit||debit.user_id!==root.member_id||debit.game_id!==game.id||debit.delta_piastres!==-total||receipt!==null)fail('WALLET_PAYMENT_UNVERIFIED');
+ }else{
+  if(typeof receipt!=='string'||!receipt.trim())fail('RECEIPT_REQUIRED');
+  // Receipt approval is the only supported imported-payment provenance. Require
+  // admin confirmation against the actual transfer and reject reused evidence.
+  const other=await db.prepare('SELECT id FROM friendly_game_participants WHERE pay_receipt_url=? AND id<>? AND (sponsor_participant_id IS NULL OR sponsor_participant_id<>?) LIMIT 1').bind(receipt,root.id,root.id).first();
+  if(other)fail('AMBIGUOUS_RECEIPT');
+  const claim=await db.prepare('SELECT user_id,participant_id FROM playza_runtime_receipt_claims WHERE object_key=?').bind(receipt).first();
+  if(claim&&(claim.user_id!==root.member_id||claim.participant_id!==root.id))fail('AMBIGUOUS_RECEIPT');
+ }
+ return {root,game,rows,total,method};
+}
+function publicCandidate(group,requestedAt=null,admin=false){
+ const {root,game,rows,total,method}=group;
+ return {participantId:root.id,gameId:game.id,title:game.title,gameDate:game.game_date,startTime:game.start_time,totalPiastres:total,players:rows.length,method,requestedAt,
+ ...(admin?{payerName:root.player_name??'Player',payerId:root.member_id,receiptReference:method==='wallet'?null:root.pay_receipt_url}:{})};
+}
+export async function walletAccount(db,session){
+ const uid=session.account.id;
+ const ledger=await db.prepare('SELECT event_key,game_id,kind,delta_piastres,created_at FROM playza_wallet_entries WHERE user_id=? ORDER BY created_at DESC,event_key DESC LIMIT 100').bind(uid).all();
+ const refunds=await db.prepare('SELECT participant_id,game_id,total_piastres,wallet_piastres,external_piastres,resolution,created_at FROM playza_wallet_refunds WHERE user_id=? ORDER BY created_at DESC LIMIT 100').bind(uid).all();
+ const bookings=await db.prepare("SELECT p.id FROM friendly_game_participants p JOIN friendly_games g ON g.id=p.game_id WHERE p.member_id=? AND p.role='player' AND p.pay_status='approved' AND p.is_waitlisted=0 AND g.status IN ('open','full') AND g.game_date>=date('now','-1 day') ORDER BY g.game_date,g.start_time LIMIT 100").bind(uid).all();
+ const eligible=[];
+ for(const p of bookings.results){try{const group=await verifiedGroup(db,p.id);const req=await db.prepare('SELECT requested_at FROM playza_wallet_cancellation_requests WHERE participant_id=?').bind(p.id).first();eligible.push(publicCandidate(group,req?.requested_at));}catch(error){if(!(error instanceof ApiError))throw error;}}
+ const publicGames=await db.prepare("SELECT id,title,share_price,game_date,start_time,area,location,max_players FROM friendly_games g WHERE is_public=1 AND status='open' AND host_pays=0 AND creation_payment_approved=1 AND game_date>=date('now','-1 day') AND NOT EXISTS(SELECT 1 FROM friendly_game_participants p WHERE p.game_id=g.id AND p.member_id=?) ORDER BY game_date,start_time,id LIMIT 100").bind(uid).all();
+ const games=publicGames.results.filter(g=>{try{return cairoStart(g.game_date,g.start_time)>Date.now()&&piastres(g.share_price)>0;}catch{return false;}}).map(g=>({id:g.id,title:g.title,gameDate:g.game_date,startTime:g.start_time,area:g.area,location:g.location,pricePiastres:piastres(g.share_price)}));
+ return {balancePiastres:await balance(db,uid),ledger:ledger.results,refunds:refunds.results,bookings:eligible,games};
+}
+export async function bookWithWallet(db,session,input){
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['gameId','requestId','guests','inviteCode','expectedAmountPiastres'].includes(k))||!Number.isSafeInteger(input.expectedAmountPiastres)||input.expectedAmountPiastres<=0)fail('INVALID_BOOKING',400);
+ const {expectedAmountPiastres,...bookingInput}=input;
+ const plan=await reservationPlan(db,session.account,bookingInput,false,true);
+ if(plan.previous){const debit=await db.prepare("SELECT delta_piastres FROM playza_wallet_entries WHERE participant_id=? AND user_id=? AND kind='booking_debit'").bind(plan.previous.participant_id,session.account.id).first();if(debit?.delta_piastres!==-expectedAmountPiastres)fail('PRICE_CHANGED');if(!await db.prepare('SELECT id FROM friendly_game_participants WHERE id=? AND member_id=?').bind(plan.previous.participant_id,session.account.id).first())fail('BOOKING_ALREADY_CANCELLED');return {participantId:plan.previous.participant_id,replayed:true,balancePiastres:await balance(db,session.account.id)};}
+ if(plan.amountPiastres!==expectedAmountPiastres)fail('PRICE_CHANGED');
+ if(!Number.isSafeInteger(plan.amountPiastres)||plan.amountPiastres<=0||plan.amountPiastres>1000000000)fail('INVALID_PRICE');
+ const debit=db.prepare("INSERT INTO playza_wallet_entries(event_key,user_id,participant_id,game_id,kind,delta_piastres,created_at) VALUES(?,?,?,?,'booking_debit',?,?)")
+ .bind('booking:'+plan.id,session.account.id,plan.id,plan.game.id,-plan.amountPiastres,plan.now);
+ try{await db.batch([activeSession(db,session),...plan.commands,debit]);}
+ catch(error){
+  const previous=await db.prepare('SELECT * FROM playza_runtime_booking_requests WHERE user_id=? AND request_id=?').bind(session.account.id,plan.requestId).first();
+  if(previous?.input_hash===plan.inputHash){const debit=await db.prepare("SELECT delta_piastres FROM playza_wallet_entries WHERE participant_id=? AND user_id=? AND kind='booking_debit'").bind(previous.participant_id,session.account.id).first();if(debit?.delta_piastres!==-expectedAmountPiastres)fail('PRICE_CHANGED');if(!await db.prepare('SELECT id FROM friendly_game_participants WHERE id=? AND member_id=?').bind(previous.participant_id,session.account.id).first())fail('BOOKING_ALREADY_CANCELLED');return {participantId:previous.participant_id,replayed:true,balancePiastres:await balance(db,session.account.id)};}
+  if(/INSUFFICIENT_WALLET/.test(String(error)))fail('INSUFFICIENT_WALLET');
+  if(/GAME_FULL/.test(String(error)))fail('GAME_FULL');
+  fail('BOOKING_CONFLICT');
+ }
+ return {participantId:plan.id,replayed:false,balancePiastres:await balance(db,session.account.id)};
+}
+export async function requestCancellation(db,session,input){
+ if(!input||!uuid(input.participantId)||Object.keys(input).some(k=>k!=='participantId'))fail('INVALID_BOOKING',400);
+ const root=await db.prepare('SELECT * FROM friendly_game_participants WHERE id=? AND member_id=?').bind(input.participantId,session.account.id).first();
+ if(!root)fail('NOT_FOUND',404);
+ const group=await verifiedGroup(db,root.id);
+ // Request only; do not silently release a paid seat or promise/transfer money.
+ // Existing 24-hour self-cancel window remains; admin can make exceptions.
+ if(cairoStart(group.game.game_date,group.game.start_time)-Date.now()<24*3600000)fail('CONTACT_ADMIN');
+ try{await db.batch([activeSession(db,session),
+ db.prepare("INSERT OR IGNORE INTO playza_wallet_cancellation_requests(participant_id,user_id,game_id,requested_at) SELECT id,member_id,game_id,? FROM friendly_game_participants WHERE id=? AND member_id=? AND pay_status='approved'").bind(now(),root.id,session.account.id)]);}
+ catch{fail('CANCELLATION_REQUEST_FAILED');}
+ if(!await db.prepare('SELECT participant_id FROM playza_wallet_cancellation_requests WHERE participant_id=? AND user_id=?').bind(root.id,session.account.id).first())fail('CANCELLATION_REQUEST_FAILED');
+ return {ok:true};
+}
+export async function adminRefundCandidates(db,session){
+ if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
+ const list=await db.prepare("SELECT p.id,c.requested_at FROM friendly_game_participants p JOIN friendly_games g ON g.id=p.game_id LEFT JOIN playza_wallet_cancellation_requests c ON c.participant_id=p.id WHERE p.member_id IS NOT NULL AND p.role='player' AND p.is_waitlisted=0 AND p.pay_status='approved' AND p.pay_method IN ('wallet','instapay','e_wallet') AND p.share_amount>0 AND g.status IN ('open','full') AND g.game_date>=date('now','-1 day') ORDER BY c.requested_at IS NULL,c.requested_at,g.game_date,g.start_time LIMIT 100").all();
+ const candidates=[];
+ for(const row of list.results){try{candidates.push(publicCandidate(await verifiedGroup(db,row.id),row.requested_at,true));}catch(error){if(!(error instanceof ApiError))throw error;}}
+ const audit=await db.prepare('SELECT participant_id,game_id,user_id,admin_id,total_piastres,wallet_piastres,external_piastres,original_method,original_payment_reference,source_receipt_reference,participant_snapshot,transfer_reference,resolution,reason,created_at FROM playza_wallet_refunds ORDER BY created_at DESC LIMIT 100').all();
+ return {candidates,refunds:audit.results};
+}
+function sameRefund(row,input,originalRef,transferRef){
+ return row.resolution===input.resolution&&row.total_piastres===input.confirmedAmountPiastres&&row.original_payment_reference===(originalRef||null)&&row.transfer_reference===(transferRef||null);
+}
+export async function resolveRefund(db,session,input){
+ if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
+ if(!input||!uuid(input.participantId)||!['wallet','external'].includes(input.resolution)||input.confirmedPayment!==true||!Number.isSafeInteger(input.confirmedAmountPiastres)||input.confirmedAmountPiastres<=0||Object.keys(input).some(k=>!['participantId','resolution','confirmedPayment','confirmedAmountPiastres','originalPaymentReference','transferReference','transferCompleted','reason'].includes(k)))fail('INVALID_REFUND',400);
+ const originalRef=string(input.originalPaymentReference),transferRef=string(input.transferReference),reason=string(input.reason,500);
+ if(!reason)fail('REFUND_REASON_REQUIRED',400);
+ if(input.resolution==='external'&&(input.transferCompleted!==true||!transferRef))fail('TRANSFER_CONFIRMATION_REQUIRED',400);
+ if(input.resolution==='wallet'&&(transferRef||input.transferCompleted===true))fail('INVALID_REFUND',400);
+ const previous=await db.prepare('SELECT * FROM playza_wallet_refunds WHERE participant_id=?').bind(input.participantId).first();
+ if(previous){if(sameRefund(previous,input,originalRef,transferRef))return {ok:true,replayed:true};fail('ALREADY_REFUNDED');}
+ const group=await verifiedGroup(db,input.participantId),{root,game,rows,total,method}=group;
+ if(input.confirmedAmountPiastres!==total)fail('REFUND_AMOUNT_MISMATCH');
+ if(method==='wallet'&&(input.resolution!=='wallet'||originalRef))fail('WALLET_REFUND_ONLY');
+ if(method!=='wallet'&&!originalRef)fail('PAYMENT_REFERENCE_REQUIRED',400);
+ const wallet=input.resolution==='wallet'?total:0,external=total-wallet,created=now();
+ const commands=[activeSession(db,session,true),
+  assert(db,"SELECT count(*) FROM friendly_games WHERE id=? AND creator_id IS ? AND status IN ('open','full') AND host_pays=0 AND game_date IS ? AND start_time IS ?",game.id,game.creator_id,game.game_date,game.start_time),
+  assert(db,"SELECT CASE WHEN count(*)=? THEN 1 ELSE 0 END FROM friendly_game_participants WHERE sponsor_participant_id=?",rows.length-1,root.id),
+  ...rows.map(p=>assert(db,"SELECT count(*) FROM friendly_game_participants WHERE id=? AND game_id IS ? AND member_id IS ? AND sponsor_participant_id IS ? AND role='player' AND pay_status='approved' AND is_waitlisted=0 AND pay_method IS ? AND pay_receipt_url IS ? AND share_amount IS ? AND NOT EXISTS(SELECT 1 FROM game_waitlist_refund_records WHERE participant_id=friendly_game_participants.id)",p.id,p.game_id,p.member_id,p.sponsor_participant_id,p.pay_method,p.pay_receipt_url,p.share_amount)),
+  assert(db,`SELECT count(*) FROM _playza_auth_users u WHERE id=? AND ${activeAccount}`,root.member_id),
+  ...(method==='wallet'?[assert(db,"SELECT count(*) FROM playza_wallet_entries WHERE user_id=? AND game_id=? AND participant_id=? AND kind='booking_debit' AND delta_piastres=?",root.member_id,game.id,root.id,-total)]:[assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM friendly_game_participants WHERE pay_receipt_url=? AND id<>? AND (sponsor_participant_id IS NULL OR sponsor_participant_id<>?)",root.pay_receipt_url,root.id,root.id)]),
+  db.prepare('INSERT INTO playza_wallet_refunds(participant_id,game_id,user_id,admin_id,total_piastres,wallet_piastres,external_piastres,original_method,original_payment_reference,source_receipt_reference,participant_snapshot,transfer_reference,resolution,reason,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+   .bind(root.id,game.id,root.member_id,session.account.id,total,wallet,external,method,originalRef||null,root.pay_receipt_url||null,JSON.stringify(rows.map(p=>({id:p.id,sharePiastres:piastres(p.share_amount),memberId:p.member_id,sponsorId:p.sponsor_participant_id}))),transferRef||null,input.resolution,reason,created),
+ ];
+ if(wallet)commands.push(db.prepare("INSERT INTO playza_wallet_entries(event_key,user_id,participant_id,game_id,kind,delta_piastres,created_at) VALUES(?,?,?,?,'refund_credit',?,?)").bind('refund:'+root.id,root.member_id,root.id,game.id,wallet,created));
+ commands.push(
+  db.prepare('DELETE FROM friendly_game_participants WHERE sponsor_participant_id=?').bind(root.id),
+  assert(db,"SELECT CASE WHEN changes()=? THEN 1 ELSE 0 END",rows.length-1),
+  db.prepare('DELETE FROM friendly_game_participants WHERE id=?').bind(root.id),
+  assert(db,'SELECT changes()'),
+  // Promote imported, eligible unpaid waitlist entries in arrival order. New
+  // runtime waitlist reservations remain disabled by the existing capacity gate.
+  db.prepare(`INSERT INTO playza_wallet_refund_promotions(refund_participant_id,promoted_participant_id)
+   SELECT ?,p.id FROM friendly_game_participants p JOIN _playza_auth_users u ON u.id=p.member_id
+   WHERE p.game_id=? AND p.is_waitlisted=1 AND p.role='player' AND p.pay_status='unpaid' AND p.pay_method IS NULL AND p.pay_receipt_url IS NULL AND p.sponsor_participant_id IS NULL AND ${activeAccount}
+   AND NOT EXISTS(SELECT 1 FROM friendly_game_participants guest WHERE guest.sponsor_participant_id=p.id)
+   ORDER BY p.joined_at,p.id LIMIT max(0,min(?,(SELECT max_players-(SELECT count(*) FROM friendly_game_participants WHERE game_id=? AND is_waitlisted=0) FROM friendly_games WHERE id=?)))`).bind(root.id,game.id,rows.length,game.id,game.id),
+  db.prepare("UPDATE friendly_game_participants SET is_waitlisted=0,share_amount=(SELECT share_price FROM friendly_games WHERE id=?),pay_status='unpaid' WHERE id IN(SELECT promoted_participant_id FROM playza_wallet_refund_promotions WHERE refund_participant_id=?)").bind(game.id,root.id),
+  db.prepare("UPDATE friendly_games SET status=CASE WHEN (SELECT count(*) FROM friendly_game_participants p WHERE p.game_id=friendly_games.id AND p.is_waitlisted=0)>=max_players THEN 'full' ELSE 'open' END WHERE id=? AND status IN('open','full')").bind(game.id),
+  db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,is_read,created_at) VALUES(?,?,'game_fee_reviewed','Booking cancelled',?,'/dashboard/wallet',0,?)").bind(crypto.randomUUID(),root.member_id,wallet?'Your refund was added to your Playza wallet.':'Your administrator recorded your completed external refund.',created),
+  db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,is_read,created_at) SELECT lower(hex(randomblob(16))),p.member_id,'game_alert','A spot opened up!','You have been moved from the waitlist. Please complete payment.','/games',0,? FROM friendly_game_participants p JOIN playza_wallet_refund_promotions fp ON fp.promoted_participant_id=p.id WHERE fp.refund_participant_id=?").bind(created,root.id),
+  db.prepare("INSERT INTO playza_runtime_outbox(event_key,event_type,payload,created_at) VALUES(?,'booking_refunded',?,?)").bind('refund:'+root.id,JSON.stringify({participantId:root.id,gameId:game.id,userId:root.member_id,totalPiastres:total,resolution:input.resolution}),created)
+ );
+ try{await db.batch(commands);}
+ catch(error){const replay=await db.prepare('SELECT * FROM playza_wallet_refunds WHERE participant_id=?').bind(root.id).first();
+  if(replay&&sameRefund(replay,input,originalRef,transferRef))return {ok:true,replayed:true};
+  if(replay)fail('ALREADY_REFUNDED');
+  fail('REFUND_CONFLICT');
+ }
+ return {ok:true,replayed:false,totalPiastres:total,walletPiastres:wallet,externalPiastres:external};
+}
