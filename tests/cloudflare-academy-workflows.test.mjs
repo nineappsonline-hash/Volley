@@ -9,7 +9,7 @@ const plus=n=>new Date(Date.parse(today+'T00:00:00Z')+n*86400000).toISOString().
 test('academy reschedule preserves payment and member credits, protects attendance, court and term; roster preview and commit are scoped, deduped and replay-safe',async()=>{
  const db=new TestD1(),env={PLAYZA_DB:db,PLAYZA_FILES:new TestR2(),RUNTIME_SERVICE_KEY:TEST_KEY};
  try{
- for(const m of ['0021_native_academy_workspace.sql','0026_native_academy_workflows.sql'])db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+m,import.meta.url),'utf8'));
+ for(const m of ['0012_native_organizer_rent.sql','0014_native_training.sql','0015_native_training_ledger.sql','0016_native_training_media.sql','0017_native_shop.sql','0018_native_owner_rentals.sql','0021_native_academy_workspace.sql','0023_native_academy_finance.sql','0026_native_academy_workflows.sql','0027_native_training_reschedule_guard.sql'])db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+m,import.meta.url),'utf8'));
  const [a,other,branch,sport,venue,program,booking]=Array.from({length:7},id);
  await db.prepare("INSERT INTO academies(id,name,slug,is_public) VALUES(?,'QA','qa',1),(?,'Other','other',1)").bind(a,other).run();
  await db.prepare("INSERT INTO academy_branches(id,academy_id,name,is_main) VALUES(?,?,'Main',1)").bind(branch,a).run();
@@ -31,7 +31,7 @@ test('academy reschedule preserves payment and member credits, protects attendan
  await read(await req(ms,move),403);await read(await req(cs,move),403);await read(await req(xs,move),403);
  await read(await req(os,{...move,oldDate:plus(1)}),409);await read(await req(os,{...move,date:plus(4)}),409);await read(await req(os,{...move,date:plus(11)}),409);
  const result=await read(await req(os,move));assert.equal(result.session.session_date,plus(3));assert.ok((await read(await req(os,move))).replayed);await read(await req(os,{...move,reason:'changed'}),409);
- const b=await db.prepare('SELECT * FROM academy_training_bookings WHERE id=?').bind(booking).first();assert.equal(b.amount,400);assert.equal(b.status,'approved');assert.equal(JSON.parse(b.details).keep,true);assert.deepEqual(JSON.parse(b.details).sessions.map(x=>x.session_date),[plus(1),plus(3)]);
+ const b=await db.prepare('SELECT * FROM academy_training_bookings WHERE id=?').bind(booking).first();assert.equal(b.amount,400);await assert.rejects(()=>db.prepare("UPDATE academy_training_bookings SET details=json_set(details,'$.keep',0) WHERE id=?").bind(booking).run(),/TRAINING_PAYMENT_IMMUTABLE/);assert.equal(b.status,'approved');assert.equal(JSON.parse(b.details).keep,true);assert.deepEqual(JSON.parse(b.details).sessions.map(x=>x.session_date),[plus(1),plus(3)]);
  assert.equal((await db.prepare('SELECT subscription_sessions FROM profiles WHERE id=?').bind(member.id).first()).subscription_sessions,8);
  assert.equal((await db.prepare("SELECT count(*) n FROM academy_member_ledger WHERE booking_id=? AND kind='reschedule'").bind(booking).first()).n,1);
  const roster={action:'import-roster',rows:[{name:'New member',email:'new@example.test',phone:'123',branch:'Main'},{name:'Duplicate',email:'NEW@example.test'},{name:'Missing branch',branch:'Unknown'},{name:'Existing',email:member.email}],commit:false,requestId:id()};
