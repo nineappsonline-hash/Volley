@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: playza-private-storage-staging
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   transfer:
     runs-on: ubuntu-latest
