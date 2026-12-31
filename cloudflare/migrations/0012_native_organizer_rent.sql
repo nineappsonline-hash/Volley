@@ -6,6 +6,17 @@ CREATE TABLE IF NOT EXISTS playza_native_game_creation_requests(
 CREATE TRIGGER IF NOT EXISTS native_receipt_cross_claim_guard BEFORE INSERT ON playza_runtime_receipt_claims
 WHEN EXISTS(SELECT 1 FROM playza_runtime_receipt_hashes h JOIN playza_runtime_receipt_hashes h2 ON h.sha256=h2.sha256 JOIN playza_runtime_receipt_claims c ON c.object_key=h2.object_key WHERE h.object_key=NEW.object_key AND (c.participant_id<>NEW.participant_id OR c.user_id<>NEW.user_id))
 BEGIN SELECT RAISE(ABORT,'DUPLICATE_RECEIPT_DIGEST'); END;
+CREATE TRIGGER IF NOT EXISTS native_receipt_existing_reference_guard BEFORE INSERT ON playza_runtime_receipt_claims
+BEGIN
+ SELECT RAISE(ABORT,'DUPLICATE_RECEIPT_DIGEST') WHERE EXISTS(
+ SELECT 1 FROM playza_runtime_receipt_hashes h JOIN playza_runtime_receipt_hashes h2 ON h.sha256=h2.sha256
+ JOIN friendly_game_participants p ON (p.pay_receipt_url=h2.object_key OR 'game-fee-receipts/'||p.pay_receipt_url=h2.object_key OR p.pay_receipt_url='game-fee-receipts/'||h2.object_key)
+ WHERE h.object_key=NEW.object_key AND coalesce(p.sponsor_participant_id,p.id)<>NEW.participant_id)
+ OR EXISTS(SELECT 1 FROM playza_runtime_receipt_hashes h JOIN playza_runtime_receipt_hashes h2 ON h.sha256=h2.sha256
+ JOIN friendly_game_rent_payments p ON (p.pay_receipt_url=h2.object_key OR 'game-fee-receipts/'||p.pay_receipt_url=h2.object_key OR p.pay_receipt_url='game-fee-receipts/'||h2.object_key)
+ WHERE h.object_key=NEW.object_key AND p.id<>NEW.participant_id)
+ OR EXISTS(SELECT 1 FROM game_waitlist_refund_records r WHERE r.receipt_url=NEW.object_key OR 'game-fee-receipts/'||r.receipt_url=NEW.object_key OR r.receipt_url='game-fee-receipts/'||NEW.object_key);
+END;
 CREATE TRIGGER IF NOT EXISTS native_payment_claim_guard BEFORE INSERT ON playza_manual_match_payments
 BEGIN
  SELECT RAISE(ABORT,'RECEIPT_CLAIM_REQUIRED') WHERE NEW.receipt_sha256 IS NULL OR NOT EXISTS(SELECT 1 FROM playza_runtime_receipt_claims c JOIN playza_runtime_receipt_hashes h ON h.object_key=c.object_key AND h.owner_id=c.user_id WHERE c.object_key=NEW.receipt_key AND c.user_id=NEW.user_id AND c.participant_id=NEW.participant_id AND h.sha256=NEW.receipt_sha256);

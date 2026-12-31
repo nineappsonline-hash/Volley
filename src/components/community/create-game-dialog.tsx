@@ -1,5 +1,7 @@
 "use client";
 
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
+import {CreateGameDialog as NativeCreateGameDialog} from "@/components/games/create-game-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
@@ -42,7 +44,11 @@ import { CourtRentInfoDialog } from "@/components/games/court-rent-info-dialog";
 import { addDaysInput, errorMessage } from "@/lib/utils";
 import { minutesOf, unavailableIntervalsForDate } from "@/lib/venue-slots";
 
-export function CreateGameDialog({
+export function CreateGameDialog(props:{open:boolean;onOpenChange:(open:boolean)=>void;memberPlan?:"free"|"premium"}){
+ const cloudflare=useCloudflareApplication();
+ return cloudflare?<NativeCreateGameDialog {...props}/>:<LegacyCreateGameDialog {...props}/>;
+}
+function LegacyCreateGameDialog({
   open,
   onOpenChange,
   memberPlan,
@@ -202,7 +208,7 @@ export function CreateGameDialog({
       return;
     }
     try {
-      const id = await create.mutateAsync({
+      const result = await create.mutateAsync({
         title: title.trim(),
         sport,
         game_date: date,
@@ -216,6 +222,7 @@ export function CreateGameDialog({
         is_public: isPublic,
         recurrence: recurrence === "weekly" ? "weekly" : null,
       });
+      const id=result.id;
       let amount = 20;
       let remaining = 0;
       try {

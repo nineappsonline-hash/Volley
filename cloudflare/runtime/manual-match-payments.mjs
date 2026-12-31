@@ -233,9 +233,9 @@ export async function nativeAdminGames(db,session){
 }
 
 const rentBalanceSQL=`SELECT max(0,min(round(g.booking_total*100),round(g.booking_total*100)-
- coalesce((SELECT sum(round(min(g.share_price,coalesce(p.share_amount,g.share_price))*100)) FROM friendly_game_participants p WHERE p.game_id=g.id AND p.is_waitlisted=0 AND p.pay_status IN('pending','approved')),0)
- -coalesce((SELECT sum(round(r.amount*100)) FROM friendly_game_rent_payments r WHERE r.game_id=g.id AND r.pay_status IN('pending','approved')),0))) AS amount FROM friendly_games g WHERE g.id=? AND g.host_pays=0 AND g.booking_total>0 AND g.pricing_version=2 AND g.status IN('open','full')`;
-const rentCardSQL="SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END AS safe FROM kashier_orders WHERE mode='live' AND kind='rent' AND status IN('pending','processing','paid','review_required') AND (target_id=? OR json_extract(CASE WHEN json_valid(details) THEN details ELSE '{}' END,'$.game_id')=?)";
+ coalesce((SELECT sum(round(max(0,min(g.share_price,coalesce(p.share_amount,g.share_price)))*100)) FROM friendly_game_participants p WHERE p.game_id=g.id AND p.is_waitlisted=0 AND p.pay_status IN('pending','approved')),0)
+ -coalesce((SELECT sum(round(max(0,r.amount)*100)) FROM friendly_game_rent_payments r WHERE r.game_id=g.id AND r.pay_status IN('pending','approved')),0))) AS amount FROM friendly_games g WHERE g.id=? AND g.host_pays=0 AND g.booking_total>0 AND g.pricing_version=2 AND g.status IN('open','full')`;
+const rentCardSQL="SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END AS safe FROM kashier_orders WHERE mode='live' AND kind='rent' AND status IN('pending','processing','paid','review_required') AND (target_id=? OR target_id IN(SELECT id FROM friendly_game_rent_payments WHERE game_id=?) OR json_extract(CASE WHEN json_valid(details) THEN details ELSE '{}' END,'$.game_id')=?)";
 export async function nativePayRent(db,bucket,session,input){
  if(!input||!uuid(input.gameId)||!['instapay','e_wallet'].includes(input.paymentMethod)||!clean(input.receiptKey,500)||!Number.isSafeInteger(input.expectedAmountPiastres)||input.expectedAmountPiastres<=0||Object.keys(input).some(k=>!['gameId','paymentMethod','receiptKey','expectedAmountPiastres'].includes(k)))fail('INVALID_BOOKING',400);
  const uid=session.account.id,game=await db.prepare('SELECT * FROM friendly_games WHERE id=?').bind(input.gameId).first();
@@ -251,7 +251,7 @@ export async function nativePayRent(db,bucket,session,input){
  assert(db,"SELECT count(*) FROM friendly_game_participants WHERE id=? AND game_id=? AND member_id=? AND is_waitlisted=0 AND pay_status IN('pending','approved')",member.id,game.id,uid),
  assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM friendly_game_rent_payments WHERE game_id=? AND member_id=? AND pay_status='pending'",game.id,uid),
  assert(db,"SELECT count(*) FROM ("+rentBalanceSQL+") WHERE amount=?",game.id,remaining),
- assert(db,rentCardSQL,game.id,game.id),
+ assert(db,rentCardSQL,game.id,game.id,game.id),
  assert(db,"SELECT count(*) FROM playza_runtime_uploads u JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id WHERE u.object_key=? AND u.owner_id=? AND h.sha256=?",input.receiptKey,uid,meta.sha256),
  db.prepare('INSERT INTO playza_runtime_receipt_claims(object_key,participant_id,user_id) VALUES(?,?,?)').bind(input.receiptKey,id,uid),
  db.prepare("INSERT INTO playza_manual_match_payments(participant_id,game_id,user_id,method,receipt_key,receipt_sha256,amount_piastres,status,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)").bind(id,game.id,uid,input.paymentMethod,input.receiptKey,meta.sha256,remaining,time),
@@ -270,7 +270,7 @@ async function pendingRent(db,bucket,id,verifyFile=true){
  if(!meta.sha256||!claim||claim.user_id!==row.member_id||claim.participant_id!==row.id)fail('RECEIPT_PROVENANCE_REQUIRED');
  const audit=await db.prepare('SELECT * FROM playza_manual_match_payments WHERE participant_id=?').bind(id).first();
  if(audit&&(audit.status!=='pending'||audit.game_id!==row.game_id||audit.user_id!==row.member_id||audit.method!==row.pay_method||audit.receipt_key!==row.pay_receipt_url||audit.receipt_sha256!==meta.sha256||audit.amount_piastres!==total))fail('PAYMENT_RECONCILIATION_REQUIRED');
- const card=await db.prepare(rentCardSQL).bind(id,row.game_id).first();if(card?.safe!==1)fail('CARD_PAYMENT_RECONCILIATION_REQUIRED');
+ const card=await db.prepare(rentCardSQL).bind(id,row.game_id,row.game_id).first();if(card?.safe!==1)fail('CARD_PAYMENT_RECONCILIATION_REQUIRED');
  return {row,meta,total,audit};
 }
 export async function nativeRentList(db,bucket,session){
@@ -286,7 +286,7 @@ async function nativeReviewRent(db,bucket,session,input,reference,reason){
  if(approve&&input.confirmedAmountPiastres!==total)fail('PAYMENT_AMOUNT_MISMATCH');
  const time=now(),commands=[activeSession(db,session,true),
  assert(db,'SELECT count(*) FROM friendly_game_rent_payments WHERE id=? AND game_id=? AND member_id=? AND pay_status=\'pending\' AND pay_method=? AND pay_receipt_url=? AND amount=?',row.id,row.game_id,row.member_id,row.pay_method,row.pay_receipt_url,row.amount),
- assert(db,rentCardSQL,row.id,row.game_id),
+ assert(db,rentCardSQL,row.id,row.game_id,row.game_id),
  assert(db,'SELECT count(*) FROM playza_runtime_uploads u JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id JOIN playza_runtime_receipt_claims c ON c.object_key=u.object_key AND c.user_id=u.owner_id WHERE u.object_key=? AND u.owner_id=? AND h.sha256=? AND c.participant_id=?',row.pay_receipt_url,row.member_id,meta.sha256,row.id)];
  if(approve)commands.push(assert(db,"SELECT count(*) FROM friendly_games WHERE id=? AND status IN('open','full') AND game_date=? AND start_time=? AND host_pays=0",row.game_id,row.game_date,row.start_time));
  if(!audit)commands.push(db.prepare("INSERT INTO playza_manual_match_payments(participant_id,game_id,user_id,method,receipt_key,receipt_sha256,amount_piastres,status,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)").bind(row.id,row.game_id,row.member_id,row.pay_method,row.pay_receipt_url,meta.sha256,total,row.created_at??time));

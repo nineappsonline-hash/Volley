@@ -68,7 +68,7 @@ export async function nativeCreateGame(db,session,input){
  const {venue,n,rental,perPlayer,fullCourt}=await venueQuote(db,input.playgroundId,hours);
  if(sport.toLowerCase()!==venue.sport_name.toLowerCase()||min<n)fail('SPORT_MINIMUM_PLAYERS');
  const start=minute(time),end=start+Math.round(hours*60);if(end>1440)fail('INVALID_GAME_TIME');
- const profile=await db.prepare('SELECT id,name,username,nickname FROM profiles WHERE id=? AND is_active=1').bind(uid).first();if(!profile||!clean(profile.name,200))fail('PROFILE_REQUIRED');
+ const profile=await db.prepare('SELECT id,name,username,nickname FROM profiles WHERE id=?').bind(uid).first();if(!profile||!clean(profile.name,200))fail('PROFILE_REQUIRED');
  const candidates=availableCourts(venue,date,start,end);
  let court=null;for(const c of candidates){const q=await db.prepare(occupancySQL+' AS free').bind(...occupancyArgs(venue.id,date,c,start,end)).first();if(q?.free===1){court=c;break;}}if(!court)fail('COURT_UNAVAILABLE');
  const amount=(hostPays?fullCourt:perPlayer)/100,total=(hostPays?fullCourt:perPlayer*n)/100;
@@ -77,7 +77,7 @@ export async function nativeCreateGame(db,session,input){
  try{await db.batch([sessionGuard(db,session),
  assert(db,'SELECT count(*) FROM venues WHERE id=? AND '+fields.map(f=>f+' IS ?').join(' AND '),venue.id,...fields.map(f=>venue[f])),
  assert(db,'SELECT count(*) FROM sports WHERE id=? AND name=?',venue.sport_id,venue.sport_name),
- assert(db,'SELECT count(*) FROM profiles WHERE id=? AND is_active=1 AND name IS ? AND username IS ? AND nickname IS ?',uid,profile.name,profile.username,profile.nickname),
+ assert(db,'SELECT count(*) FROM profiles WHERE id=? AND name IS ? AND username IS ? AND nickname IS ?',uid,profile.name,profile.username,profile.nickname),
  assert(db,occupancySQL,...occupancyArgs(venue.id,date,court,start,end)),
  assert(db,'SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM friendly_games WHERE invite_code=?',invite),
  db.prepare(`INSERT INTO friendly_games(id,creator_id,creator_name,creator_username,creator_nickname,sport,title,description,area,location,lat,lng,playground_id,court_number,game_date,start_time,max_players,min_players,duration_hours,playground_hourly_rate,share_price,skill_level,is_public,status,created_at,recurrence,invite_code,gender,min_age,max_age,host_pays,host_total,booking_total,owner_rental_total,pricing_version,creation_payment_approved)
