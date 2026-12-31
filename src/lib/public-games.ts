@@ -423,7 +423,7 @@ export async function getPublicGameParticipantNames(gameId: string): Promise<Pub
   const admin = getAdmin();
   if (!admin) return [];
   const { data: game, error: gameError } = await admin.from("friendly_games")
-    .select("id").eq("id", gameId).eq("is_public", true).maybeSingle();
+    .select("id").eq("id", gameId).eq("is_public", true).eq("creation_payment_approved", true).maybeSingle();
   if (gameError || !game) return [];
   const { data, error } = await admin.from("friendly_game_participants")
     .select("id, player_name, is_waitlisted, member_id")
