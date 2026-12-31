@@ -1,3 +1,4 @@
+import {memberRenewals} from './member-renewals.mjs';
 import {academyWorkspace} from './academy-workspace.mjs';
 import {academySettings} from './academy-settings.mjs';
 import {saveTrainingProgram} from './training-admin.mjs';
@@ -9,6 +10,7 @@ import {presentAcademyMedia} from './public-media.mjs';
 const rows=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
 export async function academyMember(db,bucket,session,input){
  const owner=session.account.id;
+ if(['renewal-list','renewal-plans','request-renewal'].includes(input.action))return memberRenewals(db,session,input);
  if(['access','workspace','cash-ledger','checkin','assign-branch','set-staff','member-details','save-lead','renewal-reminder','adjust-membership','resolve-renewal'].includes(input.action))return academyWorkspace(db,session,input);
  if(['branches','venues','save-academy','create-branch','update-branch','delete-branch'].includes(input.action))return academySettings(db,session,input);
  if(input.action==='save-training-program')return saveTrainingProgram(db,session,input);

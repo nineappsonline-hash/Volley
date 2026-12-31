@@ -89,7 +89,9 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
   now pass both structural schemas and actual isolated API. Source notification
   preference filter also preserved for all native inserts. Native finance adjustments, exact academy credit use (no duplicate cash), immutable
   manual refund records with amount/reference guards, training cancellation and verified
-  manual renewal collection pass both structural schemas; actual isolated API pending.
+  manual renewal collection pass both structural schemas and actual isolated API.
+  Member and guardian renewal request/list/plan views use scoped active plan pricing,
+  single pending request and replay; both fixture schemas passed.
   Remaining import, rescheduling and other legacy member functions remain blocked
   rather than writing legacy data.
 

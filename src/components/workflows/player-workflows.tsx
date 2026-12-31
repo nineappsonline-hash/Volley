@@ -4,6 +4,7 @@ import { useTrainingPrograms } from "@/lib/academy-training";
 import { NativeSelect } from "@/components/ui/sorted-options";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,8 @@ import { toast } from "sonner";
 import { formatMoney } from "@/lib/constants";
 const db = () => createClient();
 export function useWorkflowMutation(name: string) {
- const cache=useQueryClient();
- return useMutation({mutationFn:async(params:Record<string,unknown>)=>{const {data,error}=await db().rpc(name,params);if(error)throw error;return data;},onSuccess:()=>{cache.invalidateQueries();toast.success("✓");},onError:(e)=>toast.error(e.message)});
+ const cache=useQueryClient();const cloudflare=useCloudflareApplication();
+ return useMutation({mutationFn:async(params:Record<string,unknown>)=>{if(cloudflare){const input=name==='request_training_renewal'?{action:'request-renewal',memberId:params.p_member,planId:params.p_plan}:name==='resolve_training_renewal'?{action:'resolve-renewal',id:params.p_id,status:params.p_status,method:params.p_method,confirmed:params.p_status==='completed'}:null;if(!input)throw new Error('This operation is not migrated yet');return applicationRequest('/api/cloudflare/account/academy-member',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});}const {data,error}=await db().rpc(name,params);if(error)throw error;return data;},onSuccess:()=>{cache.invalidateQueries();toast.success("✓");},onError:(e)=>toast.error(e.message)});
 }
 export function TrainingGoals({memberId,canEdit=false,ownGoals=false}:{memberId:string;canEdit?:boolean;ownGoals?:boolean}) {
  const {lang}=useI18n();const ar=lang==='ar';const [title,setTitle]=useState('');const [notes,setNotes]=useState('');const [date,setDate]=useState('');
@@ -28,9 +29,9 @@ export function TrainingGoals({memberId,canEdit=false,ownGoals=false}:{memberId:
  </QueryState>{canEdit&&<form className="space-y-3 border-t pt-4" onSubmit={async e=>{e.preventDefault();try{await save.mutateAsync({p_member:memberId,p_title:title,p_notes:notes,p_target:date||null,p_progress:0});setTitle('');setNotes('');setDate('');}catch{}}}><label className="block text-sm">{ar?'هدف جديد':'New goal'}<Input required maxLength={160} value={title} onChange={e=>setTitle(e.target.value)}/></label><label className="block text-sm">{ar?'ملاحظات وخطوات عملية':'Notes and action steps'}<Input maxLength={2000} value={notes} onChange={e=>setNotes(e.target.value)}/></label><label className="block text-sm">{ar?'التاريخ المستهدف':'Target date'}<Input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><Button disabled={save.isPending}>{ar?'أضف الهدف':'Add goal'}</Button></form>}</CardContent></Card>;
 }
 export function TrainingRenewal({memberId,academyId,admin=false}:{memberId?:string;academyId?:string|null;admin?:boolean}) {
- const {lang}=useI18n();const ar=lang==='ar';const [plan,setPlan]=useState('');const [method,setMethod]=useState('cash');
- const query=useQuery({queryKey:['renewals',memberId,admin],queryFn:async()=>{let q=db().from('renewal_requests').select('*').order('created_at',{ascending:false});if(memberId)q=q.eq('member_id',memberId);const {data,error}=await q;if(error)throw error;return data;}});
- const plans=useQuery({queryKey:['renewal-plans',academyId],enabled:!!academyId&&!admin,queryFn:async()=>{const {data,error}=await db().from('membership_plans').select('id,name,price,sessions_count').eq('academy_id',academyId!).eq('is_active',true).not('price','is',null);if(error)throw error;return data;}});
+ const {lang}=useI18n();const ar=lang==='ar';const cloudflare=useCloudflareApplication();const [plan,setPlan]=useState('');const [method,setMethod]=useState('cash');
+ const query=useQuery({queryKey:['renewals',memberId,admin],queryFn:async()=>{if(cloudflare)return (await applicationRequest<{rows:{id:string;member_id:string;plan_name:string;sessions:number;amount:number;status:string}[]}>('/api/cloudflare/account/academy-member',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'renewal-list',memberId,admin})})).rows;let q=db().from('renewal_requests').select('*').order('created_at',{ascending:false});if(memberId)q=q.eq('member_id',memberId);const {data,error}=await q;if(error)throw error;return data;}});
+ const plans=useQuery({queryKey:['renewal-plans',academyId],enabled:!!academyId&&!admin,queryFn:async()=>{if(cloudflare)return (await applicationRequest<{rows:{id:string;name:string;price:number;sessions_count:number}[]}>('/api/cloudflare/account/academy-member',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'renewal-plans',memberId,academyId})})).rows;const {data,error}=await db().from('membership_plans').select('id,name,price,sessions_count').eq('academy_id',academyId!).eq('is_active',true).not('price','is',null);if(error)throw error;return data;}});
  const programs=useTrainingPrograms(academyId ?? undefined);
  const [program,setProgram]=useState('');
  const request=useWorkflowMutation('request_training_renewal');const resolve=useWorkflowMutation('resolve_training_renewal');
