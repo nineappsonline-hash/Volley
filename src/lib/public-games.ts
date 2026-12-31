@@ -3,6 +3,7 @@ import { cache } from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { gameIsJoinable } from "@/lib/seo-eligibility";
+import { loadParticipantAvatars, publicParticipant, type ParticipantIdentity, type PublicGameParticipant } from "@/lib/games/participant-avatars";
 
 /**
  * Server-only public reads for the SEO landing pages (/games, /tournaments).
@@ -249,7 +250,7 @@ export type SharedGameMeta = {
   photos: string[] | null;
   lat: number | null;
   lng: number | null;
-  participants: { id: string; player_name: string; is_waitlisted: boolean; pay_status?: string }[];
+  participants: PublicGameParticipant[];
 };
 
 export async function getGameByInviteCode(code: string): Promise<SharedGameMeta | null> {
@@ -263,7 +264,7 @@ export async function getGameByInviteCode(code: string): Promise<SharedGameMeta 
         `id, title, description, sport, gender, area, location, lat, lng, game_date, start_time, duration_hours,
          max_players, status, share_price, host_pays, host_total, booking_total, is_public, creator_name,
          playground:venues(name, area, governorate, location_link, cover_url, photos),
-         participants:friendly_game_participants(id, player_name, is_waitlisted,pay_status)`
+         participants:friendly_game_participants(id, player_name, is_waitlisted,pay_status,member_id)`
       )
       .eq("invite_code", code.trim().toUpperCase())
       .neq("status", "cancelled")
@@ -271,10 +272,12 @@ export async function getGameByInviteCode(code: string): Promise<SharedGameMeta 
       .single();
     if (error || !data) return null;
     const row = data as unknown as {
-      participants?: SharedGameMeta["participants"] | null;
+      participants?: (ParticipantIdentity & { pay_status: string })[] | null;
       playground?: PublicGame["playground"] | NonNullable<PublicGame["playground"]>[];
     };
     const playground = Array.isArray(row.playground) ? row.playground[0] ?? null : row.playground;
+    const confirmed = (row.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved");
+    const avatars = await loadParticipantAvatars(admin, confirmed);
     const meta: SharedGameMeta = {
       location_link: playground?.location_link ?? null,
       cover_url: playground?.cover_url ?? null,
@@ -294,8 +297,8 @@ export async function getGameByInviteCode(code: string): Promise<SharedGameMeta 
       start_time: data.start_time,
       duration_hours: data.duration_hours,
       max_players: data.max_players,
-      joined: (row.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved").length,
-      participants: (row.participants ?? []).filter(p=>p.pay_status==="approved").map(({pay_status,...participant})=>participant),
+      joined: confirmed.length,
+      participants: confirmed.map(p => publicParticipant(p, avatars)),
       share_price: data.share_price,
       host_pays: data.host_pays,
       host_total: data.host_total,
@@ -413,18 +416,21 @@ export async function getPublicTournamentSports(): Promise<string[]> {
   }
 }
 
-/** Public game roster: confirmed player display names only; no contact details. */
-export async function getPublicGameParticipantNames(gameId: string): Promise<{ id: string; player_name: string; is_waitlisted: boolean }[]> {
+/** Public game roster: confirmed player display names and avatars only; no contact details or account IDs. */
+export async function getPublicGameParticipantNames(gameId: string): Promise<PublicGameParticipant[]> {
+  noStore();
   if (!/^[0-9a-f-]{36}$/i.test(gameId)) return [];
   const admin = getAdmin();
   if (!admin) return [];
   const { data: game, error: gameError } = await admin.from("friendly_games")
-    .select("id").eq("id", gameId).eq("is_public", true).maybeSingle();
+    .select("id").eq("id", gameId).eq("is_public", true).eq("creation_payment_approved", true).maybeSingle();
   if (gameError || !game) return [];
   const { data, error } = await admin.from("friendly_game_participants")
-    .select("id, player_name, is_waitlisted")
+    .select("id, player_name, is_waitlisted, member_id")
     .eq("game_id", gameId).eq("pay_status", "approved").eq("is_waitlisted", false)
     .order("player_name").limit(100);
   if (error) return [];
-  return (data ?? []).map(p => ({ id: p.id, player_name: p.player_name, is_waitlisted: false }));
+  const confirmed = (data ?? []) as ParticipantIdentity[];
+  const avatars = await loadParticipantAvatars(admin, confirmed);
+  return confirmed.map(p => publicParticipant(p, avatars));
 }

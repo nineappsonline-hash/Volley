@@ -11,6 +11,7 @@ import { TrainingGoals, TrainingRenewal } from "@/components/workflows/player-wo
 import { useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Building2,
@@ -290,6 +291,7 @@ function AcademyProfile({ serverProfile }: { serverProfile: Profile }) {
 }
 
 function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
+  const router = useRouter();
   const { t, lang, locale } = useI18n();
   const { data: profile } = useProfile(serverProfile.id);
   const p = profile ?? serverProfile;
@@ -434,6 +436,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
       if (error) throw error;
       uploaded = true;
       await updateProfile.mutateAsync({ id: p.id, avatar_url: path, avatar_is_custom: true });
+      router.refresh(); // Clear any cached server-rendered game rosters after the avatar changes.
       setCropFile(null);
       toast.success(t("profile_saved"));
       if (p.avatar_url?.startsWith(`${p.id}/`)) {
@@ -452,6 +455,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
     setAvatarPickerOpen(false);
     try {
       await updateProfile.mutateAsync({ id: p.id, avatar_id: avatarDraft, avatar_url: null, avatar_is_custom: true });
+      router.refresh();
       toast.success(t("profile_saved"));
     } catch {
       toast.error(t("common_error"));

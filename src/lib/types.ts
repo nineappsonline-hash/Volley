@@ -1132,9 +1132,11 @@ export interface FriendlyGameParticipant {
   game_id: string;
   member_id: string;
   role: "organizer" | "player";
-  // Display name snapshotted at join time (nickname → name); renders without
-  // a profile lookup so rosters work across academies.
+  // Display name snapshotted at join time (nickname → name); avatars are
+  // hydrated from the current profile when rendering the confirmed roster.
   player_name: string;
+  avatar_url?: string | null;
+  avatar_id?: string | null;
   is_waitlisted: boolean;
   joined_at: string;
   share_amount: number | null;
