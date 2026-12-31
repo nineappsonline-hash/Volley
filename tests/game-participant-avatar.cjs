@@ -38,7 +38,11 @@ const querySource = read("src/lib/queries.ts");
 let lastQuery;
 const queryKeys = {myGameParticipants:["my-game-participants"], friendlyGames:["friendly-games"], communityMembers:["community-members"]};
 const supabase = () => ({
+  auth:{ getUser:async()=>({data:{user:{id:player.member_id}}}) },
+  rpc:async()=>({data:null,error:null}),
   from(table) {
+    if(table==="blocks") return {select(){return this;},async eq(){return {data:[],error:null};}};
+    if(table==="friendly_games") return {select(){return this;},neq(){return this;},gte(){return this;},order(){return this;},async limit(){return {data:[{id:"game",creator_id:"organizer",participants:[{...player,pay_status:"approved"},{...guest,pay_status:"approved"},{id:"hidden-pending",member_id:"pending-account",player_name:"Pending",is_waitlisted:false,pay_status:"pending"}]}],error:null};}};
     if (table !== "friendly_game_participants") return profileReader.from(table);
     return {
       select(columns) {
@@ -63,7 +67,7 @@ const pubDb = {from(table){
 const publicApi={};
 new Function("exports","getAdmin","noStore","loadParticipantAvatars","publicParticipant",transpile(decl(pubSource,"getPublicGameParticipantNames")))(publicApi,()=>pubDb,()=>noStore++,helpers.loadParticipantAvatars,helpers.publicParticipant);
 const rosterApi={};
-new Function("exports","useQuery","queryKeys","supabase","loadParticipantAvatars","avatarForParticipant",transpile(decl(querySource,"useUpcomingGameParticipants")))(rosterApi, options=>(lastQuery=options),queryKeys,supabase,helpers.loadParticipantAvatars,helpers.avatarForParticipant);
+for (const hook of ["useUpcomingGameParticipants","useFriendlyGames"]) new Function("exports","useQuery","queryKeys","supabase","loadParticipantAvatars","avatarForParticipant",transpile(decl(querySource,hook)))(rosterApi, options=>(lastQuery=options),queryKeys,supabase,helpers.loadParticipantAvatars,helpers.avatarForParticipant);
 const component = load(read("src/components/games/game-participant-names.tsx"), {
   "@/lib/queries": {useUpcomingGameParticipants:()=>({data:[]})},
   "@/lib/supabase/client": {createClient:()=>({})},
@@ -95,6 +99,17 @@ const component = load(read("src/components/games/game-participant-names.tsx"), 
   current={...current,avatar_id:"char-15",avatar_url:null};
   assert.equal((await lastQuery.queryFn())[0].avatar_id,"char-15");
   assert.equal((await lastQuery.queryFn())[1].avatar_url,null);
+  rosterApi.useFriendlyGames();
+  assert.equal(lastQuery.refetchOnMount,"always");
+  let listed=await lastQuery.queryFn();
+  assert.equal(listed[0].participants_count,2);
+  assert.equal(listed[0].participants[0].avatar_id,"char-15");
+  assert.equal(listed[0].participants[1].avatar_url,null);
+  assert.equal(listed[0].participants[2].avatar_url,null);
+  assert.ok(selects.every(s=>!s.ids.includes("pending-account")));
+  current={...current,avatar_id:"char-20"};
+  listed=await lastQuery.queryFn();
+  assert.equal(listed[0].participants[0].avatar_id,"char-20");
   const update=decl(querySource,"useUpdateOwnProfile");
   assert.match(update,/invalidateQueries\(\{ queryKey: queryKeys\.friendlyGames \}\)/);
   assert.match(update,/invalidateQueries\(\{ queryKey: queryKeys\.myGameParticipants \}\)/);
