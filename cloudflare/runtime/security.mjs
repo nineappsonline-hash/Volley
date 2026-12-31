@@ -28,10 +28,10 @@ export async function boundedBytes(request, maxBytes) {
   for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.length;}
   return result;
 }
-export async function readJson(request) {
+export async function readJson(request,maxBytes=32768) {
   if(!request.headers.get('content-type')?.startsWith('application/json'))throw new ApiError(415,'JSON_REQUIRED');
   let value;
-  try { value=JSON.parse(new TextDecoder().decode(await boundedBytes(request,32768))); }
+  try { value=JSON.parse(new TextDecoder().decode(await boundedBytes(request,maxBytes))); }
   catch(error){if(error instanceof ApiError)throw error;throw new ApiError(400,'INVALID_JSON');}
   if(!value || Array.isArray(value) || typeof value!=='object')throw new ApiError(400,'INVALID_JSON');
   return value;

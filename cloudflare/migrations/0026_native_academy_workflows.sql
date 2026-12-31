@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS playza_native_academy_workflow_requests(request_id TEXT PRIMARY KEY,academy_id TEXT NOT NULL,actor_id TEXT NOT NULL,kind TEXT NOT NULL,input_hash TEXT NOT NULL,result TEXT NOT NULL,created_at TEXT NOT NULL);

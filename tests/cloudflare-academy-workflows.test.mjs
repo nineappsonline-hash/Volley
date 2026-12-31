@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import worker from '../cloudflare/auth-preview-worker.mjs';
+import {TestD1,TestR2,TEST_KEY,seedAccount,seedGame} from './helpers/runtime-db.mjs';
+import {issueSession} from '../cloudflare/runtime/auth.mjs';
+const id=()=>crypto.randomUUID(),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const plus=n=>new Date(Date.parse(today+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+test('academy reschedule preserves payment and member credits, protects attendance, court and term; roster preview and commit are scoped, deduped and replay-safe',async()=>{
+ const db=new TestD1(),env={PLAYZA_DB:db,PLAYZA_FILES:new TestR2(),RUNTIME_SERVICE_KEY:TEST_KEY};
+ try{
+ for(const m of ['0021_native_academy_workspace.sql','0026_native_academy_workflows.sql'])db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+m,import.meta.url),'utf8'));
+ const [a,other,branch,sport,venue,program,booking]=Array.from({length:7},id);
+ await db.prepare("INSERT INTO academies(id,name,slug,is_public) VALUES(?,'QA','qa',1),(?,'Other','other',1)").bind(a,other).run();
+ await db.prepare("INSERT INTO academy_branches(id,academy_id,name,is_main) VALUES(?,?,'Main',1)").bind(branch,a).run();
+ await db.prepare("INSERT INTO sports(id,academy_id,name) VALUES(?,?,'Volleyball')").bind(sport,a).run();
+ await db.prepare("INSERT INTO venues(id,academy_id,name,approval_status,court_count,working_hours,unavailable_slots,blocked_dates,court_availability) VALUES(?,?,'Court','approved',1,'[]','[]','[]','[]')").bind(venue,a).run();
+ const schedule=JSON.stringify(Array.from({length:7},(_,weekday)=>({weekday,start:'18:00',end:'19:00'})));
+ await db.prepare("INSERT INTO academy_training_programs(id,academy_id,sport_id,venue_id,name,active,branch_id,schedule,capacity,monthly_sessions,monthly_price,trial_price,gender) VALUES(?,?,?,?,'Group',1,?,?,2,4,400,100,'mixed')").bind(program,a,sport,venue,branch,schedule).run();
+ const [owner,member,coach,outsider]=await Promise.all(Array.from({length:4},()=>seedAccount(db)));
+ for(const [x,aid,role] of [[owner,a,'admin'],[member,a,'member'],[coach,a,'member'],[outsider,other,'admin']])await db.prepare('UPDATE profiles SET academy_id=?,role=?,is_active=1,subscription_sessions=8 WHERE id=?').bind(aid,role,x.id).run();
+ await db.prepare("INSERT INTO academy_staff(academy_id,profile_id,role,active) VALUES(?,?,'coach',1)").bind(a,coach.id).run();
+ await db.prepare("INSERT INTO academy_training_bookings(id,program_id,member_id,kind,amount,status,details,registered_on,expires_on) VALUES(?,?,?,'monthly',400,'approved','{\"keep\":true}',?,?)").bind(booking,program,member.id,today,plus(10)).run();
+ for(const d of [plus(1),plus(2)])await db.prepare("INSERT INTO academy_training_booking_sessions(booking_id,program_id,session_date,starts_at,ends_at,court_number) VALUES(?,?,?,'18:00:00','19:00:00',1)").bind(booking,program,d).run();
+ await db.prepare("INSERT INTO academy_booking_checkins(booking_id,session_date,starts_at,is_present,marked_by) VALUES(?,?,'18:00:00',1,?)").bind(booking,plus(1),coach.id).run();
+ await seedGame(db,{creator_id:member.id,playground_id:venue,game_date:plus(4),start_time:'18:00:00',court_number:1,duration_hours:1});
+ const [os,ms,cs,xs]=await Promise.all([owner,member,coach,outsider].map(x=>issueSession(db,{userId:x.id,verifiedHash:x.encrypted_password})));
+ const req=(s,input)=>worker.fetch(new Request('https://test.invalid/account/academy-member',{method:'POST',headers:{'x-playza-service-key':TEST_KEY,'x-playza-session':s.token,'content-type':'application/json'},body:JSON.stringify(input)}),env);
+ const read=async(r,status=200)=>{assert.equal(r.status,status,await r.clone().text());return r.json()};
+ const move={action:'reschedule-booking',bookingId:booking,oldDate:plus(2),oldTime:'18:00',date:plus(3),time:'18:00',reason:'QA makeup',requestId:id()};
+ await read(await req(ms,move),403);await read(await req(cs,move),403);await read(await req(xs,move),403);
+ await read(await req(os,{...move,oldDate:plus(1)}),409);await read(await req(os,{...move,date:plus(4)}),409);await read(await req(os,{...move,date:plus(11)}),409);
+ const result=await read(await req(os,move));assert.equal(result.session.session_date,plus(3));assert.ok((await read(await req(os,move))).replayed);await read(await req(os,{...move,reason:'changed'}),409);
+ const b=await db.prepare('SELECT * FROM academy_training_bookings WHERE id=?').bind(booking).first();assert.equal(b.amount,400);assert.equal(b.status,'approved');assert.equal(JSON.parse(b.details).keep,true);assert.deepEqual(JSON.parse(b.details).sessions.map(x=>x.session_date),[plus(1),plus(3)]);
+ assert.equal((await db.prepare('SELECT subscription_sessions FROM profiles WHERE id=?').bind(member.id).first()).subscription_sessions,8);
+ assert.equal((await db.prepare("SELECT count(*) n FROM academy_member_ledger WHERE booking_id=? AND kind='reschedule'").bind(booking).first()).n,1);
+ const roster={action:'import-roster',rows:[{name:'New member',email:'new@example.test',phone:'123',branch:'Main'},{name:'Duplicate',email:'NEW@example.test'},{name:'Missing branch',branch:'Unknown'},{name:'Existing',email:member.email}],commit:false,requestId:id()};
+ await read(await req(cs,roster),403);await read(await req(ms,roster),403);
+ const preview=await read(await req(os,roster));assert.deepEqual(preview.rows.map(x=>x.status),['ready','error','error','error']);
+ assert.equal((await db.prepare("SELECT count(*) n FROM profiles WHERE name='New member'").first()).n,0);
+ const imported=await read(await req(os,{...roster,commit:true}));assert.deepEqual(imported.rows.map(x=>x.status),['imported','error','error','error']);
+ const uid=imported.rows[0].member_id,p=await db.prepare('SELECT * FROM profiles WHERE id=?').bind(uid).first();assert.equal(p.email,null);assert.equal(p.branch_id,branch);assert.equal(p.community_visible,0);assert.equal((await db.prepare('SELECT contact_email FROM academy_member_details WHERE member_id=?').bind(uid).first()).contact_email,'new@example.test');assert.equal(await db.prepare('SELECT id FROM _playza_auth_users WHERE id=?').bind(uid).first(),null);
+ assert.deepEqual(await read(await req(os,{...roster,commit:true})),imported);await read(await req(os,{...roster,commit:true,rows:[{name:'Different'}]}),409);
+ const large={action:'import-roster',rows:Array.from({length:500},(_,i)=>({name:'Imported '+i,email:'large'+i+'@example.test',phone:'ext'+i,branch:'Main'})),commit:true,requestId:id()};
+ const larged=await read(await req(os,large));assert.equal(larged.rows.filter(x=>x.status==='imported').length,500);
+ const view=await read(await req(os,{action:'workspace'}));assert.ok(view.members.length>500);
+ }finally{db.close()}
+});

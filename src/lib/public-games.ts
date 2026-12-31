@@ -75,7 +75,7 @@ export type PublicGameDetail = PublicGame & {
 export const getPublicGame = cache(async (id: string): Promise<PublicGameDetail | null> => {
   noStore();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
-  if(applicationPreviewEnabled())return (await nativeGameQuery<{game:PublicGameDetail|null}>({action:"detail",gameId:id},{game:null})).game;
+  if(applicationPreviewEnabled())return (await strictNativeGameQuery<{game:PublicGameDetail|null}>({action:"detail",gameId:id})).game;
   const admin = getAdmin();
   if (!admin) return null;
   const { data, error } = await admin.from("friendly_games").select(

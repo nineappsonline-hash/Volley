@@ -22,7 +22,7 @@ export async function generateMetadata({
   const { id } = await params;
   const venue = await getPublicPlayground(id);
 
-  if (!venue) return { title: "Playground" };
+  if (!venue) notFound();
 
   const place = [venue.area, venue.governorate, venue.country]
     .filter(Boolean)

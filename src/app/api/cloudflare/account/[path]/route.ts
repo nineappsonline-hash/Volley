@@ -15,7 +15,7 @@ async function handle(request:NextRequest,{params}:{params:{path:string}}){try{
  if(request.method!=='GET')requireSameOrigin(request);
  const readPost=['notifications','username'].includes(params.path);
  const receipt=params.path==='match-receipt';
- const body=request.method!=='GET'&&!receipt?await readJson(request):params.path==='notifications'?{limit:Number(request.nextUrl.searchParams.get('limit')??30)}:params.path==='username'?{username:request.nextUrl.searchParams.get('username')}:undefined;
+ const body=request.method!=='GET'&&!receipt?await readJson(request,params.path==='academy-member'?512*1024:32768):params.path==='notifications'?{limit:Number(request.nextUrl.searchParams.get('limit')??30)}:params.path==='username'?{username:request.nextUrl.searchParams.get('username')}:undefined;
  const response=await migratedAuthFetch('/account/'+params.path,{token,method:readPost?'POST':request.method,...(body?{body}:{}),...(receipt&&request.method==='PUT'?{binary:await boundedBytes(request,5*1024*1024),contentType:request.headers.get('content-type')??'application/octet-stream'}:{}),...(receipt&&request.method==='GET'?{query:'?key='+encodeURIComponent(request.nextUrl.searchParams.get('key')??'')}:{})});
  if(receipt&&request.method==='GET'&&response.ok){const headers=new Headers({'cache-control':'private, no-store','x-content-type-options':'nosniff'});for(const h of ['content-type','content-disposition'])if(response.headers.has(h))headers.set(h,response.headers.get(h)!);return new NextResponse(response.body,{status:response.status,headers});}
  return NextResponse.json(await response.json(),{status:response.status,headers:{'cache-control':'no-store'}});

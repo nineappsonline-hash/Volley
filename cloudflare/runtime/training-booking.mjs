@@ -24,7 +24,7 @@ function sameProfile(p,program,today){
 }
 const overlapQuery=`SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM academy_training_bookings b WHERE b.program_id=? AND b.member_id=? AND b.expires_on>? AND ${bookingActive}
  AND (b.kind='monthly' OR ?='monthly' OR EXISTS(SELECT 1 FROM academy_training_booking_sessions bs WHERE bs.booking_id=b.id AND bs.session_date=? AND substr(bs.starts_at,1,5)=?))) THEN 1 ELSE 0 END`;
-function slotGuard(db,p,s){
+export function slotGuard(db,p,s){
  const day=s.session_date,court=s.court,start=min(s.starts_at),end=min(s.ends_at);
  return assert(db,`SELECT CASE WHEN
  NOT EXISTS(SELECT 1 FROM friendly_games f WHERE f.playground_id=? AND f.game_date=? AND coalesce(f.status,'')<>'cancelled' AND coalesce(f.court_number,1)=? AND ${clash('f.start_time','coalesce(f.duration_hours,1)*60')})

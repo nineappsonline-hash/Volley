@@ -141,3 +141,20 @@ switch the live domain. Deployment remains GitHub → Cloudflare Builds.
    do not automatically roll back after successful live writes unless new writes
    are safely reconciled. Record source/target versions and reversible routing
    change, verify domain, auth, catalog, bookings and worker error metrics.
+
+- Venue signup and review: isolated web/API/R2 actual checks passed for guest
+  draft isolation, owner pending registration, administrator review and
+  correction, pool ownership assignment after approval, public photo exact
+  bytes, and blocked-date conflict against a synthetic booked court.
+- Native sitemap: real-data private snapshot counts match public legacy
+  (2 academy, 6 court, 48 game URLs). Isolated candidate sitemap exact D1
+  sets: 2 academy, 5 court, 6 game URLs. Public academy/court/historical match
+  had substantive HTML and canonical URLs; private match returned 404.
+  Missing court initially rendered HTTP 200 with noindex; metadata now throws
+  notFound for missing court/academy and native game runtime errors propagate.
+  Recheck on this exact candidate build.
+- Native roster preview/commit and booking reschedule: role scopes, optimistic
+  invariant guards in atomic D1 batches, exact replay hashes, no authentication
+  account created for imported contact-only records, no financial change for
+  rescheduled booking. Both synthetic schema tests including 500-row import
+  passed. Actual isolated web/API retest required.

@@ -42,7 +42,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const academy=applicationPreviewEnabled()?(await nativeAcademy(slug))?.academy:(await createAdminClient().from("academies").select("name, description, country, governorate, area, cover_url, is_public").eq("slug",slug).eq("is_public",true).single()).data;
 
-  if (!academy) return { title: "Academy" };
+  if (!academy) notFound();
 
   const place = [academy.area, academy.governorate, academy.country]
     .filter(Boolean)
