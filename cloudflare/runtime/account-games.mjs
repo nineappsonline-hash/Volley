@@ -24,6 +24,6 @@ export async function accountGames(db,session,signingKey,bucket){
  const counts=new Map(results[2].results.map(r=>[r.game_id,r]));
  const games=await Promise.all(results[0].results.map(async row=>{const {venue_json,...game}=row;const venue=JSON.parse(venue_json);try{venue.photos=typeof venue.photos==='string'?JSON.parse(venue.photos):venue.photos;}catch{venue.photos=[];}
   const count=counts.get(game.id),participants=results[1].results.filter(p=>p.game_id===game.id).map(p=>({...p,is_waitlisted:!!p.is_waitlisted,kickoff_remind_opt_in:!!p.kickoff_remind_opt_in}));
-  return {...game,is_public:!!game.is_public,host_pays:!!game.host_pays,creation_payment_approved:!!game.creation_payment_approved,playground:game.playground_id?await presentVenueMedia(venue,bucket,mediaCache):null,participants,confirmed_roster:sanitizedRosters.get(game.id)??[],participants_count:count?.participants_count??0,waitlist_count:count?.waitlist_count??0,rent_payments:[]};}));
+  return {...game,is_public:!!game.is_public,host_pays:!!game.host_pays,creation_payment_approved:!!game.creation_payment_approved,playground:game.playground_id?await presentVenueMedia(venue,db,bucket,mediaCache):null,participants,confirmed_roster:sanitizedRosters.get(game.id)??[],participants_count:count?.participants_count??0,waitlist_count:count?.waitlist_count??0,rent_payments:[]};}));
  return {games,upcoming:games.flatMap(game=>game.participants.filter(p=>p.member_id===userId&&p.pay_status==='approved').map(p=>({id:p.id,is_waitlisted:p.is_waitlisted,pay_status:p.pay_status,game})))};
 }

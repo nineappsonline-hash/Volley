@@ -11,10 +11,10 @@ const VENUE=`json_object('id',v.id,'name',v.name,'area',v.area,'governorate',v.g
 const JOINED="(SELECT count(*) FROM friendly_game_participants p WHERE p.game_id=g.id AND p.pay_status='approved' AND p.is_waitlisted=0)";
 const BASE=`SELECT ${FIELDS},CASE WHEN v.id IS NULL THEN NULL ELSE ${VENUE} END venue_json,${JOINED} joined FROM friendly_games g LEFT JOIN venues v ON v.id=g.playground_id`;
 const todayCairo=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-async function gameJson(row,bucket,cache){
+async function gameJson(row,db,bucket,cache){
  if(!row)return null;const {venue_json,...game}=row,venue=venue_json?JSON.parse(venue_json):null;
  if(venue&&typeof venue.photos==='string'){try{venue.photos=JSON.parse(venue.photos);}catch{venue.photos=[];}}
- return {...game,host_pays:!!game.host_pays,playground:venue?await presentVenueMedia(venue,bucket,cache):null,joined:Number(game.joined??0)};
+ return {...game,host_pays:!!game.host_pays,playground:venue?await presentVenueMedia(venue,db,bucket,cache):null,joined:Number(game.joined??0)};
 }
 function isFuture(game){try{return cairoStart(game.game_date,game.start_time)>Date.now()&&['open','full'].includes(game.status);}catch{return false;}}
 function limit(input,max=100){return Number.isInteger(input)&&input>0?Math.min(input,max):max;}
@@ -26,7 +26,7 @@ export async function publicGamesQuery(db,input,signingKey,bucket){
   if(!uuid(input.gameId))throw new ApiError(400,'INVALID_GAME');
   if(input.action==='detail'){
    const row=await db.prepare(BASE+' WHERE g.id=? AND '+PUBLISHED+' LIMIT 1').bind(input.gameId).first();
-   return {game:await gameJson(row,bucket,mediaCache)};
+   return {game:await gameJson(row,db,bucket,mediaCache)};
   }
   const row=await db.prepare('SELECT g.id FROM friendly_games g WHERE g.id=? AND '+PUBLISHED+' LIMIT 1').bind(input.gameId).first();
   return {participants:row?await confirmedRoster(db,row.id,signingKey):[]};
@@ -38,7 +38,7 @@ export async function publicGamesQuery(db,input,signingKey,bucket){
   // invite codes, private account identities or payment information.
   const row=await db.prepare(BASE.replace('SELECT ','SELECT g.is_public,g.lat,g.lng,')+" WHERE upper(g.invite_code)=? AND g.status<>'cancelled' AND g.creation_payment_approved=1 AND "+ACTIVE_SQL+' LIMIT 1').bind(code).first();
   if(!row)return {game:null};
-  const game=await gameJson(row,bucket,mediaCache),{playground,...fields}=game;
+  const game=await gameJson(row,db,bucket,mediaCache),{playground,...fields}=game;
   return {game:{...fields,is_public:!!row.is_public,governorate:playground?.governorate??null,location_link:playground?.location_link??null,cover_url:playground?.cover_url??null,photos:playground?.photos??null,
    map_label:[playground?.name,playground?.area??game.area,playground?.governorate].filter(Boolean).join(', ')||game.location||game.area||game.title,
    participants:await confirmedRoster(db,game.id,signingKey)}};
@@ -74,7 +74,7 @@ export async function publicGamesQuery(db,input,signingKey,bucket){
   const recent=input.action==='recent';
   const query=BASE+' WHERE '+PUBLISHED+(recent?" AND g.status<>'cancelled' AND g.game_date<=?":" AND g.status IN ('open','full') AND g.game_date>=?")+(sport?' AND lower(g.sport)=?':'')+' ORDER BY g.game_date '+(recent?'DESC':'ASC')+',g.start_time '+(recent?'DESC':'ASC')+',g.id LIMIT ?';
   const rows=await db.prepare(query).bind(todayCairo(),...(sport?[sport]:[]),recent?150:Math.min(100,limit(input.limit))).all();
-  const games=(await Promise.all(rows.results.map(row=>gameJson(row,bucket,mediaCache)))).filter(g=>recent?!isFuture(g):isFuture(g));
+  const games=(await Promise.all(rows.results.map(row=>gameJson(row,db,bucket,mediaCache)))).filter(g=>recent?!isFuture(g):isFuture(g));
   return {games:games.slice(0,limit(input.limit,recent?30:100))};
  }
  throw new ApiError(400,'INVALID_PUBLIC_GAME_QUERY');

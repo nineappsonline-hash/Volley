@@ -13,11 +13,11 @@ export async function publicCatalog(db,view,bucket) {
  if(!sql)return null;
  const result=await db.prepare(sql).all();
  return {rows:await Promise.all(result.results.map(async row=> {
-  if(view==='academies')return presentAcademyMedia(row,bucket,mediaCache);
+  if(view==='academies')return presentAcademyMedia(row,db,bucket,mediaCache);
   if(view!=='venues')return row;
   for(const key of ['photos','working_hours','unavailable_slots','blocked_dates','court_availability']){
    if(typeof row[key]==='string'){try{row[key]=JSON.parse(row[key]);}catch{row[key]=[];}}
   }
-  return presentVenueMedia(row,bucket,mediaCache);
+  return presentVenueMedia(row,db,bucket,mediaCache);
  }))};
 }
