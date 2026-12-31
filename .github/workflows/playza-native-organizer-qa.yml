@@ -1,0 +1,21 @@
+name: Playza native organizer and rent QA
+on:
+  push:
+    branches: ['feature/cloudflare-native-organizer-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/cloudflare-*.test.mjs
+      - run: PLAYZA_TEST_SCHEMA=current node --test tests/cloudflare-organizer.test.mjs
+      - run: npm run typecheck

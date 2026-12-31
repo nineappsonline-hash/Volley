@@ -80,10 +80,12 @@ async function group(db,pid){
  if(guests.results.length>20||guests.results.some(p=>p.game_id!==root.game_id||p.member_id!==null))fail('AMBIGUOUS_GROUP');
  return {root,game,rows:[root,...guests.results]};
 }
+const organizerPayment=(root,game,rows)=>root.role==='organizer'&&root.member_id===game.creator_id&&rows.length===1&&piastres(root.share_amount)===piastres(game.host_pays?game.host_total:game.share_price);
 async function pendingPayment(db,bucket,pid,verifyFile=true){
  const result=await group(db,pid),{root,game,rows}=result;
- if(!uuid(root.member_id)||root.role!=='player'||root.sponsor_participant_id!==null||root.is_waitlisted!==0||root.pay_status!=='pending'||!['instapay','e_wallet'].includes(root.pay_method)||!clean(root.pay_receipt_url,500)||game.host_pays!==0)fail('NOT_PENDING_SHARE_PAYMENT');
- const share=piastres(root.share_amount);if(share<=0||rows.some(p=>p.role!=='player'||p.pay_status!=='pending'||p.pay_method!==root.pay_method||p.pay_receipt_url!==root.pay_receipt_url||p.is_waitlisted!==0||piastres(p.share_amount)!==share))fail('AMBIGUOUS_GROUP');
+ const organizer=organizerPayment(root,game,rows);
+ if(!uuid(root.member_id)||(!organizer&&root.role!=='player')||root.sponsor_participant_id!==null||root.is_waitlisted!==0||root.pay_status!=='pending'||!['instapay','e_wallet'].includes(root.pay_method)||!clean(root.pay_receipt_url,500)||(!organizer&&game.host_pays!==0))fail('NOT_PENDING_SHARE_PAYMENT');
+ const share=piastres(root.share_amount);if(share<=0||rows.some(p=>p.role!==root.role||p.pay_status!=='pending'||p.pay_method!==root.pay_method||p.pay_receipt_url!==root.pay_receipt_url||p.is_waitlisted!==0||piastres(p.share_amount)!==share))fail('AMBIGUOUS_GROUP');
  const total=share*rows.length;if(!Number.isSafeInteger(total)||total>1000000000)fail('INVALID_PRICE');
  const meta=await receiptMetadata(db,root.pay_receipt_url,root.member_id);
  if(verifyFile)await actualReceipt(bucket,root.pay_receipt_url,meta);
@@ -94,16 +96,16 @@ async function pendingPayment(db,bucket,pid,verifyFile=true){
  const existing=await db.prepare('SELECT * FROM playza_manual_match_payments WHERE participant_id=?').bind(root.id).first();
  if(existing&&(existing.status!=='pending'||existing.user_id!==root.member_id||existing.game_id!==game.id||existing.method!==root.pay_method||existing.receipt_key!==root.pay_receipt_url||existing.amount_piastres!==total||existing.receipt_sha256!==meta.sha256))fail('PAYMENT_RECONCILIATION_REQUIRED');
  await noCard(db,root.member_id,game.id,root.id);
- return {...result,meta,total,existing,claim};
+ return {...result,meta,total,existing,claim,organizer};
 }
 export async function nativeReviewList(db,bucket,session){
  if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
  const rows=(await db.prepare("SELECT p.id,g.title,p.player_name,p.pay_method,p.pay_receipt_url,p.share_amount,p.game_id,p.member_id,c.requested_at FROM friendly_game_participants p JOIN friendly_games g ON g.id=p.game_id LEFT JOIN playza_wallet_cancellation_requests c ON c.participant_id=p.id WHERE p.member_id IS NOT NULL AND p.sponsor_participant_id IS NULL AND p.pay_status='pending' AND p.pay_method IN('instapay','e_wallet') ORDER BY p.joined_at DESC LIMIT 100").all()).results;
  const payments=[];
- for(const row of rows){try{const q=await pendingPayment(db,bucket,row.id,false);payments.push({participantId:row.id,userId:row.member_id,title:row.title,playerName:row.player_name,receiptKey:row.pay_receipt_url,method:row.pay_method,amountPiastres:q.total,players:q.rows.length,requestedAt:row.requested_at,reviewable:true});}
+ for(const row of rows){try{const q=await pendingPayment(db,bucket,row.id,false);payments.push({participantId:row.id,userId:row.member_id,title:row.title,playerName:row.player_name,receiptKey:row.pay_receipt_url,method:row.pay_method,amountPiastres:q.total,players:q.rows.length,kind:q.organizer?'organizer':'share',requestedAt:row.requested_at,reviewable:true});}
  catch(error){if(!(error instanceof ApiError))throw error;payments.push({participantId:row.id,userId:row.member_id,title:row.title,playerName:row.player_name,receiptKey:null,method:row.pay_method,requestedAt:row.requested_at,reviewable:false,blocker:error.code});}}
  const audit=(await db.prepare("SELECT participant_id,game_id,user_id,method,receipt_key,amount_piastres,status,created_at,reviewed_at,reviewed_by,payment_reference,review_reason FROM playza_manual_match_payments ORDER BY created_at DESC LIMIT 100").all()).results;
- return {payments,audit};
+ return {payments:[...payments,...await nativeRentList(db,bucket,session)],audit};
 }
 export async function nativeReviewPayment(db,bucket,session,input){
  if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
@@ -115,7 +117,8 @@ export async function nativeReviewPayment(db,bucket,session,input){
   if(previous.status===input.decision&&previous.payment_reference===(reference||null)&&(!approve||previous.amount_piastres===input.confirmedAmountPiastres))return {ok:true,replayed:true,status:previous.status};
   fail('PAYMENT_ALREADY_REVIEWED');
  }
- const {root,game,rows,meta,total,existing,claim}=await pendingPayment(db,bucket,input.participantId);
+ if(await db.prepare('SELECT id FROM friendly_game_rent_payments WHERE id=?').bind(input.participantId).first())return nativeReviewRent(db,bucket,session,input,reference,reason);
+ const {root,game,rows,meta,total,existing,claim,organizer}=await pendingPayment(db,bucket,input.participantId);
  // Never confirm a late payment silently after the scheduled match ended.
  // Retain it for manual reconciliation; rejection is only for confirmed no funds.
  if(approve&&!future(game))fail('GAME_ALREADY_STARTED_RECONCILE_PAYMENT');
@@ -124,11 +127,17 @@ export async function nativeReviewPayment(db,bucket,session,input){
  assert(db,"SELECT count(*) FROM playza_runtime_uploads u JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id WHERE u.object_key=? AND u.owner_id=? AND h.sha256=?",root.pay_receipt_url,root.member_id,meta.sha256),
  assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM friendly_game_participants WHERE pay_receipt_url=? AND id<>? AND (sponsor_participant_id IS NULL OR sponsor_participant_id<>?)",root.pay_receipt_url,root.id,root.id)];
  if(approve)commands.push(gameGuard(db,game));
+ if(organizer)commands.push(assert(db,'SELECT count(*) FROM friendly_games WHERE id=? AND creator_id=? AND host_pays IS ? AND share_price IS ? AND host_total IS ?',game.id,root.member_id,game.host_pays,game.share_price,game.host_total));
  if(!claim)commands.push(db.prepare('INSERT INTO playza_runtime_receipt_claims(object_key,participant_id,user_id) VALUES(?,?,?)').bind(root.pay_receipt_url,root.id,root.member_id));
  if(!existing)commands.push(db.prepare("INSERT INTO playza_manual_match_payments(participant_id,game_id,user_id,method,receipt_key,receipt_sha256,amount_piastres,status,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)").bind(root.id,game.id,root.member_id,root.pay_method,root.pay_receipt_url,meta.sha256,total,root.joined_at??time));
  commands.push(db.prepare("UPDATE playza_manual_match_payments SET status=?,reviewed_at=?,reviewed_by=?,payment_reference=?,review_reason=? WHERE participant_id=? AND status='pending' AND amount_piastres=?").bind(input.decision,time,session.account.id,reference||null,reason||null,root.id,total),assert(db,'SELECT changes()'));
  if(approve)commands.push(db.prepare("UPDATE friendly_game_participants SET pay_status='approved' WHERE id=? OR sponsor_participant_id=?").bind(root.id,root.id),assert(db,'SELECT CASE WHEN changes()=? THEN 1 ELSE 0 END',rows.length));
  else commands.push(db.prepare("DELETE FROM friendly_game_participants WHERE sponsor_participant_id=?").bind(root.id),assert(db,'SELECT CASE WHEN changes()=? THEN 1 ELSE 0 END',rows.length-1),db.prepare("DELETE FROM friendly_game_participants WHERE id=?").bind(root.id),assert(db,'SELECT changes()'),seatUpdate(db,game.id));
+ if(organizer&&!approve)commands.push(assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM friendly_game_rent_payments WHERE game_id=? AND pay_status IN('pending','approved')",game.id));
+ if(organizer&&approve)commands.push(db.prepare('UPDATE friendly_games SET creation_payment_approved=1 WHERE id=?').bind(game.id));
+ // Rejected organizer draft is cancelled only if all liabilities are absent;
+ // a submitted top-up or other paid record requires reconciliation.
+ if(organizer&&!approve)commands.push(db.prepare("UPDATE friendly_games SET creation_payment_approved=0,status='cancelled' WHERE id=? AND NOT EXISTS(SELECT 1 FROM friendly_game_rent_payments r WHERE r.game_id=? AND r.pay_status IN('pending','approved')) AND NOT EXISTS(SELECT 1 FROM friendly_game_participants p WHERE p.game_id=? AND (p.pay_receipt_url IS NOT NULL OR p.pay_method IS NOT NULL OR (p.pay_status='approved' AND p.share_amount>0)))").bind(game.id,game.id,game.id));
  commands.push(db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,is_read,created_at) VALUES(?,?,'game_fee_reviewed',?,?, '/dashboard/my-games',0,?)").bind(crypto.randomUUID(),root.member_id,approve?'Game payment approved':'Game payment rejected',approve?'Your match booking payment was verified.':'The administrator verified no payment was received; the booking was removed.',time),
  db.prepare("INSERT INTO playza_runtime_outbox(event_key,event_type,payload,created_at) VALUES(?,'payment_reviewed',?,?)").bind('manual-review:'+root.id,JSON.stringify({participantId:root.id,gameId:game.id,userId:root.member_id,decision:input.decision}),time));
  try{await db.batch(commands);}catch{const replay=await db.prepare('SELECT * FROM playza_manual_match_payments WHERE participant_id=?').bind(root.id).first();if(replay?.status===input.decision&&replay.payment_reference===(reference||null)&&(!approve||replay.amount_piastres===input.confirmedAmountPiastres))return {ok:true,replayed:true,status:replay.status};fail('PAYMENT_REVIEW_CONFLICT');}
@@ -138,10 +147,11 @@ export async function nativePayExistingShare(db,bucket,session,input){
  if(!input||!uuid(input.gameId)||!['instapay','e_wallet'].includes(input.paymentMethod)||!clean(input.receiptKey,500)||!Number.isSafeInteger(input.expectedAmountPiastres)||input.expectedAmountPiastres<=0||Object.keys(input).some(k=>!['gameId','paymentMethod','receiptKey','expectedAmountPiastres'].includes(k)))fail('INVALID_BOOKING',400);
  const payer=await db.prepare('SELECT id FROM friendly_game_participants WHERE game_id=? AND member_id=?').bind(input.gameId,session.account.id).first();if(!payer)fail('NOT_PARTICIPANT');
  const {root,game,rows}=await group(db,payer.id);
- if(!future(game)||root.role!=='player'||root.sponsor_participant_id!==null||root.is_waitlisted!==0||game.host_pays!==0)fail('EXISTING_UNPAID_SHARE_RECONCILIATION_REQUIRED',501);
+ const organizer=organizerPayment(root,game,rows);
+ if(!future(game)||(!organizer&&root.role!=='player')||root.sponsor_participant_id!==null||root.is_waitlisted!==0||(!organizer&&game.host_pays!==0))fail('EXISTING_UNPAID_SHARE_RECONCILIATION_REQUIRED',501);
  const existing=await db.prepare('SELECT * FROM playza_manual_match_payments WHERE participant_id=?').bind(root.id).first();
  if(existing){if(existing.receipt_key===input.receiptKey&&existing.method===input.paymentMethod&&existing.amount_piastres===input.expectedAmountPiastres&&existing.status!=='rejected')return {ok:true,replayed:true,paymentStatus:existing.status};fail('PAYMENT_ALREADY_SUBMITTED');}
- if(rows.some(p=>p.role!=='player'||p.is_waitlisted!==0||p.pay_status!=='unpaid'||p.pay_method!==null||p.pay_receipt_url!==null||piastres(p.share_amount)<=0||piastres(p.share_amount)!==piastres(root.share_amount)))fail('EXISTING_UNPAID_SHARE_RECONCILIATION_REQUIRED');
+ if(rows.some(p=>p.role!==root.role||p.is_waitlisted!==0||p.pay_status!=='unpaid'||p.pay_method!==null||p.pay_receipt_url!==null||piastres(p.share_amount)<=0||piastres(p.share_amount)!==piastres(root.share_amount)))fail('EXISTING_UNPAID_SHARE_RECONCILIATION_REQUIRED');
  const total=rows.reduce((sum,p)=>sum+piastres(p.share_amount),0);if(total!==input.expectedAmountPiastres||total>1000000000)fail('PRICE_CHANGED');
  const meta=await receiptMetadata(db,input.receiptKey,session.account.id);await actualReceipt(bucket,input.receiptKey,meta);await noCard(db,session.account.id,game.id,root.id);
  const time=now();
@@ -220,4 +230,69 @@ export async function nativeAdminGames(db,session){
  const list=[];
  for(const g of games){if(!future(g))continue;const participants=(await db.prepare('SELECT id,member_id,player_name,role,sponsor_participant_id,pay_status,pay_method,share_amount,is_waitlisted FROM friendly_game_participants WHERE game_id=? ORDER BY joined_at,id').bind(g.id).all()).results;list.push({...g,participants});}
  return {games:list};
+}
+
+const rentBalanceSQL=`SELECT max(0,min(round(g.booking_total*100),round(g.booking_total*100)-
+ coalesce((SELECT sum(round(min(g.share_price,coalesce(p.share_amount,g.share_price))*100)) FROM friendly_game_participants p WHERE p.game_id=g.id AND p.is_waitlisted=0 AND p.pay_status IN('pending','approved')),0)
+ -coalesce((SELECT sum(round(r.amount*100)) FROM friendly_game_rent_payments r WHERE r.game_id=g.id AND r.pay_status IN('pending','approved')),0))) AS amount FROM friendly_games g WHERE g.id=? AND g.host_pays=0 AND g.booking_total>0 AND g.pricing_version=2 AND g.status IN('open','full')`;
+const rentCardSQL="SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END AS safe FROM kashier_orders WHERE mode='live' AND kind='rent' AND status IN('pending','processing','paid','review_required') AND (target_id=? OR json_extract(CASE WHEN json_valid(details) THEN details ELSE '{}' END,'$.game_id')=?)";
+export async function nativePayRent(db,bucket,session,input){
+ if(!input||!uuid(input.gameId)||!['instapay','e_wallet'].includes(input.paymentMethod)||!clean(input.receiptKey,500)||!Number.isSafeInteger(input.expectedAmountPiastres)||input.expectedAmountPiastres<=0||Object.keys(input).some(k=>!['gameId','paymentMethod','receiptKey','expectedAmountPiastres'].includes(k)))fail('INVALID_BOOKING',400);
+ const uid=session.account.id,game=await db.prepare('SELECT * FROM friendly_games WHERE id=?').bind(input.gameId).first();
+ if(!future(game)||game.host_pays!==0||game.pricing_version!==2)fail('RENT_RECONCILIATION_REQUIRED');
+ const previous=await db.prepare('SELECT r.id,r.amount,r.pay_method,r.pay_status FROM friendly_game_rent_payments r WHERE game_id=? AND member_id=? AND pay_receipt_url=?').bind(game.id,uid,input.receiptKey).first();
+ if(previous){if(piastres(previous.amount)===input.expectedAmountPiastres&&previous.pay_method===input.paymentMethod&&previous.pay_status!=='rejected')return {ok:true,replayed:true,amount:previous.amount};fail('PAYMENT_ALREADY_SUBMITTED');}
+ const member=await db.prepare("SELECT id FROM friendly_game_participants WHERE game_id=? AND member_id=? AND is_waitlisted=0 AND pay_status IN('pending','approved')").bind(game.id,uid).first();if(!member)fail('NOT_PARTICIPANT');
+ const remaining=(await db.prepare(rentBalanceSQL).bind(game.id).first())?.amount;
+ if(!Number.isSafeInteger(remaining)||remaining<=0||remaining!==input.expectedAmountPiastres||remaining>1000000000)fail('PRICE_CHANGED');
+ const meta=await receiptMetadata(db,input.receiptKey,uid);await actualReceipt(bucket,input.receiptKey,meta);
+ const id=crypto.randomUUID(),time=now();
+ try{await db.batch([activeSession(db,session),gameGuard(db,game),
+ assert(db,"SELECT count(*) FROM friendly_game_participants WHERE id=? AND game_id=? AND member_id=? AND is_waitlisted=0 AND pay_status IN('pending','approved')",member.id,game.id,uid),
+ assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM friendly_game_rent_payments WHERE game_id=? AND member_id=? AND pay_status='pending'",game.id,uid),
+ assert(db,"SELECT count(*) FROM ("+rentBalanceSQL+") WHERE amount=?",game.id,remaining),
+ assert(db,rentCardSQL,game.id,game.id),
+ assert(db,"SELECT count(*) FROM playza_runtime_uploads u JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id WHERE u.object_key=? AND u.owner_id=? AND h.sha256=?",input.receiptKey,uid,meta.sha256),
+ db.prepare('INSERT INTO playza_runtime_receipt_claims(object_key,participant_id,user_id) VALUES(?,?,?)').bind(input.receiptKey,id,uid),
+ db.prepare("INSERT INTO playza_manual_match_payments(participant_id,game_id,user_id,method,receipt_key,receipt_sha256,amount_piastres,status,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)").bind(id,game.id,uid,input.paymentMethod,input.receiptKey,meta.sha256,remaining,time),
+ db.prepare("INSERT INTO friendly_game_rent_payments(id,game_id,member_id,amount,pay_method,pay_receipt_url,pay_status,created_at) VALUES(?,?,?,?,?,?,'pending',?)").bind(id,game.id,uid,remaining/100,input.paymentMethod,input.receiptKey,time),
+ db.prepare("INSERT INTO playza_runtime_outbox(event_key,event_type,payload,created_at) VALUES(?,'payment_submitted',?,?)").bind('rent-payment:'+id,JSON.stringify({gameId:game.id,userId:uid,paymentId:id,kind:'rent'}),time)]);
+ }catch{const replay=await db.prepare("SELECT amount FROM friendly_game_rent_payments WHERE game_id=? AND member_id=? AND pay_receipt_url=? AND pay_method=? AND pay_status IN('pending','approved')").bind(game.id,uid,input.receiptKey,input.paymentMethod).first();if(replay&&piastres(replay.amount)===remaining)return {ok:true,replayed:true,amount:replay.amount};fail('RENT_PAYMENT_CONFLICT');}
+ return {ok:true,replayed:false,amount:remaining/100};
+}
+async function pendingRent(db,bucket,id,verifyFile=true){
+ const row=await db.prepare("SELECT r.*,g.title,g.status AS game_status,g.game_date,g.start_time,g.host_pays,p.name AS player_name FROM friendly_game_rent_payments r JOIN friendly_games g ON g.id=r.game_id LEFT JOIN profiles p ON p.id=r.member_id WHERE r.id=?").bind(id).first();
+ if(!row||row.pay_status!=='pending'||row.host_pays!==0||!uuid(row.member_id)||!['instapay','e_wallet'].includes(row.pay_method)||!clean(row.pay_receipt_url,500))fail('RENT_RECONCILIATION_REQUIRED');
+ const total=piastres(row.amount);if(total<=0||total>1000000000)fail('INVALID_PRICE');
+ const meta=await receiptMetadata(db,row.pay_receipt_url,row.member_id);if(verifyFile)await actualReceipt(bucket,row.pay_receipt_url,meta);
+ const claim=await db.prepare('SELECT user_id,participant_id FROM playza_runtime_receipt_claims WHERE object_key=?').bind(row.pay_receipt_url).first();
+ // Historical rent proof must be reconciled explicitly, never infer owner or amount.
+ if(!meta.sha256||!claim||claim.user_id!==row.member_id||claim.participant_id!==row.id)fail('RECEIPT_PROVENANCE_REQUIRED');
+ const audit=await db.prepare('SELECT * FROM playza_manual_match_payments WHERE participant_id=?').bind(id).first();
+ if(audit&&(audit.status!=='pending'||audit.game_id!==row.game_id||audit.user_id!==row.member_id||audit.method!==row.pay_method||audit.receipt_key!==row.pay_receipt_url||audit.receipt_sha256!==meta.sha256||audit.amount_piastres!==total))fail('PAYMENT_RECONCILIATION_REQUIRED');
+ const card=await db.prepare(rentCardSQL).bind(id,row.game_id).first();if(card?.safe!==1)fail('CARD_PAYMENT_RECONCILIATION_REQUIRED');
+ return {row,meta,total,audit};
+}
+export async function nativeRentList(db,bucket,session){
+ if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
+ const rows=(await db.prepare("SELECT r.id,r.member_id,r.pay_method,g.title,p.name FROM friendly_game_rent_payments r JOIN friendly_games g ON g.id=r.game_id LEFT JOIN profiles p ON p.id=r.member_id WHERE r.pay_status='pending' ORDER BY r.created_at DESC LIMIT 100").all()).results;
+ const payments=[];for(const r of rows){try{const p=await pendingRent(db,bucket,r.id,false);payments.push({participantId:r.id,kind:'rent',userId:r.member_id,title:r.title,playerName:r.name,method:r.pay_method,receiptKey:p.row.pay_receipt_url,amountPiastres:p.total,reviewable:true});}catch(e){if(!(e instanceof ApiError))throw e;payments.push({participantId:r.id,kind:'rent',userId:r.member_id,title:r.title,playerName:r.name,method:r.pay_method,receiptKey:null,reviewable:false,blocker:e.code});}}
+ return payments;
+}
+async function nativeReviewRent(db,bucket,session,input,reference,reason){
+ const approve=input.decision==='approved';
+ const {row,meta,total,audit}=await pendingRent(db,bucket,input.participantId);
+ if(approve&&(!['open','full'].includes(row.game_status)||cairoStart(row.game_date,row.start_time)<=Date.now()))fail('GAME_ALREADY_STARTED_RECONCILE_PAYMENT');
+ if(approve&&input.confirmedAmountPiastres!==total)fail('PAYMENT_AMOUNT_MISMATCH');
+ const time=now(),commands=[activeSession(db,session,true),
+ assert(db,'SELECT count(*) FROM friendly_game_rent_payments WHERE id=? AND game_id=? AND member_id=? AND pay_status=\'pending\' AND pay_method=? AND pay_receipt_url=? AND amount=?',row.id,row.game_id,row.member_id,row.pay_method,row.pay_receipt_url,row.amount),
+ assert(db,rentCardSQL,row.id,row.game_id),
+ assert(db,'SELECT count(*) FROM playza_runtime_uploads u JOIN playza_runtime_receipt_hashes h ON h.object_key=u.object_key AND h.owner_id=u.owner_id JOIN playza_runtime_receipt_claims c ON c.object_key=u.object_key AND c.user_id=u.owner_id WHERE u.object_key=? AND u.owner_id=? AND h.sha256=? AND c.participant_id=?',row.pay_receipt_url,row.member_id,meta.sha256,row.id)];
+ if(approve)commands.push(assert(db,"SELECT count(*) FROM friendly_games WHERE id=? AND status IN('open','full') AND game_date=? AND start_time=? AND host_pays=0",row.game_id,row.game_date,row.start_time));
+ if(!audit)commands.push(db.prepare("INSERT INTO playza_manual_match_payments(participant_id,game_id,user_id,method,receipt_key,receipt_sha256,amount_piastres,status,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)").bind(row.id,row.game_id,row.member_id,row.pay_method,row.pay_receipt_url,meta.sha256,total,row.created_at??time));
+ commands.push(db.prepare("UPDATE playza_manual_match_payments SET status=?,reviewed_at=?,reviewed_by=?,payment_reference=?,review_reason=? WHERE participant_id=? AND status='pending'").bind(input.decision,time,session.account.id,reference||null,reason||null,row.id),assert(db,'SELECT changes()'),
+ db.prepare("UPDATE friendly_game_rent_payments SET pay_status=? WHERE id=? AND pay_status='pending'").bind(input.decision,row.id),assert(db,'SELECT changes()'),
+ db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,is_read,created_at) VALUES(?,?,'game_fee_reviewed',?,?, '/dashboard/my-games',0,?)").bind(crypto.randomUUID(),row.member_id,approve?'Court rent payment approved':'Court rent payment rejected',approve?'Your court rent payment was verified.':'The administrator verified no funds were received.',time));
+ try{await db.batch(commands);}catch{fail('RENT_REVIEW_CONFLICT');}
+ return {ok:true,replayed:false,status:input.decision};
 }

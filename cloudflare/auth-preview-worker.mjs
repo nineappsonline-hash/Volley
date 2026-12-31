@@ -9,7 +9,8 @@ import { registerMember } from './runtime/registration.mjs';
 import { prepareCheckout,settlePayment } from './runtime/payments.mjs';
 import { accountFreeLeave } from './runtime/account-free-leave.mjs';
 import { accountFreeBooking } from './runtime/account-free-booking.mjs';
-import { nativeMatchBook,nativePayExistingShare,nativeReviewList,nativeReviewPayment,nativeMemberLeave,nativeAdminRemove,nativeCancelGame,nativeAdminAdd,nativeAdminGames } from './runtime/manual-match-payments.mjs';
+import { nativeCreateGame,nativeCourtQuote } from './runtime/organizer.mjs';
+import { nativePayRent,nativeMatchBook,nativePayExistingShare,nativeReviewList,nativeReviewPayment,nativeMemberLeave,nativeAdminRemove,nativeCancelGame,nativeAdminAdd,nativeAdminGames } from './runtime/manual-match-payments.mjs';
 import { uploadReceipt,downloadReceipt } from './runtime/uploads.mjs';
 import { walletAccount,bookWithWallet,requestCancellation,adminRefundCandidates,claimExternalRefund,resolveRefund } from './runtime/wallet.mjs';
 import { adminOrders } from './runtime/admin-orders.mjs';
@@ -43,9 +44,12 @@ export default {
       if (path==='/internal/auth/password-account' && request.method==='POST') return json(await passwordAccount(db,await readJson(request)));
       if (path==='/internal/auth/session' && request.method==='POST') return json(await issueSession(db,await readJson(request)));
       if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID));
-      const nativeRoute=['POST /account/match-book','POST /account/match-pay','POST /account/match-leave','PUT /account/match-receipt','GET /account/match-receipt','GET /account/match-review','POST /account/match-review','GET /account/match-admin','POST /account/match-admin-remove','POST /account/match-admin-add','POST /account/match-cancel'].includes(request.method+' '+path);
+      const nativeRoute=['POST /account/match-create','POST /account/match-quote','POST /account/match-rent','POST /account/match-book','POST /account/match-pay','POST /account/match-leave','PUT /account/match-receipt','GET /account/match-receipt','GET /account/match-review','POST /account/match-review','GET /account/match-admin','POST /account/match-admin-remove','POST /account/match-admin-add','POST /account/match-cancel'].includes(request.method+' '+path);
       if(nativeRoute&&env.PLAYZA_NATIVE_MATCH_ENABLED==='true'&&env.PLAYZA_WALLET_PREVIEW_ENABLED==='true'){
        const session=await requireSession(db,request.headers.get('x-playza-session'));
+       if(path==='/account/match-create')return json(await nativeCreateGame(db,session,await readJson(request)));
+       if(path==='/account/match-quote')return json(await nativeCourtQuote(db,await readJson(request)));
+       if(path==='/account/match-rent')return json(await nativePayRent(db,env.PLAYZA_FILES,session,await readJson(request)));
        if(path==='/account/match-book'){const input=await readJson(request);if(input.paymentMethod==='wallet'&&env.PLAYZA_WALLET_PREVIEW_ENABLED!=='true')throw new ApiError(404,'NOT_FOUND');return json(await nativeMatchBook(db,env.PLAYZA_FILES,session,input));}
        if(path==='/account/match-pay')return json(await nativePayExistingShare(db,env.PLAYZA_FILES,session,await readJson(request)));
        if(path==='/account/match-leave')return json(await nativeMemberLeave(db,session,await readJson(request)));

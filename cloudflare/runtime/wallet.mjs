@@ -44,6 +44,7 @@ async function verifiedGroup(db,participantId){
  if(!root||!uuid(root.member_id)||root.role!=='player'||root.sponsor_participant_id!==null||root.is_waitlisted!==0||root.pay_status!=='approved')fail('NOT_REFUNDABLE_BOOKING');
  const game=await db.prepare('SELECT id,title,creator_id,host_pays,game_date,start_time,status,max_players,share_price FROM friendly_games WHERE id=?').bind(root.game_id).first();
  if(!upcoming(game)||game.host_pays!==0||root.member_id===game.creator_id)fail('NOT_REFUNDABLE_BOOKING');
+ if(await db.prepare('SELECT game_id FROM court_owner_payouts WHERE game_id=?').bind(game.id).first())fail('OWNER_PAYOUT_RECONCILIATION_REQUIRED');
  const payer=await db.prepare('SELECT record_json FROM _playza_auth_users WHERE id=?').bind(root.member_id).first();
  if(!payer||!accountAllowed(JSON.parse(payer.record_json)))fail('NOT_REFUNDABLE_ACCOUNT');
  const guests=(await db.prepare('SELECT * FROM friendly_game_participants WHERE sponsor_participant_id=? ORDER BY id').bind(root.id).all()).results;
