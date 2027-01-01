@@ -106,6 +106,8 @@ import { GameTeamsButton } from "./game-teams";
 import { gameCreationSport } from "@/lib/game-creation";
 import { CreateGameDialog } from "./create-game-dialog";
 import { EditGameDialog } from "./edit-game-dialog";
+import { RefundRequestButton } from "./refund-requests";
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 
 const STATUS_STYLES: Record<string, string> = {
   open: "bg-positive-100 text-success-ink ",
@@ -152,6 +154,7 @@ export function GameCard({
   const router = useRouter();
   const focus = useSearchParams().get("focus");
   const { t, locale, lang } = useI18n();
+  const nativeApplication=useCloudflareApplication();
   const recruit = useRequestGamePlayers();
   const [recruited, setRecruited] = useState(false);
   const leave = useLeaveFriendlyGame();
@@ -168,6 +171,7 @@ export function GameCard({
   const mine = myParticipants.find((p) => p.game_id === game.id);
   const isOrganizer = game.creator_id === profile.id;
   const canEdit = isOrganizer || profile.role === "super_admin";
+  const paidRefund=!!(nativeApplication&&!isOrganizer&&mine&&!mine.is_waitlisted&&mine.pay_status==="approved"&&(mine.share_amount??0)>0&&["open","full"].includes(game.status));
   const canCancelGame = canEdit && (profile.role === "super_admin" ||
     !(game.participants ?? []).some(p =>
       p.member_id !== profile.id && !p.is_waitlisted &&
@@ -265,7 +269,8 @@ export function GameCard({
               className="h-11 gap-1.5 rounded-xl !border-[#caff00] !bg-[#caff00] px-2 text-sm font-extrabold !text-black hover:!bg-[#e2ff70] hover:!text-black disabled:opacity-50">
               <Pencil className="h-4 w-4" />{lang === "ar" ? "تعديل" : "Edit"}
             </Button>}
-            {(canEdit || joined) && <Button type="button" variant="outline" size="sm"
+            {paidRefund&&mine&&<RefundRequestButton participantId={mine.id} className="h-11 rounded-xl border-[#f1769c] bg-[#852741] px-2 text-sm font-extrabold text-white hover:bg-[#ab3956] hover:text-white"/>}
+            {!paidRefund&&(canEdit || joined) && <Button type="button" variant="outline" size="sm"
               disabled={canEdit ? (!canCancelGame || !["open", "full"].includes(game.status) || cancelGame.isPending) : (leave.isPending || (!mine?.is_waitlisted && leaveBlocked))}
               title={canEdit && !canCancelGame ? t("games_edit_cancel_blocked") : !canEdit && leaveBlocked ? t("games_leave_blocked") : undefined}
               onClick={() => canEdit ? setCancelGameConfirmOpen(true) : setLeaveConfirmOpen(true)}
@@ -451,7 +456,8 @@ export function GameCard({
             </span>
           )}
 
-          {!isOrganizer &&
+          {paidRefund&&mine&&<RefundRequestButton participantId={mine.id} className="gap-2"/>}
+          {!paidRefund&&!isOrganizer &&
             !isPrivate &&
             (joined ? (
               <Button

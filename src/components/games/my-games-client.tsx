@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayerRefundRequests } from "./refund-requests";
 import { DashboardGameList } from "@/components/dashboard/dashboard-game-list";
 import { QueryState } from "@/components/shared/query-state";
 import { useMyGames } from "@/lib/queries";
@@ -26,5 +27,6 @@ export function MyGamesClient({ profile }: { profile: Profile }) {
         {history.length > 0 && <section className="space-y-3"><h2 className="text-lg font-bold">{ar ? "الماتشات السابقة والملغاة" : "Past & cancelled games"}</h2><DashboardGameList games={history} profile={profile} /></section>}
       </>}
     </QueryState>
+    <PlayerRefundRequests />
   </div>;
 }

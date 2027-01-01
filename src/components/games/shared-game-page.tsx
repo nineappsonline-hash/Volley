@@ -10,6 +10,7 @@ import { AppLogo } from "@/components/shared/app-logo";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { GameParticipantNames, SignedInGameParticipantNames } from "./game-participant-names";
 import { PublicGameJoin } from "./public-game-join";
+import { RefundRequestButton } from "./refund-requests";
 import { useI18n } from "@/lib/i18n";
 import { addHoursToTime, formatMoney, formatTime12h, AR_NUMERIC_LOCALE } from "@/lib/constants";
 import { gameIsJoinable, publicGamePath } from "@/lib/game-discovery";
@@ -92,6 +93,7 @@ export function SharedGamePage({ game, inviteCode, publicParticipants }: { game:
             {gameIsJoinable(game)
               ? <div className={styles.join}><PublicGameJoin game={game} inviteCode={inviteCode} returnTo={inviteCode ? undefined : publicGamePath(game.id)} /></div>
               : <p role="status" className={styles.closed}>{game.status === "cancelled" ? (ar ? "الماتش اتلغى" : "Cancelled") : (ar ? "الماتش انتهى أو بدأ بالفعل" : "This game has started or ended")}</p>}
+            <RefundRequestButton gameId={game.id} publicDetails className="w-full"/>
             <div className={styles.share}><GameShareActions compact game={{ ...game, invite_code: inviteCode, place: game.map_label }} /></div>
             <button className={styles.copyButton} type="button" onClick={() => void copyInvite()}><span>{copied ? <Check size={16}/> : <Copy size={16}/>}</span>{copied ? (ar ? "اتنسخ!" : "Copied!") : (ar ? "انسخ الدعوة" : "Copy invite")}</button>
             {copyFailed && <p role="status" className={styles.copyFallback} dir="ltr">{inviteUrl}</p>}
