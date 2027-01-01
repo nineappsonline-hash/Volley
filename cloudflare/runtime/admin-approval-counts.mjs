@@ -44,5 +44,5 @@ export async function adminApprovalCounts(db,s){
  const modern=columns.some(c=>c.name==='status');
  const counts=await db.prepare(approvalCountsSQL(modern)).bind(cairoToday()).first();
  if(!counts||Object.values(counts).some(n=>!Number.isSafeInteger(n)||n<0))throw new ApiError(503,'APPROVAL_COUNTS_UNAVAILABLE');
- return {counts};
+ return {counts:{...counts}};
 }

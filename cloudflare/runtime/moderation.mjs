@@ -30,7 +30,7 @@ export async function communityModeration(db,session,input){
  }
  if(action==='reports'||action==='resolve'){
   if(!isPlatformAdmin(session.account))throw new ApiError(403,'ADMIN_REQUIRED');
-  if(action==='reports')return {rows:(await db.prepare('SELECT id,reporter_id,target_type,target_id,reason,status,created_at FROM reports ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END,created_at DESC,id DESC LIMIT 200').all()).results};
+  if(action==='reports')return {rows:(await db.prepare(`SELECT id,reporter_id,target_type,target_id,reason,status,created_at FROM reports ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END,created_at DESC,id DESC LIMIT 200`).all()).results};
   if(!uuid(input.reportId)||!['resolved','dismissed'].includes(input.status))throw new ApiError(400,'INVALID_REPORT');
   const result=await db.prepare("UPDATE reports SET status=? WHERE id=? AND status='open'").bind(input.status,input.reportId).run();
   if(result.meta.changes!==1){const prior=await db.prepare('SELECT status FROM reports WHERE id=?').bind(input.reportId).first();if(prior?.status!==input.status)throw new ApiError(409,'REPORT_NOT_OPEN');}
