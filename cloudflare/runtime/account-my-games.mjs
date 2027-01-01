@@ -1,3 +1,4 @@
+import {skillRollups} from './player-skill-ratings.mjs';
 import {trustedOrganizerAttendanceSQL} from './security.mjs';
 // Scope complete historical game list to the current authenticated account.
 // Discovery's future cutoff and public-only limit must not affect own games.
@@ -34,7 +35,8 @@ export async function accountMyGames(db,session){
     AND (member_id=? OR game_id IN (SELECT id FROM friendly_games WHERE creator_id=?))
     ORDER BY created_at DESC`).bind(...ids,uid,uid)
  ]);
- for(const row of participants.results){const arr=grouped.get(row.game_id)??[];arr.push({
+ const sportByGame=new Map(page.results.map(g=>[g.id,g.sport]));
+ for(const row of await skillRollups(db,participants.results.map(p=>({...p,sport:sportByGame.get(p.game_id)})))){const arr=grouped.get(row.game_id)??[];arr.push({
   ...row,is_waitlisted:!!row.is_waitlisted,kickoff_remind_opt_in:!!row.kickoff_remind_opt_in,organizer_auto_confirmed:!!row.organizer_auto_confirmed
  });grouped.set(row.game_id,arr);}
  for(const row of rents.results){const arr=groupRents.get(row.game_id)??[];arr.push(row);groupRents.set(row.game_id,arr);}

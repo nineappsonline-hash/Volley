@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 export class TestD1 {
   constructor() {
     this.sqlite=new DatabaseSync(':memory:');
-    for(const path of [process.env.PLAYZA_TEST_SCHEMA==='current'?'snapshot-current-schema-20261231.sql':'snapshot-schema.sql','migrations/0001_private_archive.sql','migrations/0003_runtime.sql','migrations/0004_google_sessions.sql','migrations/0006_google_recovery.sql','migrations/0007_registration.sql','migrations/0008_password_recovery.sql','migrations/0009_wallet_refunds.sql','migrations/0010_manual_match_payments.sql','migrations/0040_native_academy_registration.sql','migrations/0041_native_refund_requests.sql'])this.sqlite.exec(readFileSync(new URL('../../cloudflare/'+path,import.meta.url),'utf8'));
+    for(const path of [process.env.PLAYZA_TEST_SCHEMA==='current'?'snapshot-current-schema-20261231.sql':'snapshot-schema.sql','migrations/0001_private_archive.sql','migrations/0003_runtime.sql','migrations/0004_google_sessions.sql','migrations/0006_google_recovery.sql','migrations/0007_registration.sql','migrations/0008_password_recovery.sql','migrations/0009_wallet_refunds.sql','migrations/0010_manual_match_payments.sql','migrations/0040_native_academy_registration.sql','migrations/0041_native_refund_requests.sql','migrations/0042_native_player_skill_ratings.sql'])this.sqlite.exec(readFileSync(new URL('../../cloudflare/'+path,import.meta.url),'utf8'));
   }
   withSession(){return this;}
   prepare(sql){return new Statement(this,sql);}
@@ -32,6 +32,7 @@ export class TestR2 {
   objects=new Map();
   async put(key,bytes,metadata){this.objects.set(key,{bytes:new Uint8Array(bytes),metadata});}
   async get(key){const object=this.objects.get(key);return object?{body:object.bytes}:null;}
+  async head(key){const obj=this.objects.get(key);return obj?{size:obj.bytes.length,...obj.metadata}:null;}
   async delete(key){this.objects.delete(key);}
 }
 export const TEST_KEY='a'.repeat(64);

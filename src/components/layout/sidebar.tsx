@@ -7,7 +7,7 @@ import { AppLogo } from "@/components/shared/app-logo";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  ShieldAlert, Megaphone, BarChart3,
+  ShieldAlert, Megaphone, BarChart3, Star,
   BrainCircuit,
   Building2,
   CalendarDays,
@@ -67,7 +67,7 @@ const ownerItems = [
   { href: "/playgrounds", key: "nav_playgrounds", icon: LandPlot },
 ] as const;
 
-const adminSectionNames: Record<string, string[]> = {"/admin?tab=Approvals&section=payments":["موافقات الماتشات والمدفوعات","Match & payment reviews"],"/admin?tab=Approvals&section=subscriptions":["موافقات اشتراكات Playza","Playza subscription reviews"],"/admin?tab=Approvals&section=playgrounds":["موافقات الملاعب","Court reviews"],"/admin?tab=Approvals&section=owners":["طلبات أصحاب الملاعب","Owner applications"],"/admin?tab=Approvals&section=payouts":["مستحقات الملاعب","Court payouts"],"/admin/shop?tab=orders":["طلبات المتجر","Shop orders"],"/admin/refunds":["طلبات الاسترداد","Refund requests"],"/dashboard/wallet":["المحفظة والاسترداد","Wallet & refunds"],"/admin?tab=Analytics":["التحليلات","Analytics"],"/admin?tab=Plans":["اشتراكات الأكاديميات","Academy plans"],"/admin?tab=Training":["مدفوعات التدريب","Training payments"],"/admin?tab=Reports":["البلاغات","Reports"],"/admin?tab=Broadcast":["إرسال جماعي","Broadcast"],"/admin?tab=Sports":["الرياضات","Sports"]};
+const adminSectionNames: Record<string, string[]> = {"/admin?tab=Approvals&section=payments":["موافقات الماتشات والمدفوعات","Match & payment reviews"],"/admin?tab=Approvals&section=subscriptions":["موافقات اشتراكات Playza","Playza subscription reviews"],"/admin?tab=Approvals&section=playgrounds":["موافقات الملاعب","Court reviews"],"/admin?tab=Approvals&section=owners":["طلبات أصحاب الملاعب","Owner applications"],"/admin?tab=Approvals&section=payouts":["مستحقات الملاعب","Court payouts"],"/admin/shop?tab=orders":["طلبات المتجر","Shop orders"],"/admin/refunds":["طلبات الاسترداد","Refund requests"],"/admin/player-ratings":["تقييمات اللاعبين","Player ratings"],"/dashboard/wallet":["المحفظة والاسترداد","Wallet & refunds"],"/admin?tab=Analytics":["التحليلات","Analytics"],"/admin?tab=Plans":["اشتراكات الأكاديميات","Academy plans"],"/admin?tab=Training":["مدفوعات التدريب","Training payments"],"/admin?tab=Reports":["البلاغات","Reports"],"/admin?tab=Broadcast":["إرسال جماعي","Broadcast"],"/admin?tab=Sports":["الرياضات","Sports"]};
 const superAdminItems = [
   { href: "/admin?tab=Analytics", key: "super_admin_title", icon: BarChart3 },
   { href: "/admin?tab=Plans", key: "super_admin_title", icon: CreditCard },
@@ -83,6 +83,7 @@ const superAdminItems = [
   { href: "/admin?tab=Approvals&section=owners", key: "nav_approvals", icon: Users },
   { href: "/admin?tab=Approvals&section=payouts", key: "nav_approvals", icon: HandCoins },
   { href: "/admin/refunds", key: "nav_approvals", icon: HandCoins },
+  { href: "/admin/player-ratings", key: "nav_approvals", icon: Star },
   { href: "/admin?tab=Approvals", key: "nav_approvals", icon: ClipboardCheck },
   { href: "/dashboard/wallet", key: "nav_approvals", icon: HandCoins },
   { href: "/admin", key: "super_admin_title", icon: Crown },
@@ -170,7 +171,7 @@ export function Sidebar({ guest = false, role, name, memberPlan, isCoach, hasAca
       group("Overview", "نظرة عامة", ["/admin", "/admin?tab=Analytics"]),
       group("Operations", "العمليات", ["/admin?tab=Friendly%20games", "/admin?tab=Tournaments", "/admin?tab=Members", "/admin?tab=Sports"]),
       group("Business", "إدارة الأعمال", ["/admin?tab=Academies", "/admin?tab=Playgrounds", native?"/admin/shop?tab=orders":"/admin/shop", "/admin?tab=Plans", "/admin?tab=Training"]),
-      group("Reviews", "المراجعات", native?["/admin?tab=Approvals&section=payments","/admin?tab=Approvals&section=subscriptions","/admin?tab=Approvals&section=playgrounds","/admin?tab=Approvals&section=owners","/admin?tab=Approvals&section=payouts","/admin/refunds"]:["/admin?tab=Approvals"]),
+      group("Reviews", "المراجعات", native?["/admin?tab=Approvals&section=payments","/admin?tab=Approvals&section=subscriptions","/admin?tab=Approvals&section=playgrounds","/admin?tab=Approvals&section=owners","/admin?tab=Approvals&section=payouts","/admin/refunds","/admin/player-ratings"]:["/admin?tab=Approvals"]),
       group("Support", "الدعم", ["/dashboard/wallet", "/admin?tab=Messages", "/admin?tab=Reports", "/admin?tab=Broadcast"]),
     ]
     : role === "playground_owner" ? [

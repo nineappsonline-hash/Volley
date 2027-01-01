@@ -4,7 +4,7 @@ import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 
 
 import Link from "next/link";
-import { ArrowUpRight, Building2, Users, LandPlot, Trophy, Sparkles, Volleyball, Ticket, BarChart3, Mail, CreditCard, HandCoins, Gamepad2 } from "lucide-react";
+import { ArrowUpRight, Building2, Users, LandPlot, Trophy, Sparkles, Volleyball, Ticket, BarChart3, Mail, CreditCard, HandCoins, Gamepad2, Star } from "lucide-react";
 import {useAdminApprovalCounts,sumApprovalCounts,approvalSections,type ApprovalCountKey} from "@/lib/admin-approval-counts";
 import {ApprovalCountBadge} from "./approval-count-badge";
 import { PlatformRecords } from "./platform-records";
@@ -617,6 +617,7 @@ function Management({tab}:{tab:string|null}) {
 const destinations = [
   {id:"Approvals", icon:CheckCircle2, ar:"الموافقات والمدفوعات", en:"Approvals & payments"},
   {id:"Refunds", icon:HandCoins, ar:"طلبات الاسترداد", en:"Refund requests"},
+  {id:"PlayerRatings", icon:Star, ar:"تقييمات اللاعبين", en:"Player ratings"},
   {id:"Messages", icon:Mail, ar:"الرسائل", en:"Inbox"},
   {id:"Friendly games", icon:Volleyball, ar:"الماتشات", en:"Games"},
   {id:"Members", icon:Users, ar:"الأعضاء", en:"Members"},
@@ -659,7 +660,7 @@ function Overview({expired,open}:{expired?:number;open?:number}) {
     <div className="sa-directory">
       <input type="search" className="sa-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={ar?"ابحث عن قسم…":"Find a section…"} aria-label={ar?"بحث الأقسام":"Search sections"} />
       <nav aria-label={ar?"أقسام الإدارة":"Admin sections"}>{links.map(({id,icon:Icon,ar:arabic,en})=>
-        <Link key={id} href={id==="Refunds"?"/admin/refunds":id==="Shop"?(native?"/admin/shop?tab=orders":"/admin/shop"):"/admin?tab="+encodeURIComponent(id)}><Icon size={19}/><span>{ar?arabic:en}</span>{native&&(id==="Approvals"||sectionCounts[id])&&<ApprovalCountBadge className={id==="Approvals"&&!countsQuery.isError?"!bg-[#003c33] !text-white":undefined} count={id==="Approvals"?sumApprovalCounts(counts,approvalSections):counts?.[sectionCounts[id]]} unavailable={countsQuery.isError}/>}<ArrowUpRight size={15} className="rtl:-scale-x-100"/></Link>)}</nav>
+        <Link key={id} href={id==="Refunds"?"/admin/refunds":id==="PlayerRatings"?"/admin/player-ratings":id==="Shop"?(native?"/admin/shop?tab=orders":"/admin/shop"):"/admin?tab="+encodeURIComponent(id)}><Icon size={19}/><span>{ar?arabic:en}</span>{native&&(id==="Approvals"||sectionCounts[id])&&<ApprovalCountBadge className={id==="Approvals"&&!countsQuery.isError?"!bg-[#003c33] !text-white":undefined} count={id==="Approvals"?sumApprovalCounts(counts,approvalSections):counts?.[sectionCounts[id]]} unavailable={countsQuery.isError}/>}<ArrowUpRight size={15} className="rtl:-scale-x-100"/></Link>)}</nav>
       {!links.length && <p role="status">{ar?"لا يوجد قسم بهذا الاسم":"No matching section"}</p>}
     </div>
   </div>;

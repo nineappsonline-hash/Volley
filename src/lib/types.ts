@@ -1128,7 +1128,7 @@ export interface FriendlyGameWithDetails extends FriendlyGame {
   waitlist_count: number;
   participants: FriendlyGameParticipant[];
   /** Confirmed roster only; other players\u0027 financial records are not exposed. */
-  confirmed_roster?: Array<{id:string;player_name:string;is_waitlisted:boolean;is_guest?:boolean;avatar_url?:string|null;avatar_id?:string|null}>;
+  confirmed_roster?: Array<{id:string;player_name:string;is_waitlisted:boolean;is_guest?:boolean;avatar_url?:string|null;avatar_id?:string|null;skill_rating?:{level:number;count:number}|null}>;
   // Amounts members topped up to cover the remaining court rent.
   rent_payments?: FriendlyGameRentPayment[];
 }
@@ -1146,6 +1146,7 @@ export interface FriendlyGameParticipant {
   player_name: string;
   avatar_url?: string | null;
   avatar_id?: string | null;
+  skill_rating?: {level:number;count:number}|null;
   is_waitlisted: boolean;
   joined_at: string;
   share_amount: number | null;

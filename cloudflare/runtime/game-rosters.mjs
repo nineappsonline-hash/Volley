@@ -1,19 +1,20 @@
 import {ApiError,uuid,confirmedAttendanceSQL} from './security.mjs';
 import {rosterAvatar} from './avatars.mjs';
+import {skillRollups} from './player-skill-ratings.mjs';
 
-export const CONFIRMED_ROSTER_FIELDS='p.id,p.game_id,p.player_name,p.member_id,p.role,p.sponsor_participant_id,pr.avatar_url,pr.avatar_id';
-export const CONFIRMED_ROSTER_JOIN=` FROM friendly_game_participants p LEFT JOIN profiles pr ON pr.id=p.member_id
+export const CONFIRMED_ROSTER_FIELDS='p.id,p.game_id,p.player_name,p.member_id,p.role,p.sponsor_participant_id,pr.avatar_url,pr.avatar_id,g.sport';
+export const CONFIRMED_ROSTER_JOIN=` FROM friendly_game_participants p LEFT JOIN profiles pr ON pr.id=p.member_id JOIN friendly_games g ON g.id=p.game_id
  WHERE ${confirmedAttendanceSQL('p')}`;
 
 export async function formatConfirmedRoster(rows,signingKey){
  return Promise.all(rows.map(async row=>({
-   id:row.id,player_name:row.player_name,is_waitlisted:false,is_guest:row.member_id===null,
+   id:row.id,player_name:row.player_name,is_waitlisted:false,is_guest:row.member_id===null,skill_rating:row.skill_rating??null,
    ...(await rosterAvatar(row,signingKey)),
  })));
 }
 export async function confirmedRoster(db,gameId,signingKey){
  const rows=await db.prepare('SELECT '+CONFIRMED_ROSTER_FIELDS+CONFIRMED_ROSTER_JOIN+' AND p.game_id=? ORDER BY p.player_name,p.id LIMIT 100').bind(gameId).all();
- return formatConfirmedRoster(rows.results,signingKey);
+ return formatConfirmedRoster(await skillRollups(db,rows.results),signingKey);
 }
 export async function accountGameRoster(db,session,input,signingKey){
  const gameId=input.gameId,userId=session.account.id;

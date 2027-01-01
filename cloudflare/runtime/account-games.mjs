@@ -1,4 +1,5 @@
 import {confirmedAttendanceSQL,trustedOrganizerAttendanceSQL} from './security.mjs';
+import {skillRollups} from './player-skill-ratings.mjs';
 import {presentVenueMedia} from './public-media.mjs';
 import {CONFIRMED_ROSTER_FIELDS,CONFIRMED_ROSTER_JOIN,formatConfirmedRoster} from './game-rosters.mjs';
 const FIELDS='id,creation_payment_approved,creator_id,creator_name,creator_username,creator_nickname,sport,title,description,area,location,game_date,start_time,max_players,min_players,duration_hours,share_price,host_pays,host_total,booking_total,pricing_version,skill_level,is_public,status,created_at,lat,lng,recurrence,source_game_id,result_a,result_b,completed_by,completed_at,playground_id,court_number,gender,min_age,max_age';
@@ -20,7 +21,7 @@ export async function accountGames(db,session,signingKey,bucket){
  const rosterRows=new Map(),gameIds=results[0].results.map(row=>row.id);
  for(let i=0;i<gameIds.length;i+=80){
   const ids=gameIds.slice(i,i+80),rows=await db.prepare('SELECT '+CONFIRMED_ROSTER_FIELDS+CONFIRMED_ROSTER_JOIN+' AND p.game_id IN ('+ids.map(()=>'?').join(',')+') ORDER BY p.game_id,p.player_name,p.id').bind(...ids).all();
-  for(const row of rows.results){const list=rosterRows.get(row.game_id)??[];if(list.length<100)list.push(row);rosterRows.set(row.game_id,list);}
+  for(const row of await skillRollups(db,rows.results)){const list=rosterRows.get(row.game_id)??[];if(list.length<100)list.push(row);rosterRows.set(row.game_id,list);}
  }
  const sanitizedRosters=new Map(await Promise.all(gameIds.map(async id=>[id,await formatConfirmedRoster(rosterRows.get(id)??[],signingKey)])));
  const counts=new Map(results[2].results.map(r=>[r.game_id,r]));

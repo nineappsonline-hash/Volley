@@ -34,6 +34,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { GameCostEstimate } from "@/components/games/game-cost-estimate";
+import { RateMatchPlayers } from "./player-skill-ratings";
 import { GameParticipantNames } from "./game-participant-names";
 import { GameChat } from "@/components/games/game-chat";
 import { AnalyticsView } from "@/components/analytics/business-analytics";
@@ -170,6 +171,8 @@ export function GameCard({
   const isPro = profile.member_plan === "premium";
   const mine = myParticipants.find((p) => p.game_id === game.id);
   const isOrganizer = game.creator_id === profile.id;
+  const ratingSeat=mine??game.participants?.find(p=>p.member_id===profile.id&&!p.sponsor_participant_id);
+  const ratingConfirmed=!!ratingSeat&&isConfirmedParticipant(ratingSeat);
   const canEdit = isOrganizer || profile.role === "super_admin";
   const paidRefund=!!(nativeApplication&&!isOrganizer&&mine&&!mine.is_waitlisted&&mine.pay_status==="approved"&&(mine.share_amount??0)>0&&["open","full"].includes(game.status));
   const canCancelGame = canEdit && (profile.role === "super_admin" ||
@@ -264,6 +267,7 @@ export function GameCard({
             defaultOpen
             premium
           />
+          <RateMatchPlayers game={game} gameId={game.id} confirmed={ratingConfirmed}/>
           <div className="grid grid-cols-3 gap-2">
             {canEdit && <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}
               className="h-11 gap-1.5 rounded-xl !border-[#caff00] !bg-[#caff00] px-2 text-sm font-extrabold !text-black hover:!bg-[#e2ff70] hover:!text-black disabled:opacity-50">
@@ -330,6 +334,7 @@ export function GameCard({
 
       <CardContent className="flex flex-1 flex-col gap-2">
         <GameParticipantNames participants={game.confirmed_roster ?? (game.participants ?? []).filter(isConfirmedParticipant)} />
+        <RateMatchPlayers game={game} gameId={game.id} confirmed={ratingConfirmed}/>
         {/* Venue, directions and sharing */}
         <div className="rounded-lg border bg-muted/30 p-2.5">
           <div className="flex items-center gap-2.5">

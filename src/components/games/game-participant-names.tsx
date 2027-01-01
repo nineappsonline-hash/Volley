@@ -9,9 +9,10 @@ import { useI18n } from "@/lib/i18n";
 import { QueryState } from "@/components/shared/query-state";
 import { cn } from "@/lib/utils";
 import premiumStyles from "./game-participant-names.module.css";
+import { SkillRatingBadge } from "./player-skill-ratings";
 import { ProfileAvatar } from "@/components/shared/profile-avatar";
 
-type Player = { member_id?: string | null; sponsor_participant_id?: string | null; id: string; player_name: string; is_waitlisted: boolean; is_guest?: boolean; avatar_url?: string | null; avatar_id?: string | null };
+type Player = { member_id?: string | null; sponsor_participant_id?: string | null; id: string; player_name: string; is_waitlisted: boolean; is_guest?: boolean; avatar_url?: string | null; avatar_id?: string | null; skill_rating?: {level:number;count:number}|null };
 
 export function GameParticipantNames({ participants, defaultOpen = false, premium = false }: { participants: Player[]; defaultOpen?: boolean; premium?: boolean }) {
   const { lang } = useI18n();
@@ -50,7 +51,7 @@ export function GameParticipantNames({ participants, defaultOpen = false, premiu
               {[...participants].sort((a, b) => a.player_name.localeCompare(b.player_name, lang)).map((player) => (
                 <li key={player.id} className={premium ? premiumStyles.player : "rounded-md bg-background px-2 py-1 text-sm"}>
                   <ProfileAvatar name={player.player_name} url={player.avatar_url} avatarId={player.avatar_id} className={premium ? premiumStyles.avatar : "me-1 inline-flex h-6 w-6 align-middle"} />
-                  <span className={premium ? premiumStyles.playerName : ""} dir="auto">{player.player_name}</span>{(player.is_guest || player.member_id === null || player.sponsor_participant_id) && <span className={premium ? premiumStyles.guest : "ms-1 text-xs text-muted-foreground"}>{premium ? (ar ? "ضيف" : "Guest") : `(${ar ? "ضيف" : "Guest"})`}</span>}
+                  <div className="min-w-0 flex-1"><span className={premium ? premiumStyles.playerName : "block"} dir="auto">{player.player_name}</span><SkillRatingBadge rating={player.skill_rating} guest={!!(player.is_guest||player.member_id===null||player.sponsor_participant_id)} premium={premium}/></div>{(player.is_guest || player.member_id === null || player.sponsor_participant_id) && <span className={premium ? premiumStyles.guest : "ms-1 text-xs text-muted-foreground"}>{premium ? (ar ? "ضيف" : "Guest") : `(${ar ? "ضيف" : "Guest"})`}</span>}
                   {player.is_waitlisted && (
                     <span className={premium ? premiumStyles.guest : "ms-1 text-xs text-muted-foreground"}>
                       ({ar ? "قائمة الانتظار" : "Waitlisted"})
