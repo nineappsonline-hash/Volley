@@ -129,16 +129,16 @@ export function GameSharePayment({
                 onClick={() => {setPayMethod(value);setCopied(null);setCopyFallback(false);}}
                 className={cn("relative flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60",
                   selected ? "border-secondary bg-accent/70 text-foreground ring-1 ring-secondary/20" : "border-border bg-card text-muted-foreground hover:border-secondary/50")}>
-                <Icon aria-hidden className="size-4 shrink-0 text-secondary" />
+                <Icon aria-hidden className="size-4 shrink-0 text-foreground" />
                 <span className="min-w-0">{t(`game_fee_method_${value}`)}</span>
-                {selected && <Check aria-hidden className="size-3.5 shrink-0 text-secondary" />}
+                {selected && <Check aria-hidden className="size-3.5 shrink-0 text-foreground" />}
               </button>
             );
           })}
         </div>
         {payMethod === "instapay" && (
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/50 p-2">
-            <Button asChild variant="outline" className="min-h-11 min-w-0 whitespace-normal px-2 text-base">
+            <Button asChild variant="outline" className="min-h-11 min-w-0 whitespace-normal border-border px-2 text-base text-foreground">
               <a href={INSTAPAY_LINK} target="_blank" rel="noopener noreferrer" aria-label={ar ? "فتح إنستاباي للتحويل" : "Open InstaPay to make the transfer"}>
                 {ar ? "افتح إنستاباي" : "Open InstaPay"} <ArrowUpRight aria-hidden className="size-4 shrink-0" />
               </a>
@@ -171,14 +171,14 @@ export function GameSharePayment({
             uploading ? "cursor-wait border-secondary/40" : uploadFailed ? "border-destructive/80" : receiptUrl ? "border-secondary/35 bg-accent/50" : "border-border hover:border-secondary/60",
             submitting && "pointer-events-none opacity-60",
           )}>
-            {uploading ? <Loader2 aria-hidden className="size-5 shrink-0 animate-spin text-secondary motion-reduce:animate-none" />
+            {uploading ? <Loader2 aria-hidden className="size-5 shrink-0 animate-spin text-foreground motion-reduce:animate-none" />
               : receiptUrl&&!uploadFailed ? <Check aria-hidden className="size-5 shrink-0 text-success-ink" />
-              : <Upload aria-hidden className="size-5 shrink-0 text-secondary" />}
+              : <Upload aria-hidden className="size-5 shrink-0 text-foreground" />}
             <span className="min-w-0 flex-1 text-base font-semibold">
               {uploading ? progressLabel : uploadFailed ? (ar ? "اختار صورة تانية" : "Choose another image") : receiptUrl ? t("game_fee_receipt_ok") : (ar ? "اضغط لاختيار صورة التحويل" : "Choose transfer screenshot")}
               {receiptUrl&&!uploadFailed&&!uploading && <span className="block truncate text-sm font-normal text-muted-foreground" title={receiptName}>{receiptName}</span>}
             </span>
-            {receiptUrl&&!uploadFailed&&!uploading && <span className="shrink-0 text-base font-semibold text-secondary">{ar ? "تغيير" : "Replace"}</span>}
+            {receiptUrl&&!uploadFailed&&!uploading && <span className="shrink-0 text-base font-semibold text-foreground">{ar ? "تغيير" : "Replace"}</span>}
             <input id={receiptInputId} type="file" accept="image/*" className="sr-only" onChange={handleFile}
               disabled={busy} aria-label={ar ? "اختيار صورة إيصال التحويل" : "Choose transfer receipt image"} aria-describedby={receiptStatusId} />
           </label>
@@ -198,7 +198,7 @@ export function GameSharePayment({
       )}
 
       <div className="flex items-start gap-2 text-sm leading-snug text-muted-foreground">
-        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-secondary" />
+        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground" />
         <p>{ar ? "لو حجز الملعب ما اكتملش، هنرد المبلغ في نفس اليوم بنفس طريقة الدفع." : "If the court booking isn't completed, your payment is refunded the same day via the original method."}</p>
       </div>
 
