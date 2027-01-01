@@ -43,6 +43,20 @@ function Leaderboard({board,ar}:{board:Board;ar:boolean}){
  </ol>;
 }
 
+export function JanuaryRewardBanner({ar}:{ar:boolean}){
+ return <div className={styles.prize} dir={ar?"rtl":"ltr"}>
+  <div className={styles.prizeText}>
+   <strong className={styles.prizeHeadline}>
+    <span className={styles.prizeLead}>{ar?"اكسب تيشيرت":"WIN A PLAYZA"}</span>
+    <span className={styles.prizeHero} dir="ltr">{ar?"PLAYZA":"T-SHIRT"}</span>
+   </strong>
+   <p className={styles.prizeTop}>{ar?<>لكل لاعب من <b>التوب 3</b></>:<>For each of January’s <b>TOP 3</b></>}</p>
+   <span className={styles.prizeStart}>{ar?"الجوائز تبدأ يناير 2027":"Rewards start January 2027"}</span>
+  </div>
+  <div className={styles.prizeArt} aria-hidden="true"><img src="/images/shop/playza-jan-reward-shirt.webp" alt="" width={416} height={540} decoding="async" loading="lazy"/></div>
+ </div>;
+}
+
 export function MonthlyHallOfFame(){
  const native=useCloudflareApplication(),{lang}=useI18n(),ar=lang==="ar";
  const query=useQuery({queryKey:["monthly-hall-of-fame"],queryFn:()=>applicationRequest<Hall>("/api/cloudflare/catalog/monthly-leaders"),enabled:native,staleTime:60000,refetchInterval:60000,refetchOnWindowFocus:true,retry:1});
@@ -62,7 +76,7 @@ export function MonthlyHallOfFame(){
    </article>
    <article className={styles.current}>
     <div className={styles.panelHead}><div><h3>{monthName(current.month,ar)}</h3></div><div className={styles.countdown}><b>{daysRemaining}</b><span>{ar?"يوم متبقي":daysRemaining===1?"day left":"days left"}</span></div></div>
-    {januaryChallenge&&<div className={styles.prize}><div className={styles.prizeText}><span className={styles.prizeStart}>{ar?"الجوائز تبدأ يناير 2027":"Rewards start January 2027"}</span><strong>{ar?"تيشيرت Playza":"Playza T-shirt"}</strong><p>{ar?"لكل لاعب من التوب 3":"For each of January’s Top 3"}</p></div><div className={styles.prizeArt} aria-hidden="true"><img src="/images/shop/playza-jan-reward-shirt.webp" alt="" width={416} height={540} decoding="async" loading="lazy"/></div></div>}
+    {januaryChallenge&&<JanuaryRewardBanner ar={ar}/>}
     <Leaderboard board={current} ar={ar}/>
     {januaryChallenge&&<p className={styles.tie}>{ar?"في حالة التعادل، الإدارة تحدد الفائزين بعد المراجعة.":"Ties are reviewed by the admin before awarding prizes."}</p>}
    </article>

@@ -49,11 +49,22 @@
 .prize:dir(rtl){padding:9px 15px 9px 12px;background:radial-gradient(ellipse at 22% 50%,#176c60 0%,#0a4b40 31%,transparent 66%),linear-gradient(240deg,#03392f,#004b40)}
 .prize::before{content:"";position:absolute;inset:0 0 0 50%;background:linear-gradient(137deg,transparent 31%,#e4e52612 46%,transparent 63%);z-index:-1;pointer-events:none}
 .prize:dir(rtl)::before{inset:0 50% 0 0;transform:scaleX(-1)}
-.prizeText{min-width:0;z-index:1;padding:8px 0}
-.prizeStart{display:block;font-size:11px;font-weight:650;line-height:1.4;color:#d5ebe3;margin-bottom:5px}
-.prizeText strong{display:block;font-size:clamp(20px,2.2vw,29px);font-weight:850;line-height:1.16;letter-spacing:-.03em;color:var(--hall-yellow);overflow-wrap:anywhere}
-.prizeText p{font-size:14px;font-weight:650;color:#f4f7fa;line-height:1.4;margin:5px 0 0}
 .prizeArt{position:relative;display:grid;place-items:center;min-width:0}
 .prizeArt::before{content:"";position:absolute;width:100%;max-width:176px;aspect-ratio:1;border-radius:50%;background:radial-gradient(ellipse,#d9fb7b24,transparent 69%);pointer-events:none;z-index:-1}
-.prizeArt img{display:block;max-width:100%;width:auto;height:138px;object-fit:contain;filter:drop-shadow(0 10px 10px #001d18b5)}
-@media(max-width:400px){.prize{grid-template-columns:minmax(0,1fr) minmax(74px,35%);min-height:118px;padding:8px 9px;gap:4px}.prize:dir(rtl){padding:8px 9px}.prizeArt img{height:111px}.prizeText strong{font-size:19px}.prizeText p{font-size:12px}.prizeStart{font-size:10px}.current .panelHead{min-height:0}}
+.prizeArt img{display:block;max-width:100%;width:auto;height:158px;object-fit:contain;filter:drop-shadow(0 10px 10px #001d18b5)}
+@media(max-width:400px){.current .panelHead{min-height:0}}
+
+/* Sports campaign typography; one title, high-contrast, no redundant badge. */
+.prize{container-type:inline-size;min-height:160px;padding:12px 16px;gap:12px}
+.prize:dir(rtl){padding:12px 16px}
+.prizeText{position:relative;z-index:1;min-width:0;padding:4px 0}
+.prizeHeadline{display:block;font-family:var(--font-manrope),sans-serif;font-weight:900;line-height:1;letter-spacing:-.03em;margin:0}
+.prize:dir(rtl) .prizeHeadline{font-family:var(--font-alexandria),sans-serif;letter-spacing:0}
+.prizeLead{display:block;color:#f4f7fa;font-size:clamp(14px,3.5cqi,23px);font-weight:850;line-height:1.12;letter-spacing:.02em}
+.prize:dir(rtl) .prizeLead{letter-spacing:0;line-height:1.35}
+.prizeHero{display:block;width:max-content;max-width:100%;color:var(--hall-yellow,#e4e526);font-family:var(--font-manrope),sans-serif;font-size:clamp(28px,8.6cqi,58px);font-style:italic;font-weight:900;line-height:.97;letter-spacing:-.05em;margin:3px 0 7px;text-shadow:0 3px 0 #002d25;white-space:nowrap}
+.prizeTop{font-size:clamp(12px,2.65cqi,16px);font-weight:650;line-height:1.35;color:#f4f7fa;margin:0;overflow-wrap:anywhere}
+.prizeTop b{color:var(--hall-yellow,#e4e526);font-weight:900}
+.prizeStart{display:block;font-size:clamp(11px,2.1cqi,13px);font-weight:600;line-height:1.4;color:#d5ebe3;margin-top:5px}
+@container (max-width:380px){.prizeArt img{height:114px}.prizeLead{font-size:14px}.prizeHero{font-size:clamp(27px,8.8cqi,36px);margin-bottom:5px}.prizeTop{font-size:12px}.prizeStart{font-size:11px}}
+@media(max-width:400px){.prize,.prize:dir(rtl){padding:10px;min-height:132px;gap:6px;grid-template-columns:minmax(0,1fr) minmax(74px,35%)}}
