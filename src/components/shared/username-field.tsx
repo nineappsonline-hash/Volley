@@ -16,18 +16,19 @@ export function UsernameField({
   onChange,
   label,
 }: {
-  value: string;
+  value: string | null | undefined;
   onChange: (v: string) => void;
   label?: string;
 }) {
   const { t } = useI18n();const cloudflare=useCloudflareApplication();
+  const text = value ?? "";
   const [status, setStatus] = useState<Status>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestVersion = useRef(0);
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    const v = value.trim();
+    const v = text.trim();
     if (!v) {
       setStatus("idle");
       return;
@@ -57,7 +58,7 @@ export function UsernameField({
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [value,cloudflare]);
+  }, [text,cloudflare]);
 
   return (
     <div className="space-y-2">
@@ -70,7 +71,7 @@ export function UsernameField({
           dir="ltr"
           id="username"
           autoComplete="username"
-          value={value}
+          value={text}
           onChange={(e) => onChange(normalizeUsername(e.target.value))}
           className="ps-7"
           aria-invalid={status === "taken" || status === "invalid"}
@@ -86,15 +87,15 @@ export function UsernameField({
           <XCircle className="absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />
         )}
       </div>
-      {status === "invalid" && value.trim() !== "" && (
+      {status === "invalid" && text.trim() !== "" && (
         <p className="text-xs text-destructive">{t("field_username_invalid")}</p>
       )}
       {status === "taken" && (
         <p className="text-xs text-destructive">{t("field_username_taken")}</p>
       )}
-      {status === "available" && value.trim() !== "" && (
+      {status === "available" && text.trim() !== "" && (
         <p className="text-xs text-success-ink">
-          {t("username_available").replace("{username}", value.trim())}
+          {t("username_available").replace("{username}", text.trim())}
         </p>
       )}
       <p className="text-xs text-muted-foreground">{t("username_hint")}</p>

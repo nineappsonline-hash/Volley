@@ -96,8 +96,8 @@ function AcademyProfile({ serverProfile }: { serverProfile: Profile }) {
   const { data: profile } = useProfile(serverProfile.id);
   const p = profile ?? serverProfile;
 
-  const [name, setName] = useState(p.name);
-  const [username, setUsername] = useState(p.username);
+  const [name, setName] = useState(p.name ?? "");
+  const [username, setUsername] = useState(p.username ?? "");
   const [phone, setPhone] = useState(p.phone ?? "");
   const [saving, setSaving] = useState(false);
   const updateProfile = useUpdateOwnProfile();
@@ -112,7 +112,7 @@ function AcademyProfile({ serverProfile }: { serverProfile: Profile }) {
       await updateProfile.mutateAsync({
         id: p.id,
         name: name.trim(),
-        username,
+        ...(username.trim() ? { username: username.trim() } : {}),
         phone: phone || null,
       });
       toast.success(t("profile_saved"));
@@ -300,8 +300,8 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
   const { data: profile } = useProfile(serverProfile.id);
   const p = profile ?? serverProfile;
 
-  const [name, setName] = useState(p.name);
-  const [username, setUsername] = useState(p.username);
+  const [name, setName] = useState(p.name ?? "");
+  const [username, setUsername] = useState(p.username ?? "");
   const [nickname, setNickname] = useState(p.nickname ?? "");
   const [phone, setPhone] = useState(p.phone ?? "");
   const [gender, setGender] = useState<Profile["gender"]>(p.gender ?? null);
@@ -377,7 +377,7 @@ function MemberProfile({ serverProfile }: { serverProfile: Profile }) {
       await updateProfile.mutateAsync({
         id: p.id,
         name: name.trim(),
-        username,
+        ...(username.trim() ? { username: username.trim() } : {}),
         nickname: nickname.trim() || null,
         phone: phone || null,
         gender,
