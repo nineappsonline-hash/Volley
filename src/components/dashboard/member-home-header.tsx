@@ -71,7 +71,7 @@ export function MemberHomeHeader({ guest = false, hideHero = false, showExplore 
         {categories.map(category => {
           const Icon = category.icon;
           return <Link key={category.href} href={category.href} className={styles.premiumCategory} aria-label={ar ? category.ar : category.en}>
-            <span aria-hidden="true" className={styles.premiumCategoryPhoto} style={{ backgroundImage: `url("/images/explore/${category.image}.webp?v=emerald-20270101")` }} />
+            <span aria-hidden="true" className={styles.premiumCategoryPhoto} style={{ backgroundImage: `url("/images/explore/${category.image}.webp?v=${category.image === "academies" ? "emerald-20270101-hijab" : "emerald-20270101"}")` }} />
             <span aria-hidden="true" className={styles.premiumCategoryShade} />
             <span className={styles.premiumCategoryContent}>
               <span className={styles.premiumCategoryIcon}><Icon size={30} strokeWidth={2.4} aria-hidden="true" /></span>
