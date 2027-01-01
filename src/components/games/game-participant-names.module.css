@@ -60,6 +60,13 @@
   .playerGrid{max-height:255px}
 }
 
+/* Playza frosted surface treatment */
+.roster,.player{background:var(--pz-frost-raised);border-color:var(--pz-frost-forest-edge);box-shadow:inset 0 1px 0 #e6fff12c}
+.header{background:var(--pz-frost-forest);box-shadow:inset 0 1px 0 #ffffff25}.content{border-color:var(--pz-frost-forest-edge)}
+
+.roster{border-radius:13px;box-shadow:inset 0 1px 1px #e5fff42e}
+.player{border-radius:10px;box-shadow:inset 0 1px 0 #effff31c}
+
 
 /* One participant per row on phones, with name and current level side by side. */
 @media (max-width:767px){
