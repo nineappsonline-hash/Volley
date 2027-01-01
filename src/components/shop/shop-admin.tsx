@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- Product photos use administrator-provided storage URLs. */
 import { matchesAdminSearch } from "@/lib/admin-record-search";
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter,useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ExternalLink, Pencil, Plus, ReceiptText, Shirt, Trash2 } from 'lucide-react';
@@ -28,7 +28,9 @@ export function ShopAdmin() {
     const cache = useQueryClient();
     const params = useSearchParams();
     const [shopQuery,setShopQuery]=useState("");
-    const [tab, setTab] = useState(params.get('tab') === 'orders' ? 'orders' : 'products');
+    const router=useRouter();
+    const tab=params.get("tab")==="orders"?"orders":"products";
+    const setTab=(next:"orders"|"products")=>router.replace(next==="orders"?"/admin/shop?tab=orders":"/admin/shop",{scroll:false});
     const [product, setProduct] = useState<ShopProduct | null>(null);
     const editor = useRef<HTMLElement>(null);
     const editingId = product?.id;

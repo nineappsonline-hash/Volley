@@ -40,6 +40,9 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import type { Role } from "@/lib/types";
 import { MessagesUnreadBadge } from "@/components/contact/messages-unread-badge";
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
+import {approvalRouteCounts,sumApprovalCounts,useAdminApprovalCounts} from "@/lib/admin-approval-counts";
+import {ApprovalCountBadge} from "@/components/super-admin/approval-count-badge";
 import { ContactFormDialog } from "@/components/contact/contact-form-dialog";
 
 const adminItems = [
@@ -64,7 +67,7 @@ const ownerItems = [
   { href: "/playgrounds", key: "nav_playgrounds", icon: LandPlot },
 ] as const;
 
-const adminSectionNames: Record<string, string[]> = {"/dashboard/wallet":["المحفظة والاسترداد","Wallet & refunds"],"/admin?tab=Analytics":["التحليلات","Analytics"],"/admin?tab=Plans":["اشتراكات الأكاديميات","Academy plans"],"/admin?tab=Training":["مدفوعات التدريب","Training payments"],"/admin?tab=Reports":["البلاغات","Reports"],"/admin?tab=Broadcast":["إرسال جماعي","Broadcast"],"/admin?tab=Sports":["الرياضات","Sports"]};
+const adminSectionNames: Record<string, string[]> = {"/admin?tab=Approvals&section=payments":["موافقات الماتشات والمدفوعات","Match & payment reviews"],"/admin?tab=Approvals&section=subscriptions":["موافقات اشتراكات Playza","Playza subscription reviews"],"/admin?tab=Approvals&section=playgrounds":["موافقات الملاعب","Court reviews"],"/admin?tab=Approvals&section=owners":["طلبات أصحاب الملاعب","Owner applications"],"/admin?tab=Approvals&section=payouts":["مستحقات الملاعب","Court payouts"],"/admin/shop?tab=orders":["طلبات المتجر","Shop orders"],"/admin/refunds":["طلبات الاسترداد","Refund requests"],"/dashboard/wallet":["المحفظة والاسترداد","Wallet & refunds"],"/admin?tab=Analytics":["التحليلات","Analytics"],"/admin?tab=Plans":["اشتراكات الأكاديميات","Academy plans"],"/admin?tab=Training":["مدفوعات التدريب","Training payments"],"/admin?tab=Reports":["البلاغات","Reports"],"/admin?tab=Broadcast":["إرسال جماعي","Broadcast"],"/admin?tab=Sports":["الرياضات","Sports"]};
 const superAdminItems = [
   { href: "/admin?tab=Analytics", key: "super_admin_title", icon: BarChart3 },
   { href: "/admin?tab=Plans", key: "super_admin_title", icon: CreditCard },
@@ -73,6 +76,13 @@ const superAdminItems = [
   { href: "/admin?tab=Broadcast", key: "super_admin_title", icon: Megaphone },
   { href: "/admin?tab=Sports", key: "super_admin_title", icon: Gamepad2 },
   { href: "/admin/shop", key: "nav_shop", icon: Ticket },
+  { href: "/admin/shop?tab=orders", key: "nav_shop", icon: Ticket },
+  { href: "/admin?tab=Approvals&section=payments", key: "nav_approvals", icon: ClipboardCheck },
+  { href: "/admin?tab=Approvals&section=subscriptions", key: "nav_approvals", icon: CreditCard },
+  { href: "/admin?tab=Approvals&section=playgrounds", key: "nav_approvals", icon: LandPlot },
+  { href: "/admin?tab=Approvals&section=owners", key: "nav_approvals", icon: Users },
+  { href: "/admin?tab=Approvals&section=payouts", key: "nav_approvals", icon: HandCoins },
+  { href: "/admin/refunds", key: "nav_approvals", icon: HandCoins },
   { href: "/admin?tab=Approvals", key: "nav_approvals", icon: ClipboardCheck },
   { href: "/dashboard/wallet", key: "nav_approvals", icon: HandCoins },
   { href: "/admin", key: "super_admin_title", icon: Crown },
@@ -132,6 +142,10 @@ export function Sidebar({ guest = false, role, name, memberPlan, isCoach, hasAca
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { t, lang } = useI18n();
+  const native=useCloudflareApplication();
+  const countQuery=useAdminApprovalCounts(!guest&&role==="super_admin");
+  const counts=countQuery.isError?undefined:countQuery.data;
+  const total=sumApprovalCounts(counts);
   const catalog = role === "super_admin"
     ? superAdminItems
     : role === "playground_owner"
@@ -155,8 +169,9 @@ export function Sidebar({ guest = false, role, name, memberPlan, isCoach, hasAca
     ? [
       group("Overview", "نظرة عامة", ["/admin", "/admin?tab=Analytics"]),
       group("Operations", "العمليات", ["/admin?tab=Friendly%20games", "/admin?tab=Tournaments", "/admin?tab=Members", "/admin?tab=Sports"]),
-      group("Business", "إدارة الأعمال", ["/admin?tab=Academies", "/admin?tab=Playgrounds", "/admin/shop", "/admin?tab=Plans", "/admin?tab=Training"]),
-      group("Reviews & support", "المراجعات والدعم", ["/admin?tab=Approvals", "/dashboard/wallet", "/admin?tab=Messages", "/admin?tab=Reports", "/admin?tab=Broadcast"]),
+      group("Business", "إدارة الأعمال", ["/admin?tab=Academies", "/admin?tab=Playgrounds", native?"/admin/shop?tab=orders":"/admin/shop", "/admin?tab=Plans", "/admin?tab=Training"]),
+      group("Reviews", "المراجعات", native?["/admin?tab=Approvals&section=payments","/admin?tab=Approvals&section=subscriptions","/admin?tab=Approvals&section=playgrounds","/admin?tab=Approvals&section=owners","/admin?tab=Approvals&section=payouts","/admin/refunds"]:["/admin?tab=Approvals"]),
+      group("Support", "الدعم", ["/dashboard/wallet", "/admin?tab=Messages", "/admin?tab=Reports", "/admin?tab=Broadcast"]),
     ]
     : role === "playground_owner" ? [
       group("My playgrounds", "الملاعب بتاعتي", ["/playgrounds"]),
@@ -195,10 +210,13 @@ export function Sidebar({ guest = false, role, name, memberPlan, isCoach, hasAca
         {groups.map(group => <div key={group.label}>
           <p className="mb-1 px-3 text-xs font-semibold text-muted-foreground">{group.label}</p>
         {group.items.map(({ href, key, icon: Icon }) => {
+          const targetParams=new URLSearchParams(href.split("?")[1]);
           const active =
             role === "super_admin"
-              ? pathname === href.split("?")[0] && (new URLSearchParams(href.split("?")[1]).get("tab") ?? "") === (searchParams.get("tab") ?? "")
+              ? pathname === href.split("?")[0] && (pathname==="/admin/shop"||(targetParams.get("tab")??"")===(searchParams.get("tab")??"")&&(targetParams.get("tab")!=="Approvals"||(targetParams.get("section")??"payments")===(searchParams.get("section")??"payments")))
               : pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
+          const countKey=approvalRouteCounts[href];
+          const showCount=native&&!guest&&role==="super_admin"&&(!!countKey||href==="/admin");
           return (
             <Link
               key={href}
@@ -221,6 +239,7 @@ export function Sidebar({ guest = false, role, name, memberPlan, isCoach, hasAca
               <span className="min-w-0 flex-1 truncate">
                 {role === "super_admin" && adminSectionNames[href] ? adminSectionNames[href][lang === "ar" ? 0 : 1] : role === "super_admin" && href === "/admin" ? (lang === "ar" ? "الرئيسية" : "Dashboard") : role === "member" && memberLabels[href] ? memberLabels[href][lang === "ar" ? 1 : 0] : href === "/academy" ? (lang === "ar" ? "إدارة الأكاديمية" : "Academy workspace") : href === "/academy-bookings" ? (lang === "ar" ? "حجوزات الأكاديميات" : "Academy bookings") : href === "/profile" && role === "member" ? (lang === "ar" ? "ملفي وعيلتي" : "My profile & family") : t(key)}
               </span>
+              {showCount&&<ApprovalCountBadge count={countKey?counts?.[countKey]:total} unavailable={countQuery.isError}/>}
               {href === "/admin?tab=Messages" && role === "super_admin" && <MessagesUnreadBadge />}
             </Link>
           );

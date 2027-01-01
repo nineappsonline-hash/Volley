@@ -37,7 +37,7 @@ import { accountFreeBooking } from './runtime/account-free-booking.mjs';
 import { nativeCreateGame,nativeCourtQuote } from './runtime/organizer.mjs';
 import { nativeRentQuote,nativePayRent,nativeMatchBook,nativePayExistingShare,nativeReviewList,nativeReviewPayment,nativeMemberLeave,nativeAdminRemove,nativeCancelGame,nativeAdminAdd,nativeAdminGames } from './runtime/manual-match-payments.mjs';
 import { uploadReceipt,downloadReceipt } from './runtime/uploads.mjs';
-import { walletAccount,bookWithWallet,requestCancellation,adminRefundCandidates,claimExternalRefund,resolveRefund } from './runtime/wallet.mjs';
+import { walletAccount,bookWithWallet,requestCancellation,adminRefundCandidates,claimExternalRefund,resolveRefund,playerRefundRequests,adminRefundRequests,manageRefundRequest,uploadRefundProof,readRefundProof } from './runtime/wallet.mjs';
 import { adminOrders } from './runtime/admin-orders.mjs';
 import { adminStats } from './runtime/admin-stats.mjs';
 import { accountVenues } from './runtime/account-venues.mjs';
@@ -111,7 +111,7 @@ export default {
        if(path==='/account/match-settings')return json(await matchSettings(db,session,await readJson(request)));
        if(path==='/account/match-cancel')return json(await nativeCancelGame(db,session,await readJson(request)));
       }
-      const walletRoute=['GET /account/wallet','POST /account/wallet-book','POST /account/wallet-cancel-request','GET /account/wallet-refunds','POST /account/wallet-refund-claim','POST /account/wallet-refund'].includes(request.method+' '+path);
+      const walletRoute=['GET /account/wallet','POST /account/wallet-book','POST /account/wallet-cancel-request','GET /account/wallet-refunds','POST /account/wallet-refund-claim','POST /account/wallet-refund','GET /account/refund-requests','GET /account/admin-refund-requests','POST /account/admin-refund-requests','PUT /account/refund-proof','GET /account/refund-proof'].includes(request.method+' '+path);
       if(walletRoute&&env.PLAYZA_WALLET_PREVIEW_ENABLED==='true') {
         const session=await requireSession(db,request.headers.get('x-playza-session'));
         if(path==='/account/wallet')return json(await walletAccount(db,session));
@@ -120,6 +120,9 @@ export default {
         if(path==='/account/wallet-refunds')return json(await adminRefundCandidates(db,session));
         if(path==='/account/wallet-refund-claim')return json(await claimExternalRefund(db,session,await readJson(request)));
         if(path==='/account/wallet-refund')return json(await resolveRefund(db,session,await readJson(request)));
+        if(path==='/account/refund-requests')return json(await playerRefundRequests(db,session));
+        if(path==='/account/admin-refund-requests')return json(request.method==='GET'?await adminRefundRequests(db,session):await manageRefundRequest(db,session,await readJson(request)));
+        if(path==='/account/refund-proof'){const query=new URL(request.url).searchParams,id=query.get('participantId');return request.method==='PUT'?json(await uploadRefundProof(db,env.PLAYZA_FILES,session,id,request),201):await readRefundProof(db,env.PLAYZA_FILES,session,id,query.get('download')==='1');}
       }
       if(path==='/account/game-chat'&&['POST','PUT'].includes(request.method)&&env.PLAYZA_NATIVE_MATCH_ENABLED==='true'){
         const session=await requireSession(db,request.headers.get('x-playza-session'));

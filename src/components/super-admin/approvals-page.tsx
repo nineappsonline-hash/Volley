@@ -1,5 +1,8 @@
 "use client";
 import Link from "next/link";
+import {useRouter,useSearchParams} from "next/navigation";
+import {useAdminApprovalCounts} from "@/lib/admin-approval-counts";
+import {ApprovalCountBadge} from "./approval-count-badge";
 
 import { COURT_REVIEW_FIELDS, type CourtReviewField } from "@/lib/court-review";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
@@ -29,7 +32,14 @@ export function ApprovalsPage() {
     ? ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
     : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const cloudflare=useCloudflareApplication();
-  const [section, setSection] = useState<"payments" | "subscriptions" | "playgrounds" | "owners" | "payouts">("payments");
+  const router=useRouter();
+  const queryParams=useSearchParams();
+  const requestedSection=queryParams.get("section");
+  const sections=["payments","subscriptions","playgrounds","owners","payouts"] as const;
+  const section=sections.find(key=>key===requestedSection&&(cloudflare||key!=="subscriptions"))??"payments";
+  const setSection=(key:(typeof sections)[number])=>router.replace("/admin?tab=Approvals&section="+key,{scroll:false});
+  const countsQuery=useAdminApprovalCounts();
+  const counts=countsQuery.isError?undefined:countsQuery.data;
   const [rejecting, setRejecting] = useState<Venue | null>(null);
   const [missingFields, setMissingFields] = useState<CourtReviewField[]>([]);
   const [reviewNote, setReviewNote] = useState("");
@@ -65,20 +75,20 @@ export function ApprovalsPage() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold">{t("nav_approvals")}</h1>
       <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground" href="/admin/shop?tab=orders">
-        {ar ? "طلبات المتجر" : "Shop orders"} <span aria-hidden>{ar ? "←" : "→"}</span>
+        {ar ? "طلبات المتجر" : "Shop orders"} <ApprovalCountBadge count={counts?.shop} unavailable={cloudflare&&countsQuery.isError}/> <span aria-hidden>{ar ? "←" : "→"}</span>
       </Link>
     </div>
     <nav aria-label={t("nav_approvals")} className="flex gap-4 overflow-x-auto border-b sm:gap-6">
       {([
-        ["payments", t("approvals_payments"), undefined],
-        ["subscriptions", ar?"اشتراكات Playza":"Playza subscriptions", undefined],
-        ["playgrounds", t("nav_playgrounds"), venues?.length],
-        ["owners", t("approvals_owners"), ownerApplications?.length],
-        ["payouts", ar ? "مستحقات الملاعب" : "Court payouts", undefined],
+        ["payments", t("approvals_payments"), counts?.payments],
+        ["subscriptions", ar?"اشتراكات Playza":"Playza subscriptions", counts?.subscriptions],
+        ["playgrounds", t("nav_playgrounds"), cloudflare?counts?.venues:venues?.length],
+        ["owners", t("approvals_owners"), cloudflare?counts?.owners:ownerApplications?.length],
+        ["payouts", ar ? "مستحقات الملاعب" : "Court payouts", counts?.payouts],
       ] as const).filter(([key])=>cloudflare||key!=="subscriptions").map(([key,label,count]) => (
         <button key={key} type="button" aria-pressed={section === key} onClick={() => setSection(key)}
           className="flex min-h-12 shrink-0 items-center justify-center gap-2 border-b-2 border-transparent py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground">
-          {label}{!!count && <span className="text-xs tabular-nums">{count}</span>}
+          {label}<ApprovalCountBadge count={count} unavailable={cloudflare&&countsQuery.isError}/>
         </button>
       ))}
     </nav>

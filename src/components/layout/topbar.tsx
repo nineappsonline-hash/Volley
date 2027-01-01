@@ -16,6 +16,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {sumApprovalCounts,useAdminApprovalCounts} from "@/lib/admin-approval-counts";
+import {ApprovalCountBadge} from "@/components/super-admin/approval-count-badge";
 import { Sidebar } from "@/components/layout/sidebar";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { Notifications } from "@/components/layout/notifications";
@@ -45,6 +47,8 @@ interface TopbarProps {
 
 export function Topbar({ guest = false, role, navigationRole = role, name, username, avatarUrl, avatarId, memberPlan, isCoach, hasAcademyWorkspace, academy }: TopbarProps) {
   const { t, lang } = useI18n();
+  const adminCounts=useAdminApprovalCounts(!guest&&role==="super_admin"&&navigationRole==="super_admin");
+  const pendingReviews=adminCounts.isError?undefined:sumApprovalCounts(adminCounts.data);
   const [menuOpen, setMenuOpen] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
@@ -72,8 +76,9 @@ export function Topbar({ guest = false, role, navigationRole = role, name, usern
       <div className="flex h-14 items-center gap-1.5 px-2 sm:gap-3 sm:px-6">
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetTrigger asChild>
-          <Button variant="ghost" size="icon" className={navigationRole === "member" ? "lg:hidden" : "lg:hidden"} aria-label={lang === "ar" ? "افتح القائمة" : "Open navigation"}>
+          <Button variant="ghost" size="icon" className="relative lg:hidden" aria-label={(lang === "ar" ? "افتح القائمة" : "Open navigation")+(!guest&&role==="super_admin"&&navigationRole==="super_admin"?(adminCounts.isError?(lang==="ar"?"؛ العدد غير متاح":"; count unavailable"):pendingReviews?(lang==="ar"?`؛ ${pendingReviews} طلبات تحتاج مراجعة`:`; ${pendingReviews} requests needing review`):""):"")}>
             <Menu className="h-5 w-5" />
+            {!guest&&role==="super_admin"&&navigationRole==="super_admin"&&<ApprovalCountBadge className="absolute -end-1 -top-1" count={pendingReviews} unavailable={adminCounts.isError}/> }
           </Button>
         </SheetTrigger>
         <SheetContent side={lang === "ar" ? "right" : "left"} className="w-72 p-0" aria-describedby={undefined}>

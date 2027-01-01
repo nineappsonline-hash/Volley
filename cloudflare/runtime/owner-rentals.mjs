@@ -65,15 +65,15 @@ export async function ownerRentals(db,s,input){
  try{await db.batch(cmd)}catch{const r=await replay();if(r)return {id:r.rental_id,replayed:true};fail('RENTAL_CONFLICT')}
  return {id,replayed:false};
 }
-const payable=`g.status<>'cancelled' AND g.booking_total>0 AND g.owner_rental_total=p.rental_amount AND p.rental_amount>0 AND g.playground_id=p.venue_id AND g.game_date=p.due_date AND EXISTS(SELECT 1 FROM playza_native_game_creation_requests req WHERE req.game_id=g.id)
+export const ownerPayoutPayableSQL=`g.status<>'cancelled' AND g.booking_total>0 AND g.owner_rental_total=p.rental_amount AND p.rental_amount>0 AND g.playground_id=p.venue_id AND g.game_date=p.due_date AND EXISTS(SELECT 1 FROM playza_native_game_creation_requests req WHERE req.game_id=g.id)
  AND coalesce((SELECT sum(min(max(coalesce(x.share_amount,0),0),CASE WHEN g.host_pays=1 THEN g.host_total ELSE g.share_price END)) FROM friendly_game_participants x WHERE x.game_id=g.id AND x.pay_status='approved' AND x.is_waitlisted=0 AND (g.host_pays=0 OR x.role='organizer')),0)+coalesce((SELECT sum(r.amount) FROM friendly_game_rent_payments r WHERE r.game_id=g.id AND r.pay_status='approved'),0)>=g.booking_total
- AND NOT EXISTS(SELECT 1 FROM playza_wallet_cancellation_requests c WHERE c.game_id=g.id AND NOT EXISTS(SELECT 1 FROM playza_wallet_refunds r WHERE r.participant_id=c.participant_id))
+ AND NOT EXISTS(SELECT 1 FROM playza_wallet_cancellation_requests c WHERE c.game_id=g.id AND c.status IN ('pending','approved') AND NOT EXISTS(SELECT 1 FROM playza_wallet_refunds r WHERE r.participant_id=c.participant_id))
  AND NOT EXISTS(SELECT 1 FROM playza_wallet_external_claims c WHERE c.game_id=g.id AND NOT EXISTS(SELECT 1 FROM playza_wallet_refunds r WHERE r.participant_id=c.participant_id))
  AND NOT EXISTS(SELECT 1 FROM kashier_orders c WHERE c.mode='live' AND c.status IN('pending','processing','review_required') AND (c.target_id=g.id OR json_extract(CASE WHEN json_valid(c.details) THEN c.details ELSE '{}' END,'$.game_id')=g.id))`;
 export async function ownerPayouts(db,s,input){
  const owner=s.account.id,admin=isPlatformAdmin(s.account);
  if(input.action==='payouts'){
-  const {results}=await db.prepare(`SELECT p.*,v.name venue_name,g.title game_title,g.sport,g.start_time,g.court_number,g.duration_hours hours,o.name owner_name,CASE WHEN ? THEN o.phone ELSE NULL END owner_phone,CASE WHEN ${payable} THEN 1 ELSE 0 END payable FROM court_owner_payouts p JOIN venues v ON v.id=p.venue_id JOIN friendly_games g ON g.id=p.game_id JOIN profiles o ON o.id=p.owner_id WHERE (?=1 OR p.owner_id=?) ORDER BY p.due_date,p.id LIMIT 500`).bind(Number(admin),Number(admin),owner).all();
+  const {results}=await db.prepare(`SELECT p.*,v.name venue_name,g.title game_title,g.sport,g.start_time,g.court_number,g.duration_hours hours,o.name owner_name,CASE WHEN ? THEN o.phone ELSE NULL END owner_phone,CASE WHEN ${ownerPayoutPayableSQL} THEN 1 ELSE 0 END payable FROM court_owner_payouts p JOIN venues v ON v.id=p.venue_id JOIN friendly_games g ON g.id=p.game_id JOIN profiles o ON o.id=p.owner_id WHERE (?=1 OR p.owner_id=?) ORDER BY p.paid_at IS NOT NULL,p.due_date,p.id LIMIT 500`).bind(Number(admin),Number(admin),owner).all();
   return {rows:results.map(p=>({...p,payable:p.payable===1}))};
  }
  if(input.action!=='record-payout'||!admin)fail('ADMIN_REQUIRED',403);
@@ -82,7 +82,7 @@ export async function ownerPayouts(db,s,input){
  if(piastres(p.rental_amount)!==input.expectedAmountPiastres)fail('PAYOUT_AMOUNT_CHANGED');
  if(p.paid_at){if(p.paid_by===owner&&p.payment_reference===ref)return {ok:true};fail('PAYOUT_ALREADY_RECORDED')}
  if(p.due_date>CairoToday())fail('PAYOUT_NOT_DUE');
- try{await db.batch([guard(db,s,true),assert(db,`SELECT count(*) FROM court_owner_payouts p JOIN friendly_games g ON g.id=p.game_id WHERE p.id=? AND p.paid_at IS NULL AND p.due_date<=? AND p.rental_amount=? AND ${payable}`,id,CairoToday(),p.rental_amount),
+ try{await db.batch([guard(db,s,true),assert(db,`SELECT count(*) FROM court_owner_payouts p JOIN friendly_games g ON g.id=p.game_id WHERE p.id=? AND p.paid_at IS NULL AND p.due_date<=? AND p.rental_amount=? AND ${ownerPayoutPayableSQL}`,id,CairoToday(),p.rental_amount),
  db.prepare('UPDATE court_owner_payouts SET paid_at=?,paid_by=?,payment_reference=? WHERE id=?').bind(new Date().toISOString(),owner,ref,id)])}catch{fail('PAYOUT_RECONCILIATION_REQUIRED')}
  return {ok:true};
 }
