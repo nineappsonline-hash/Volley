@@ -3,7 +3,6 @@
 import { useI18n } from "@/lib/i18n";
 import { useCloudflareApplication, applicationRequest } from "@/lib/cloudflare/application-client";
 import { useQuery } from "@tanstack/react-query";
-import { Shirt } from "lucide-react";
 import { ProfileAvatar } from "@/components/shared/profile-avatar";
 import styles from "./monthly-hall-of-fame.module.css";
 
@@ -57,13 +56,13 @@ export function MonthlyHallOfFame(){
   </header>
   <div className={styles.boards}>
    <article className={styles.champions}>
-    <div className={styles.panelHead}><div><span className={styles.label}>{ar?"أبطال الشهر اللي فات":"Last month’s champions"}</span><h3>{monthName(previous.month,ar)}</h3></div><span className={styles.trophy} aria-hidden="true"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4h10v7a5 5 0 0 1-10 0V4Zm0 2H4v2a5 5 0 0 0 5 5m10-7h5v2a5 5 0 0 1-5 5M14 16v6m-5 2h10m-8-2h6"/></svg></span></div>
+    <div className={styles.panelHead}><div><span className={styles.label}>{ar?"أبطال الشهر اللي فات":"Last month’s champions"}</span><h3>{monthName(previous.month,ar)}</h3></div></div>
     <Podium board={previous} ar={ar}/>
     {previous.month==="2026-12"&&januaryChallenge&&<p className={styles.honorOnly}>{ar?"ديسمبر للتكريم فقط. الجوائز تبدأ في يناير.":"December is honorary. Rewards start in January."}</p>}
    </article>
    <article className={styles.current}>
-    <div className={styles.panelHead}><div><span className={styles.label}><i className={styles.liveDot} aria-hidden="true"/>{ar?"الترتيب الحالي":"Live leaderboard"}</span><h3>{monthName(current.month,ar)}</h3></div><div className={styles.countdown}><b>{daysRemaining}</b><span>{ar?"يوم متبقي":daysRemaining===1?"day left":"days left"}</span></div></div>
-    {januaryChallenge&&<div className={styles.prize}><span className={styles.prizeIcon}><Shirt strokeWidth={1.65} aria-hidden="true"/></span><div><strong>{ar?"تيشيرت Playza لأفضل 3 لاعبين":"Playza T-shirt for each of the Top 3"}</strong><span>{ar?"الجوائز بداية من يناير 2027":"Rewards start January 2027"}</span></div></div>}
+    <div className={styles.panelHead}><div><h3>{monthName(current.month,ar)}</h3></div><div className={styles.countdown}><b>{daysRemaining}</b><span>{ar?"يوم متبقي":daysRemaining===1?"day left":"days left"}</span></div></div>
+    {januaryChallenge&&<div className={styles.prize}><div className={styles.prizeText}><span className={styles.prizeStart}>{ar?"الجوائز تبدأ يناير 2027":"Rewards start January 2027"}</span><strong>{ar?"تيشيرت Playza":"Playza T-shirt"}</strong><p>{ar?"لكل لاعب من التوب 3":"For each of January’s Top 3"}</p></div><div className={styles.prizeArt} aria-hidden="true"><img src="/images/shop/playza-jan-reward-shirt.webp" alt="" width={416} height={540} decoding="async" loading="lazy"/></div></div>}
     <Leaderboard board={current} ar={ar}/>
     {januaryChallenge&&<p className={styles.tie}>{ar?"في حالة التعادل، الإدارة تحدد الفائزين بعد المراجعة.":"Ties are reviewed by the admin before awarding prizes."}</p>}
    </article>
