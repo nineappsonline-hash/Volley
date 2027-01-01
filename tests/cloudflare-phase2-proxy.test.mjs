@@ -14,3 +14,5 @@ test('phase-two web proxies are on the exact native server allowlist, including 
  assert.match(read('src/app/api/cloudflare/tournaments-admin/route.ts'),/migratedAuthFetch\('\/account\/tournaments-admin'/);
  assert.match(read('src/app/api/cloudflare/subscriptions/route.ts'),/migratedAuthFetch\('\/account\/platform-subscriptions'/);
 });
+
+test('native super-admin route serves gated admin panels instead of redirecting all tabs to wallet',()=>{const p=read('src/app/(dashboard)/admin/page.tsx');assert.match(p,/if\(applicationPreviewEnabled\(\)\)\s*\{[\s\S]*?user.role!==\"super_admin\"[\s\S]*?redirect\(\"\/dashboard\"\)[\s\S]*?return <SuperAdminDashboard/);assert.ok(read('src/components/layout/sidebar.tsx').includes('\"/dashboard/wallet\"'));});

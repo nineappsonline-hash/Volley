@@ -64,7 +64,7 @@ const ownerItems = [
   { href: "/playgrounds", key: "nav_playgrounds", icon: LandPlot },
 ] as const;
 
-const adminSectionNames: Record<string, string[]> = {"/admin?tab=Analytics":["التحليلات","Analytics"],"/admin?tab=Plans":["اشتراكات الأكاديميات","Academy plans"],"/admin?tab=Training":["مدفوعات التدريب","Training payments"],"/admin?tab=Reports":["البلاغات","Reports"],"/admin?tab=Broadcast":["إرسال جماعي","Broadcast"],"/admin?tab=Sports":["الرياضات","Sports"]};
+const adminSectionNames: Record<string, string[]> = {"/dashboard/wallet":["المحفظة والاسترداد","Wallet & refunds"],"/admin?tab=Analytics":["التحليلات","Analytics"],"/admin?tab=Plans":["اشتراكات الأكاديميات","Academy plans"],"/admin?tab=Training":["مدفوعات التدريب","Training payments"],"/admin?tab=Reports":["البلاغات","Reports"],"/admin?tab=Broadcast":["إرسال جماعي","Broadcast"],"/admin?tab=Sports":["الرياضات","Sports"]};
 const superAdminItems = [
   { href: "/admin?tab=Analytics", key: "super_admin_title", icon: BarChart3 },
   { href: "/admin?tab=Plans", key: "super_admin_title", icon: CreditCard },
@@ -74,6 +74,7 @@ const superAdminItems = [
   { href: "/admin?tab=Sports", key: "super_admin_title", icon: Gamepad2 },
   { href: "/admin/shop", key: "nav_shop", icon: Ticket },
   { href: "/admin?tab=Approvals", key: "nav_approvals", icon: ClipboardCheck },
+  { href: "/dashboard/wallet", key: "nav_approvals", icon: HandCoins },
   { href: "/admin", key: "super_admin_title", icon: Crown },
   { href: "/admin?tab=Members", key: "nav_members", icon: Users },
   { href: "/admin?tab=Academies", key: "nav_academies", icon: Building2 },
@@ -155,7 +156,7 @@ export function Sidebar({ guest = false, role, name, memberPlan, isCoach, hasAca
       group("Overview", "نظرة عامة", ["/admin", "/admin?tab=Analytics"]),
       group("Operations", "العمليات", ["/admin?tab=Friendly%20games", "/admin?tab=Tournaments", "/admin?tab=Members", "/admin?tab=Sports"]),
       group("Business", "إدارة الأعمال", ["/admin?tab=Academies", "/admin?tab=Playgrounds", "/admin/shop", "/admin?tab=Plans", "/admin?tab=Training"]),
-      group("Reviews & support", "المراجعات والدعم", ["/admin?tab=Approvals", "/admin?tab=Messages", "/admin?tab=Reports", "/admin?tab=Broadcast"]),
+      group("Reviews & support", "المراجعات والدعم", ["/admin?tab=Approvals", "/dashboard/wallet", "/admin?tab=Messages", "/admin?tab=Reports", "/admin?tab=Broadcast"]),
     ]
     : role === "playground_owner" ? [
       group("My playgrounds", "الملاعب بتاعتي", ["/playgrounds"]),
