@@ -5,6 +5,8 @@ import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 
 import Link from "next/link";
 import { ArrowUpRight, Building2, Users, LandPlot, Trophy, Sparkles, Volleyball, Ticket, BarChart3, Mail, CreditCard, HandCoins, Gamepad2 } from "lucide-react";
+import {useAdminApprovalCounts,sumApprovalCounts,approvalSections,type ApprovalCountKey} from "@/lib/admin-approval-counts";
+import {ApprovalCountBadge} from "./approval-count-badge";
 import { PlatformRecords } from "./platform-records";
 import { PlatformAnalytics } from "./platform-analytics";
 import { AcademyEditDialog } from "./academy-edit-dialog";
@@ -109,7 +111,7 @@ function Management({tab}:{tab:string|null}) {
   const resolve = useResolveReport();
   const setAcademyPlan = useSetAcademyPlan();
   const [academySearch, setAcademySearch] = useState("");
-  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [onlyOpen, setOnlyOpen] = useState(true);
   const [editing, setEditing] = useState<Academy | null>(null);
   const [logoAcademy, setLogoAcademy] = useState<Academy | null>(null);
   const sendBroadcast = useSendBroadcast();
@@ -614,6 +616,7 @@ function Management({tab}:{tab:string|null}) {
 
 const destinations = [
   {id:"Approvals", icon:CheckCircle2, ar:"الموافقات والمدفوعات", en:"Approvals & payments"},
+  {id:"Refunds", icon:HandCoins, ar:"طلبات الاسترداد", en:"Refund requests"},
   {id:"Messages", icon:Mail, ar:"الرسائل", en:"Inbox"},
   {id:"Friendly games", icon:Volleyball, ar:"الماتشات", en:"Games"},
   {id:"Members", icon:Users, ar:"الأعضاء", en:"Members"},
@@ -633,11 +636,16 @@ function Overview({expired,open}:{expired?:number;open?:number}) {
   const ar=lang==="ar";
   const {data,isLoading,error,refetch,isFetching}=useSuperAdminStats();
   const [query,setQuery]=useState("");
-  const links=destinations.filter(item=>matchesAdminSearch(query,[item.ar,item.en,item.id]));
+  const native=useCloudflareApplication();
+  const countsQuery=useAdminApprovalCounts();
+  const counts=countsQuery.isError?undefined:countsQuery.data;
+  const total=sumApprovalCounts(counts);
+  const sectionCounts:Record<string,ApprovalCountKey>={Academies:"academies",Training:"training",Shop:"shop",Reports:"reports",Refunds:"refunds"};
+  const links=destinations.filter(item=>(native||item.id!=="Refunds")&&matchesAdminSearch(query,[item.ar,item.en,item.id]));
   return <div className="sa-stack">
     <div className="sa-heading">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h1>{ar?"إدارة المنصة":"Platform overview"}</h1>
-      <Button variant="outline" size="sm" disabled={isFetching} onClick={()=>void refetch()}>{ar?"تحديث الإحصائيات":"Refresh stats"}</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="flex flex-wrap items-center gap-2">{ar?"إدارة المنصة":"Platform overview"}{native&&<ApprovalCountBadge count={total} unavailable={countsQuery.isError}/>}</h1>
+      <Button variant="outline" size="sm" disabled={isFetching||native&&countsQuery.isFetching} onClick={()=>{void refetch();if(native)void countsQuery.refetch();}}>{ar?"تحديث الإحصائيات":"Refresh stats"}</Button></div>
     </div>
     {error && <p role="alert">{ar?"تعذر تحديث الإحصائيات":"Could not refresh statistics"}</p>}
     <div className="sa-metrics" aria-busy={isLoading}>
@@ -651,7 +659,7 @@ function Overview({expired,open}:{expired?:number;open?:number}) {
     <div className="sa-directory">
       <input type="search" className="sa-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={ar?"ابحث عن قسم…":"Find a section…"} aria-label={ar?"بحث الأقسام":"Search sections"} />
       <nav aria-label={ar?"أقسام الإدارة":"Admin sections"}>{links.map(({id,icon:Icon,ar:arabic,en})=>
-        <Link key={id} href={id==="Shop"?"/admin/shop":"/admin?tab="+encodeURIComponent(id)}><Icon size={19}/><span>{ar?arabic:en}</span><ArrowUpRight size={15} className="rtl:-scale-x-100"/></Link>)}</nav>
+        <Link key={id} href={id==="Refunds"?"/admin/refunds":id==="Shop"?(native?"/admin/shop?tab=orders":"/admin/shop"):"/admin?tab="+encodeURIComponent(id)}><Icon size={19}/><span>{ar?arabic:en}</span>{native&&(id==="Approvals"||sectionCounts[id])&&<ApprovalCountBadge className={id==="Approvals"&&!countsQuery.isError?"!bg-[#003c33] !text-white":undefined} count={id==="Approvals"?sumApprovalCounts(counts,approvalSections):counts?.[sectionCounts[id]]} unavailable={countsQuery.isError}/>}<ArrowUpRight size={15} className="rtl:-scale-x-100"/></Link>)}</nav>
       {!links.length && <p role="status">{ar?"لا يوجد قسم بهذا الاسم":"No matching section"}</p>}
     </div>
   </div>;

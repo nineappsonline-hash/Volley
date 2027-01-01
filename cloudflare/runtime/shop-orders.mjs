@@ -32,7 +32,7 @@ export async function shopOrders(db,bucket,session,input){
   if(!session||!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
   if(action==='review')return reviewShop(db,bucket,session,input);
   if(action==='card-orders')return {orders:(await db.prepare("SELECT id,target_id,mode,status FROM kashier_orders WHERE kind='shop' ORDER BY created_at DESC LIMIT 200").all()).results};
-  await expireShopOrders(db);const {results}=await db.prepare('SELECT * FROM shop_orders ORDER BY created_at DESC,id DESC LIMIT 200').all();return {orders:await Promise.all(results.map(b=>view(db,bucket,b,true)))};
+  await expireShopOrders(db);const {results}=await db.prepare('SELECT * FROM shop_orders ORDER BY CASE WHEN status IN ('pending_review','review_required') THEN 0 ELSE 1 END,created_at DESC,id DESC LIMIT 200').all();return {orders:await Promise.all(results.map(b=>view(db,bucket,b,true)))};
  }
  const who=identity(session,input.guestHash);
  if(action==='orders'){await expireShopOrders(db);const {results}=await db.prepare('SELECT * FROM shop_orders WHERE '+(who.member?'member_id=?':'member_id IS NULL AND guest_hash=?')+' ORDER BY created_at DESC,id DESC LIMIT 100').bind(who.member??who.guest).all();return {orders:await Promise.all(results.map(b=>view(db,bucket,b)))};}

@@ -6,6 +6,7 @@ import { useState, useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nProvider } from "@/lib/i18n";
 import { Toaster } from "@/components/ui/sonner";
+import {approvalCountsChangedEvent,approvalCountsQueryKey} from "@/lib/admin-approval-counts";
 import { NativePushSync } from "@/components/shared/native-push-sync";
 
 export function Providers({ children,cloudflareApplication=false }: { children: ReactNode;cloudflareApplication?:boolean }) {
@@ -34,6 +35,13 @@ export function Providers({ children,cloudflareApplication=false }: { children: 
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
+
+  useEffect(() => {
+    if(!cloudflareApplication)return;
+    const refreshCounts=()=>void queryClient.invalidateQueries({queryKey:approvalCountsQueryKey,exact:true});
+    window.addEventListener(approvalCountsChangedEvent,refreshCounts);
+    return ()=>window.removeEventListener(approvalCountsChangedEvent,refreshCounts);
+  },[cloudflareApplication,queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
