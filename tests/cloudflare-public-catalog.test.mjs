@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../cloudflare/auth-preview-worker.mjs';
 import {issueSession} from '../cloudflare/runtime/auth.mjs';
-import {TestD1,TEST_KEY,seedAccount} from './helpers/runtime-db.mjs';
-import {publicCatalog} from '../cloudflare/runtime/public-catalog.mjs';
+import {TestD1,TEST_KEY,seedAccount,seedGame} from './helpers/runtime-db.mjs';
+import {publicCatalog,monthlyLeaders} from '../cloudflare/runtime/public-catalog.mjs';
 
 test('public academy catalog hides tokens and unpublished academies',async()=>{
  const db=new TestD1();try{
@@ -51,5 +51,29 @@ test('create-game picker gets nested sport names from actual venue endpoint, wit
   const quote=await worker.fetch(new Request('https://fixture.invalid/account/match-quote',{method:'POST',headers:{...headers,'x-playza-session':session.token,'content-type':'application/json'},body:JSON.stringify({venueId:bySport[0].id,hours:2})}),env);
   assert.equal(quote.status,200,await quote.clone().text());assert.deepEqual(await quote.json(),{per_player:100,full_court:1000,minimum_players:10,hours:2});
   assert.equal((await db.prepare('SELECT count(*) n FROM friendly_games').first()).n,0);
+ }finally{db.close();}
+});
+
+test('monthly champions follow Cairo calendar, only confirmed ended public matches, no private people or contacts',async()=>{
+ const db=new TestD1();try{
+  const a=await seedAccount(db),b=await seedAccount(db),hidden=await seedAccount(db),owner=await seedAccount(db,{email:'zaitandfilter@gmail.com'}),minor=await seedAccount(db);
+  for(const [u,name,visible,guardian] of [[a,'Alpha',1,null],[b,'Beta',1,null],[hidden,'Hidden',0,null],[owner,'Owner',1,null],[minor,'Minor',1,a.id]]){
+   await db.prepare("UPDATE profiles SET name=?,role='member',community_visible=?,guardian_id=? WHERE id=?").bind(name,visible,guardian,u.id).run();
+  }
+  const make=(date,more={})=>seedGame(db,{game_date:date,start_time:'20:00:00',duration_hours:2,max_players:20,...more});
+  const seat=async(g,u,status='approved',wait=0)=>db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,role,player_name,pay_status,is_waitlisted) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),g.id,u?.id??null,'player',u?'Public player':'Guest',status,wait).run();
+  const d1=await make('2026-12-01'),d2=await make('2026-12-31'),j1=await make('2027-01-01'),late=await make('2027-01-02'),cancel=await make('2026-12-10',{status:'cancelled'}),priv=await make('2026-12-15',{is_public:0}),unapproved=await make('2026-12-20',{creation_payment_approved:0});
+  for(const u of [a,b,hidden,owner,minor])await seat(d1,u);
+  await seat(d1,null);await seat(d2,a);await seat(d2,b,'pending');await seat(j1,b);await seat(j1,a,'approved',1);
+  for(const g of [late,cancel,priv,unapproved])await seat(g,a);
+  const result=await monthlyLeaders(db,TEST_KEY,Date.parse('2027-01-01T21:00:00Z'));
+  assert.equal(result.previous.month,'2026-12');assert.equal(result.current.month,'2027-01');assert.equal(result.daysRemaining,31);
+  assert.deepEqual(result.previous.leaders.map(x=>[x.rank,x.matches]),[[1,2],[2,1]]);
+  assert.deepEqual(result.current.leaders.map(x=>[x.rank,x.matches]),[[1,1]]);
+  assert.equal(JSON.stringify(result).includes('example.test'),false);assert.equal(JSON.stringify(result).includes(a.id),false);
+  const beforeEnd=await monthlyLeaders(db,TEST_KEY,Date.parse('2027-01-01T19:30:00Z'));assert.equal(beforeEnd.current.leaders.length,0);
+  const rollover=await monthlyLeaders(db,TEST_KEY,Date.parse('2027-01-31T22:01:00Z'));assert.equal(rollover.previous.month,'2027-01');assert.equal(rollover.current.month,'2027-02');assert.equal(rollover.daysRemaining,28);
+  const response=await worker.fetch(new Request('https://fixture.invalid/catalog/monthly-leaders',{headers:{'x-playza-service-key':TEST_KEY}}),{PLAYZA_DB:db,RUNTIME_SERVICE_KEY:TEST_KEY});
+  assert.equal(response.status,200);assert.equal(typeof (await response.json()).current.month,'string');
  }finally{db.close();}
 });

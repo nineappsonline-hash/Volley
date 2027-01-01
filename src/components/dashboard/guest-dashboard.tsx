@@ -9,6 +9,7 @@ import { MemberDiscoveryCards } from "./member-discovery-cards";
 import { AcademiesHomeBanner } from "./academies-home-banner";
 import { VenueOwnerHomeBanner } from "./venue-owner-home-banner";
 import { ShopTeaser } from "@/components/shop/shop-catalog";
+import { MonthlyHallOfFame } from "./monthly-hall-of-fame";
 import { PlayzaFooter } from "@/components/shared/playza-footer";
 import { slugToSport } from "@/lib/sport-slugs";
 import type { FriendlyGameWithDetails, Profile } from "@/lib/types";
@@ -38,7 +39,7 @@ export function GuestDashboard({ games, profile, discovery = false }: { games: F
         </section>
       </div>
     </MemberHomeHeader>
-    {!discovery && <><AcademiesHomeBanner /><VenueOwnerHomeBanner /><ShopTeaser /></>}
+    {!discovery && <><MonthlyHallOfFame /><AcademiesHomeBanner /><VenueOwnerHomeBanner /><ShopTeaser /></>}
     <div className="mt-auto pt-10"><PlayzaFooter fullBleed /></div>
   </div>;
 }

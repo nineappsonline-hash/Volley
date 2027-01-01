@@ -81,7 +81,7 @@ export default {
       if(path==='/public/games'&&request.method==='POST')return json(await publicGamesQuery(db,await readJson(request),env.RUNTIME_SERVICE_KEY,env.PLAYZA_FILES));
       if(path==='/public/media'&&request.method==='POST')return await readPublicMedia(db,env.PLAYZA_FILES,await readJson(request));
       if(path==='/public/roster-avatar'&&request.method==='POST')return await readRosterAvatar(db,env.PLAYZA_FILES,env.RUNTIME_SERVICE_KEY,await readJson(request));
-      if (path.startsWith('/catalog/') && request.method==='GET') return json(await publicCatalog(db,path.slice('/catalog/'.length),env.PLAYZA_FILES));
+      if (path.startsWith('/catalog/') && request.method==='GET') return json(await publicCatalog(db,path.slice('/catalog/'.length),env.PLAYZA_FILES,env.RUNTIME_SERVICE_KEY));
       if (path==='/internal/payments/settle' && request.method==='POST') return json(await settlePayment(db,await readJson(request)));
       if (path==='/internal/auth/reset-send' && request.method==='POST') return json(await sendNativePasswordReset(db,env,await readJson(request)));
       if (path==='/internal/auth/reset-request' && request.method==='POST') return json(await requestPasswordReset(db,await readJson(request)));

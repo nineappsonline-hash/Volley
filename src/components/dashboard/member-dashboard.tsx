@@ -14,6 +14,7 @@ import { VenueOwnerHomeBanner } from "./venue-owner-home-banner";
 import { DesktopNextGame } from "./desktop-next-game";
 import styles from "./member-home.module.css";
 
+import { MonthlyHallOfFame } from "./monthly-hall-of-fame";
 import { PlayzaFooter } from "@/components/shared/playza-footer";
 
 export function MemberDashboard({ profile }: { profile: Profile }) {
@@ -31,6 +32,7 @@ export function MemberDashboard({ profile }: { profile: Profile }) {
         <MemberDiscoveryCards search={search} memberId={p.id} hasAcademy={!!p.academy_id} preferences={p} profile={p} focusGameId={params.get("focus") ?? undefined} mode="games" interactive sportFilter={selectedSport} />
       </section></div>
     </MemberHomeHeader>
+    <MonthlyHallOfFame />
     <AcademiesHomeBanner />
     <VenueOwnerHomeBanner />
     <ShopTeaser />
