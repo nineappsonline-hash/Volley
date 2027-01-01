@@ -71,6 +71,7 @@ export function JoinGameDialog({
     area?: string | null;
     playground?: { name: string | null } | null;
     participants_count?: number;
+    reserved_count?: number;
     max_players?: number;
     status?: string;
     gender?: string; min_age?: number | null; max_age?: number | null;
@@ -167,7 +168,8 @@ export function JoinGameDialog({
   const isFree = game.host_pays === true && mode === "join";
   const busy = join.isPending || pay.isPending || rentPay.isPending;
 
-  const noPlaces = mode === "join" && (game.status === "full" || (game.max_players != null && game.participants_count != null && game.participants_count + 1 + guests.length > game.max_players));
+  const occupied = game.reserved_count ?? game.participants_count;
+  const noPlaces = mode === "join" && (game.status === "full" || (game.max_players != null && occupied != null && occupied + 1 + guests.length > game.max_players));
 
   const submit = async () => {
     if (noPlaces || submissionLock.current || busy || uploading || (isRent&&cloudflare&&!(nativeRentQuote&&nativeRentQuote>0))) return;
@@ -252,8 +254,8 @@ export function JoinGameDialog({
       amount > 0);
 
   const numberOfPlayers = mode === "join" ? 1 + guests.length : 1;
-  const availableSpots = game.max_players != null && game.participants_count != null
-    ? Math.max(0, game.max_players - game.participants_count) : null;
+  const availableSpots = game.max_players != null && occupied != null
+    ? Math.max(0, game.max_players - occupied) : null;
   const isArabic = lang === "ar";
   const stepTitle = isRent ? t("games_rent_title") : isPay ? t("games_share_pay_title") : isFree
     ? t("games_free_join_title") : isArabic ? "احجز مكانك" : "Secure your spot";

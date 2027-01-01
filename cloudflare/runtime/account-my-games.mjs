@@ -51,6 +51,7 @@ export async function accountMyGames(db,session){
    creation_payment_approved:!!row.creation_payment_approved,
    playground:row.playground_id?venue:null,participants:people,
    participants_count:people.filter(p=>!p.is_waitlisted&&p.pay_status==='approved').length,
+   reserved_count:people.filter(p=>!p.is_waitlisted).length,
    waitlist_count:people.filter(p=>p.is_waitlisted).length,rent_payments:groupRents.get(row.id)??[]};
  })};
 }

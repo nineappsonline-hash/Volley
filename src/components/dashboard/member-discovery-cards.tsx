@@ -1,4 +1,5 @@
 "use client";
+import { gameSeatCount } from "@/lib/game-seat-count";
 
 import { matchesGameSearch } from "@/lib/game-search";
 import { DashboardCreateGameButton } from "./create-game-button";
@@ -214,14 +215,14 @@ export function MemberDiscoveryCards({ search = "", memberId, hasAcademy, prefer
         time: formatTime12h(game.start_time, lang),
         location: game.playground?.name ?? game.location ?? game.area,
         price: game.host_pays ? (ar ? "المضيف يغطي التكلفة" : "Host pays") : game.share_price == null ? (ar ? "السعر غير محدد" : "Price not set") : formatMoney(game.share_price, lang),
-        places: `${Math.max(0, game.max_players - game.participants_count)} ${ar ? "مكان متاح" : "spots available"}`,
+        places: `${Math.max(0, game.max_players - gameSeatCount(game))} ${ar ? "مكان متاح" : "spots available"}`,
       },
       subtitle: [
         dateLabel(game.game_date),
         formatTime12h(game.start_time, lang),
         game.playground?.name ?? game.location ?? game.area,
         game.host_pays ? (ar ? "المضيف يغطي التكلفة" : "Host pays") : game.share_price == null ? (ar ? "السعر غير محدد" : "Price not set") : formatMoney(game.share_price, lang),
-        `${Math.max(0, game.max_players - game.participants_count)} ${ar ? "مكان متاح" : "spots available"}`,
+        `${Math.max(0, game.max_players - gameSeatCount(game))} ${ar ? "مكان متاح" : "spots available"}`,
       ]
         .filter(Boolean)
         .join(" · "),

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react');
+const {renderToStaticMarkup}=require('react-dom/server');let lang='en';
+const styles=new Proxy({}, {get:(_,key)=>String(key)}),cache=new Map();
+const mocks={'next/link':{default:({children,...p})=>React.createElement('a',p,children)},'next/image':{default:()=>null},'@/lib/i18n':{useI18n:()=>({lang,t:k=>k})},'@/lib/constants':{formatMoney:n=>'EGP '+n,formatTime12h:v=>v},'@/lib/game-costs':{gameBookingPayment:()=>null},'@/lib/analytics/events':{trackView(){}},'./game-share-actions':{GameShareActions:({game})=>React.createElement('span',{'data-share-confirmed':game.joined})},'./game-card-background':{GameCardBackground:()=>null}};
+function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);if(file.endsWith('.css'))return {default:styles};const exports={};cache.set(file,exports);new Function('require','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText)(id=>{if(id in mocks)return mocks[id];const b=id.startsWith('@/')?path.resolve('src',id.slice(2)):id.startsWith('.')?path.resolve(path.dirname(file),id):null;if(b){const f=['','.tsx','.ts','.css'].map(x=>b+x).find(x=>fs.existsSync(x)&&fs.statSync(x).isFile());if(f)return load(f)}return require(id)},exports);return exports}
+const {GameCardShell}=load('src/components/games/game-card-shell.tsx'),{gameSeatCount}=load('src/lib/game-seat-count.ts');
+const game={id:'qa',title:'Friday Volleyball mix game',sport:'Volleyball',game_date:'2027-01-01',start_time:'20:00',duration_hours:2,status:'open',max_players:18,participants_count:0,reserved_count:1,share_price:100,is_public:true,creation_payment_approved:false,participants:[],confirmed_roster:[]};
+assert.equal(gameSeatCount(game),1);assert.equal(gameSeatCount({...game,reserved_count:0}),0);assert.equal(gameSeatCount({...game,status:'cancelled'}),0);assert.equal(gameSeatCount({participants_count:3}),3);
+for(lang of ['en','ar'])for(const layout of ['list','card','cinematic']){
+ const html=renderToStaticMarkup(React.createElement(GameCardShell,{layout,game,joined:true}));
+ assert.ok(html.includes('1/18'),layout+lang);assert.ok(html.includes(lang==='ar'?'17 أماكن متاحة':'17 spots left'),layout+lang);assert.ok(!html.includes('0/18'));assert.ok(html.includes('data-share-confirmed="0"'));assert.ok(!html.includes('Booking confirmed'));
+}
+console.log('PASS: EN/AR card, list and cinematic display one reserved organizer, 17 spots left, zero confirmed; sharing count remains confirmed');

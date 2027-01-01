@@ -1121,7 +1121,10 @@ export interface FriendlyGame {
 }
 
 export interface FriendlyGameWithDetails extends FriendlyGame {
+  /** Confirmed payments only; not an occupied-seat count. */
   participants_count: number;
+  /** Occupied seats, including pending/unpaid reservations, excluding the waitlist. */
+  reserved_count?: number;
   waitlist_count: number;
   participants: FriendlyGameParticipant[];
   /** Confirmed roster only; other players\u0027 financial records are not exposed. */

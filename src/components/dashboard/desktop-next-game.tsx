@@ -1,4 +1,5 @@
 "use client";
+import { gameSeatCount } from "@/lib/game-seat-count";
 
 import Link from "next/link";
 import { CalendarDays, CheckCircle2, Clock3, MapPin, Ticket, UsersRound, ArrowUpRight } from "lucide-react";
@@ -39,7 +40,7 @@ export function DesktopNextGame({ memberId }: { memberId: string }) {
   const sport = game ? sportToSlug(game.sport) : "volleyball";
   const imageSport = ["volleyball", "beach-volleyball", "basketball", "padel", "tennis"].includes(sport) ? sport : "volleyball";
   const end = game ? gameEnd(game.start_time, game.duration_hours, lang) : null;
-  const count = game?.participants_count ?? null;
+  const count = game ? gameSeatCount(game) : null;
   const progress = count === null ? null : Math.max(0, Math.min(100, count / Math.max(1, game!.max_players) * 100));
   const full = game?.status === "full" || (count !== null && !!game && count >= game.max_players);
   const place = [game?.playground?.name ?? game?.location ?? game?.area, game?.playground?.area ?? (game?.playground?.name ? game?.area : null)].filter(Boolean).join(" · ");

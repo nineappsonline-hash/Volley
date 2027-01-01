@@ -16,6 +16,7 @@ import { GameCardBackground } from "./game-card-background";
 import { venueCardPhoto } from "@/lib/venue-media";
 import { useI18n } from "@/lib/i18n";
 import { formatMoney, formatTime12h } from "@/lib/constants";
+import { gameSeatCount } from "@/lib/game-seat-count";
 import { gameBookingPayment } from "@/lib/game-costs";
 import type { FriendlyGameWithDetails } from "@/lib/types";
 
@@ -31,8 +32,9 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
   const pendingCreation = (game as FriendlyGameWithDetails & {creation_payment_approved?:boolean}).creation_payment_approved === false;
   const awaitingPayment = paymentPending || pendingCreation;
   const players = game.confirmed_roster ?? (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved");
-  const slots = game.status === "full" ? 0 : Math.max(0, game.max_players - game.participants_count);
-  const percent = Math.min(100, Math.max(0, game.participants_count / Math.max(1, game.max_players) * 100));
+  const occupied = gameSeatCount(game);
+  const slots = game.status === "full" ? 0 : Math.max(0, game.max_players - occupied);
+  const percent = Math.min(100, Math.max(0, occupied / Math.max(1, game.max_players) * 100));
   const sport = sportToSlug(game.sport);
   const theme = sport === "football" ? "from-brand to-brand-900"
     : sport === "basketball" ? "from-brand to-brand-900"
@@ -59,7 +61,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
         <span className="flex items-start justify-between gap-2"><span className="line-clamp-2 text-sm font-extrabold leading-5 sm:text-base">{game.title}</span><Indicator size={16} className={`mt-0.5 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" /></span>
         <span className="flex items-start gap-1 text-xs text-muted-foreground"><MapPin size={12} className="mt-0.5 shrink-0" aria-hidden="true" /><span className="line-clamp-1">{game.playground?.name || game.location || game.area || t("games_no_playground")}</span></span>
         <span className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 text-xs"><span className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><time className="block" dateTime={game.game_date}>{format(new Date(`${game.game_date}T00:00:00`), "EEE, d MMM", { locale })}</time><span className="block text-muted-foreground">{formatTime12h(game.start_time, lang)}</span></span><span className="text-end"><strong className={`block text-sm ${styles.price}`}>{game.host_pays ? (ar ? "مجاني" : "Free") : game.share_price == null ? "—" : formatMoney(game.share_price, lang)}</strong><span className="text-[10px] text-muted-foreground">{ar ? "لكل لاعب" : "per player"}</span></span></span>
-        <span className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-muted-foreground"><span>{game.participants_count}/{game.max_players} {ar ? "لاعب" : "players"}</span><span>{slots ? (ar ? `${slots} أماكن متاحة` : `${slots} spots left`) : (ar ? "مكتمل" : "Full")}</span></span>
+        <span className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-muted-foreground"><span>{occupied}/{game.max_players} {ar ? "لاعب" : "players"}</span><span>{slots ? (ar ? `${slots} أماكن متاحة` : `${slots} spots left`) : (ar ? "مكتمل" : "Full")}</span></span>
         <span className="block h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: "hsl(var(--playza-lime) / 0.2)" }} aria-hidden="true"><span className="block h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: "var(--color-primary)" }} /></span>
         <span className="flex flex-wrap gap-1.5 text-[10px]"><span className="rounded bg-muted px-1.5 py-0.5 font-medium">{t(`community_status_${game.status}`)}</span>{joined && <span className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold">{waitlisted ? (ar ? "قائمة الانتظار" : "On the waitlist") : (awaitingPayment ? (ar ? "بانتظار اعتماد الدفع" : "Awaiting payment approval") : (ar ? "أنت مشارك" : "You're participating"))}</span>}{pendingCreation && <span className="rounded bg-accent px-1.5 py-0.5 text-accent-foreground">{ar ? "الماتش بانتظار اعتماد دفع المنظم" : "Game awaiting organizer payment approval"}</span>}{!game.is_public && <span className="rounded bg-muted px-1.5 py-0.5">{ar ? "خاص" : "Private"}</span>}{booking?.confirmed && <span className="rounded bg-muted px-1.5 py-0.5">{ar ? "الحجز مؤكد" : "Booking confirmed"}</span>}</span>
         <span className="sr-only">{detailsHref ? (ar ? "عرض تفاصيل الماتش" : "View game details") : (ar ? "التفاصيل والمشاركة" : "Details & participation")}</span>
@@ -124,7 +126,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
           <div className={styles.cinematicBottom}>
             <div className={styles.cinematicMetrics}>
               <div className={styles.cinematicPrice}><strong>{game.host_pays ? (ar ? "مجاني" : "Free") : game.share_price == null ? "—" : formatMoney(game.share_price,lang)}</strong><small>{ar ? "للفرد" : "per player"}</small></div>
-              <div className={styles.cinematicProgress}><div className={styles.cinematicProgressText}><span><Users size={17}/>{game.participants_count}/{game.max_players} {ar ? "لاعب" : "players"}</span><span>{slots ? (ar ? `${slots} أماكن متاحة` : `${slots} spots left`) : (ar ? "مكتمل" : "Full")}</span></div><div className={styles.cinematicTrack}><div style={{width:`${percent}%`}}/></div></div>
+              <div className={styles.cinematicProgress}><div className={styles.cinematicProgressText}><span><Users size={17}/>{occupied}/{game.max_players} {ar ? "لاعب" : "players"}</span><span>{slots ? (ar ? `${slots} أماكن متاحة` : `${slots} spots left`) : (ar ? "مكتمل" : "Full")}</span></div><div className={styles.cinematicTrack}><div style={{width:`${percent}%`}}/></div></div>
             </div>
             <div className={styles.cinematicActions}>{openDetails(primaryLabel)}
               <div className={styles.cinematicUtilities}>{directions && <GoogleMapsDirectionsButton compact href={directions}/>} {share}</div>
@@ -165,7 +167,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
         <div className="shrink-0 text-end"><p className={`text-base font-bold ${styles.price}`}>{game.host_pays ? (ar ? "مجاني" : "Free") : game.share_price == null ? "—" : formatMoney(game.share_price, lang)}</p><p className="text-[11px] text-muted-foreground">{ar ? "لكل لاعب" : "per player"}</p></div>
       </div>
       <div>
-        <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="inline-flex items-center gap-1.5 font-medium"><Users className="h-3.5 w-3.5"/>{game.participants_count}/{game.max_players} {ar ? "لاعب" : "players"}</span><span className="text-muted-foreground">{slots ? (ar ? `${slots} أماكن متاحة` : `${slots} spots left`) : (ar ? "مكتمل" : "Full")}</span></div>
+        <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="inline-flex items-center gap-1.5 font-medium"><Users className="h-3.5 w-3.5"/>{occupied}/{game.max_players} {ar ? "لاعب" : "players"}</span><span className="text-muted-foreground">{slots ? (ar ? `${slots} أماكن متاحة` : `${slots} spots left`) : (ar ? "مكتمل" : "Full")}</span></div>
         <div className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: "hsl(var(--playza-lime) / 0.2)" }} aria-hidden="true"><div className="h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: "var(--color-primary)" }}/></div>
         {players.length > 0 && <p className="mt-2 truncate text-xs text-muted-foreground">{players.slice(0,3).map(p=>p.player_name).join(" · ")}{players.length > 3 ? ` +${players.length - 3}` : ""}</p>}
       </div>

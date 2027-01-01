@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { gameSeatCount } from "@/lib/game-seat-count";
 import { isActiveSport } from "@/lib/active-sports";
 import { GameShareActions } from "./game-share-actions";
 import { GameAlertPreferencesPanel } from "./game-alert-follow";
@@ -174,12 +175,12 @@ export function GameCard({
   const joined = !!mine || isOrganizer;
   const rentRemaining = gameRentRemaining(game);
   const playgroundThumb = venueCardPhoto(game.playground?.photos, game.playground?.cover_url);
-  const count = game.participants_count;
+  const count = gameSeatCount(game);
   const full = game.status === "full" || count >= game.max_players;
   const slotsLeft = Math.max(game.max_players - count, 0);
   const minPlayers = game.min_players ?? 2;
-  const ready = game.status === "open" && count >= minPlayers;
-  const moreNeeded = Math.max(minPlayers - count, 0);
+  const ready = game.status === "open" && game.participants_count >= minPlayers;
+  const moreNeeded = Math.max(minPlayers - game.participants_count, 0);
   const reminderOn = mine?.kickoff_remind_opt_in ?? true;
   const needsResult =
     isOrganizer &&
@@ -356,7 +357,7 @@ export function GameCard({
             {game.playground?.location_link && (
               <DirectionsLinks compact locationLink={game.playground.location_link} query={game.location ?? game.area ?? game.title} />
             )}
-            <GameShareActions compact game={{ ...game, joined: count, place: [game.playground?.name, game.playground?.area ?? game.area, game.playground?.governorate].filter(Boolean).join(", ") || game.location || "" }} />
+            <GameShareActions compact game={{ ...game, joined: game.participants_count, place: [game.playground?.name, game.playground?.area ?? game.area, game.playground?.governorate].filter(Boolean).join(", ") || game.location || "" }} />
           </div>
         </div>
 
@@ -818,7 +819,7 @@ export function GamesClient({ profile }: { profile: Profile }) {
       if (availability === "today" && g.game_date !== today) return false;
       if (availability === "weekend" && !isWeekend(g.game_date)) return false;
       if (availability === "week" && g.game_date > weekEnd) return false;
-      if (availability === "free_spots" && (g.status === "full" || g.participants_count >= g.max_players)) {
+      if (availability === "free_spots" && (g.status === "full" || gameSeatCount(g) >= g.max_players)) {
         return false;
       }
       if (onlyMine && g.creator_id !== profile.id && !mineIds.has(g.id)) return false;
@@ -832,8 +833,8 @@ export function GamesClient({ profile }: { profile: Profile }) {
       const rank = statusRank(a) - statusRank(b);
       if (rank !== 0) return rank;
       if (sortBy === "spots") {
-        const sa = a.max_players - a.participants_count;
-        const sb = b.max_players - b.participants_count;
+        const sa = a.max_players - gameSeatCount(a);
+        const sb = b.max_players - gameSeatCount(b);
         return sb - sa || a.game_date.localeCompare(b.game_date);
       }
       return a.game_date.localeCompare(b.game_date);

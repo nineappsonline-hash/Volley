@@ -33,6 +33,8 @@ jobs:
         run: node tests/game-short-share-meta.cjs && node tests/game-share-image.cjs
       - name: Native payment approval routing and bilingual states
         run: node tests/native-payment-approvals.cjs
+      - name: Reserved seat display regression
+        run: node tests/game-seat-count.cjs
       - name: TypeScript
         if: always()
         run: npx tsc --noEmit

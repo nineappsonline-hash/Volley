@@ -45,3 +45,27 @@ test('academy header context stays within the account academy and ignores editab
  const result=await accountContext(db,session);assert.equal(result.academy.plan,'free');assert.equal(result.isCoach,false);assert.equal(result.hasAcademyWorkspace,false);assert.equal(JSON.stringify(result).includes('private-'),false);
  }finally{db.close();}
 });
+test('reserved seats count the unpaid organizer once while preserving confirmed payment and privacy scopes',async()=>{
+ const db=new TestD1();try{
+ const {account,session}=await setup(db),{account:other,session:otherSession}=await setup(db);
+ const draft=await seedGame(db,{creator_id:account.id,creation_payment_approved:0,host_pays:0,max_players:18,is_public:1});
+ const id=crypto.randomUUID();
+ await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,pay_status,is_waitlisted,role,player_name) VALUES(?,?,?,'unpaid',0,'organizer','QA organizer')").bind(id,draft.id,account.id).run();
+ const my=(await accountGames(db,session)).games.find(g=>g.id===draft.id);
+ assert.equal(my.participants_count,0);assert.equal(my.reserved_count,1);assert.equal(my.max_players-my.reserved_count,17);assert.equal(my.creation_payment_approved,false);assert.equal(my.confirmed_roster.length,0);
+ assert.equal((await accountGames(db,otherSession)).games.some(g=>g.id===draft.id),false);
+ const {accountMyGames}=await import('../cloudflare/runtime/account-my-games.mjs');
+ assert.equal((await accountMyGames(db,session)).games.find(g=>g.id===draft.id).reserved_count,1);
+ const publicGame=await seedGame(db,{creator_id:account.id,max_players:8,host_pays:0});
+ const payer=crypto.randomUUID(),guest=crypto.randomUUID(),wait=crypto.randomUUID();
+ await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,pay_status,is_waitlisted,role,player_name) VALUES(?,?,?,'pending',0,'player','QA pending')").bind(payer,publicGame.id,other.id).run();
+ await db.prepare("INSERT INTO friendly_game_participants(id,game_id,player_name,sponsor_participant_id,pay_status,is_waitlisted,role) VALUES(?,?,?,?,'pending',0,'player')").bind(guest,publicGame.id,'QA guest',payer).run();
+ await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,pay_status,is_waitlisted,role,player_name) VALUES(?,?,?,'approved',0,'organizer','QA paid')").bind(crypto.randomUUID(),publicGame.id,account.id).run();
+ await db.prepare("INSERT INTO friendly_game_participants(id,game_id,player_name,pay_status,is_waitlisted,role) VALUES(?,?,?,'pending',0,'player')").bind(wait,publicGame.id,'QA waitlist').run();
+ await db.prepare('UPDATE friendly_game_participants SET is_waitlisted=1 WHERE id=?').bind(wait).run();
+ const pub=(await accountGames(db,session)).games.find(g=>g.id===publicGame.id);
+ assert.equal(pub.participants_count,1);assert.equal(pub.reserved_count,3);assert.equal(pub.waitlist_count,1);
+ assert.equal(pub.confirmed_roster.length,1);assert.ok(!JSON.stringify(pub).includes('QA pending'));assert.ok(!JSON.stringify(pub).includes('QA guest'));
+ assert.equal((await accountMyGames(db,session)).games.find(g=>g.id===publicGame.id).reserved_count,3);
+ }finally{db.close();}
+});
