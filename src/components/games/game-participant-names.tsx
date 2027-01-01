@@ -49,7 +49,7 @@ export function GameParticipantNames({ participants, defaultOpen = false, premiu
           ) : (
             <ul className={premium ? premiumStyles.playerGrid : "flex flex-wrap gap-2"}>
               {[...participants].sort((a, b) => a.player_name.localeCompare(b.player_name, lang)).map((player) => (
-                <li key={player.id} className={premium ? premiumStyles.player : "rounded-md bg-background px-2 py-1 text-sm"}>
+                <li key={player.id} className={premium ? premiumStyles.player : "inline-flex min-w-0 items-center gap-2 rounded-md bg-background px-2 py-1 text-sm"}>
                   <ProfileAvatar name={player.player_name} url={player.avatar_url} avatarId={player.avatar_id} className={premium ? premiumStyles.avatar : "me-1 inline-flex h-6 w-6 align-middle"} />
                   <div className="min-w-0 flex-1"><span className={premium ? premiumStyles.playerName : "block"} dir="auto">{player.player_name}</span><SkillRatingBadge rating={player.skill_rating} guest={!!(player.is_guest||player.member_id===null||player.sponsor_participant_id)} premium={premium}/></div>{(player.is_guest || player.member_id === null || player.sponsor_participant_id) && <span className={premium ? premiumStyles.guest : "ms-1 text-xs text-muted-foreground"}>{premium ? (ar ? "ضيف" : "Guest") : `(${ar ? "ضيف" : "Guest"})`}</span>}
                   {player.is_waitlisted && (

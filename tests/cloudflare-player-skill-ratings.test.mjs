@@ -27,7 +27,7 @@ async function jsonOk(response,status=200){assert.equal(response.status,status);
 const rate=(env,token,game,target,level,personalPhoto=true)=>call(env,'/account/player-skill-ratings','POST',{action:'rate',gameId:game.id,targetParticipantId:target,level,personalPhoto},token);
 const list=(env,token,game)=>call(env,'/account/player-skill-ratings','POST',{action:'list',gameId:game.id},token);
 const admin=(env,token,body)=>call(env,'/account/admin-player-skill-ratings','POST',body,token);
-const match=(db,date,overrides={})=>seedGame(db,{game_date:date,duration_hours:2,status:'completed',max_players:10,...overrides});
+const match=(db,date,overrides={})=>seedGame(db,{game_date:date,duration_hours:2,status:'open',max_players:10,...overrides});
 test('rating history: prior level private and prefilled; one vote per pair and sport; moderated latest never resurrects',async()=>{
  const {db,bucket,a,b,loginA,loginB,env}=await fixture();try{
   const c=await seedAccount(db),staff=await seedAccount(db,{email:'mo.dowaik@gmail.com'});
@@ -48,6 +48,7 @@ test('rating history: prior level private and prefilled; one vote per pair and s
   assert.deepEqual(await jsonOk(await rate(env,loginA.token,g,seatB,3)),{changed:true,level:3});
   assert.deepEqual(await jsonOk(await rate(env,loginA.token,g,seatB,3)),{changed:false,level:3});
   assert.equal((await rate(env,loginA.token,g,seatB,4)).status,409);
+  await db.prepare("UPDATE friendly_games SET status='completed' WHERE id=?").bind(g2.id).run();
   const previous=(await jsonOk(await list(env,loginA.token,g2))).players.find(x=>x.participantId===seatB2);
   assert.equal(previous.previousLevel,3);assert.equal(previous.canChange,true);
   const peerList=await jsonOk(await list(env,loginB.token,g));
@@ -74,16 +75,27 @@ test('rating history: prior level private and prefilled; one vote per pair and s
   assert.equal((await jsonOk(await list(env,loginA.token,g4))).players[0].previousLevel,null);
   assert.equal((await jsonOk(await rate(env,loginA.token,g4,seatB4,1))).changed,true);
   const count=await db.prepare('SELECT count(*) n FROM playza_player_skill_ratings').first();assert.equal(count.n,5);
+
+  await db.prepare("INSERT INTO game_waitlist_refund_records(id,participant_id,game_id,member_id,reason) VALUES(?,?,?,?,?)").bind(crypto.randomUUID(),seatB3,g3.id,b.id,'synthetic refund').run();
+  const afterRefund=await jsonOk(await call(env,'/public/games','POST',{action:'roster',gameId:g.id}));
+  assert.deepEqual(afterRefund.participants.find(x=>x.id===seatB).skill_rating,{level:5,count:1});
+  assert.equal((await list(env,loginB.token,g3)).status,404);
+  const audit=await db.prepare('SELECT revoked_by,reason FROM playza_player_skill_revocations WHERE rating_id=?').bind(latest.id).first();
+  assert.equal(audit.revoked_by,staff.id);assert.equal(audit.reason,'Invalid assessment');
+  assert.throws(()=>db.sqlite.exec('DELETE FROM playza_player_skill_revocations'));
   assert.throws(()=>db.sqlite.exec('DELETE FROM playza_player_skill_ratings'));
  }finally{db.close();}
 });
 test('eligibility rejects future, unpublished, cancelled, pending, waitlisted, guest and non-native photos',async()=>{
  const {db,bucket,a,b,loginA,loginB,env}=await fixture();try{
-  const g=await match(db,'2021-01-01'),future=await match(db,'2099-01-01'),cancel=await match(db,'2021-01-02',{status:'cancelled'}),unpublished=await match(db,'2021-01-03',{creation_payment_approved:0});
+  const g=await match(db,'2021-01-01'),future=await match(db,'2099-01-01'),cancel=await match(db,'2021-01-02'),unpublished=await match(db,'2021-01-03');
   const seatA=await add(db,g,a),guest=await add(db,g,null),pending=await add(db,g,b,'pending');
   for(const x of [future,cancel,unpublished])await add(db,x,a);
+  await db.prepare("UPDATE friendly_games SET status='cancelled' WHERE id=?").bind(cancel.id).run();
+  await db.prepare('UPDATE friendly_games SET creation_payment_approved=0 WHERE id=?').bind(unpublished.id).run();
   const c=await seedAccount(db),d=await seedAccount(db),lc=await issueSession(db,{userId:c.id,verifiedHash:c.encrypted_password});
-  const wait=await add(db,g,c,'approved',1),target=await add(db,g,d);
+  const wait=await add(db,g,c,'approved'),target=await add(db,g,d);
+  await db.prepare('UPDATE friendly_game_participants SET is_waitlisted=1 WHERE id=?').bind(wait).run();
   assert.equal((await list(env,loginA.token,future)).status,409);
   for(const x of [cancel,unpublished])assert.equal((await list(env,loginA.token,x)).status,404);
   assert.equal((await list(env,loginB.token,g)).status,404);assert.equal((await list(env,lc.token,g)).status,404);

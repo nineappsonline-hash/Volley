@@ -60,7 +60,8 @@ export function RateMatchPlayers({game,gameId,confirmed=false,publicDetails=fals
   setSaving(p.participantId);setError("");
   try{
    await send("player-skill-ratings",{action:"rate",gameId,targetParticipantId:p.participantId,level,personalPhoto:true});
-   const d=await send("player-skill-ratings",{action:"list",gameId}) as RatingList;apply(d);
+   const d=await send("player-skill-ratings",{action:"list",gameId}) as RatingList;
+   setData(d);setSelected(values=>{const next:Record<string,number>={};for(const row of d.players){const value=row.participantId===p.participantId?row.previousLevel:(values[row.participantId]??row.previousLevel);if(value!==null)next[row.participantId]=value;}return next;});
    void client.invalidateQueries();toast.success(ar?"تم حفظ تقييمك بشكل مجهول":"Your anonymous assessment was saved");
   }catch(e){setError(ratingError(e,ar));}finally{setSaving(null);}
  };
