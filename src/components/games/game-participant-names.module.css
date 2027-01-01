@@ -59,3 +59,14 @@
   .headerTitle{font-size:15px}
   .playerGrid{max-height:255px}
 }
+
+
+/* One participant per row on phones, with name and current level side by side. */
+@media (max-width:767px){
+  .playerGrid,.mobileGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+  .player,.mobilePlayer{width:100%;min-width:0;min-height:44px}
+  .playerInfo{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:10px}
+  .playerInfo .playerName,.playerInfo .mobileName{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .ratingInline{flex:0 1 auto;max-width:56%;min-width:0;text-align:end}
+  .ratingInline>span{justify-content:flex-end}
+}
