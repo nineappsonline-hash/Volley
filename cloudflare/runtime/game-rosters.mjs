@@ -12,11 +12,11 @@ export async function formatConfirmedRoster(rows,signingKey){
    ...(await rosterAvatar(row,signingKey)),
  })));
 }
-export async function confirmedRoster(db,gameId,signingKey){
+export async function confirmedRoster(db,gameId,signingKey,ratingsEnabled=true){
  const rows=await db.prepare('SELECT '+CONFIRMED_ROSTER_FIELDS+CONFIRMED_ROSTER_JOIN+' AND p.game_id=? ORDER BY p.player_name,p.id LIMIT 100').bind(gameId).all();
- return formatConfirmedRoster(await skillRollups(db,rows.results),signingKey);
+ return formatConfirmedRoster(ratingsEnabled?await skillRollups(db,rows.results):rows.results,signingKey);
 }
-export async function accountGameRoster(db,session,input,signingKey){
+export async function accountGameRoster(db,session,input,signingKey,ratingsEnabled=true){
  const gameId=input.gameId,userId=session.account.id;
  if(!uuid(gameId))throw new ApiError(400,'INVALID_GAME');
  const allowed=await db.prepare(`SELECT g.id FROM friendly_games g WHERE g.id=? AND g.status<>'cancelled' AND
@@ -24,5 +24,5 @@ export async function accountGameRoster(db,session,input,signingKey){
  SELECT 1 FROM friendly_game_participants p WHERE p.game_id=g.id AND p.member_id=?))
  AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id=? AND b.blocked_id=g.creator_id) LIMIT 1`).bind(gameId,userId,userId,userId).first();
  if(!allowed)throw new ApiError(404,'NOT_FOUND');
- return {participants:await confirmedRoster(db,gameId,signingKey)};
+ return {participants:await confirmedRoster(db,gameId,signingKey,ratingsEnabled)};
 }

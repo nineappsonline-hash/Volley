@@ -20,7 +20,7 @@ function isFuture(game){try{return cairoStart(game.game_date,game.start_time)>Da
 function limit(input,max=100){return Number.isInteger(input)&&input>0?Math.min(input,max):max;}
 function sportFilter(sport){return typeof sport==='string'&&ACTIVE.includes(sport.toLowerCase().trim())?sport.toLowerCase().trim():null;}
 
-export async function publicGamesQuery(db,input,signingKey,bucket){
+export async function publicGamesQuery(db,input,signingKey,bucket,ratingsEnabled=true){
  const mediaCache=new Map();
  if(input.action==='detail'||input.action==='roster'){
   if(!uuid(input.gameId))throw new ApiError(400,'INVALID_GAME');
@@ -29,7 +29,7 @@ export async function publicGamesQuery(db,input,signingKey,bucket){
    return {game:await gameJson(row,db,bucket,mediaCache)};
   }
   const row=await db.prepare('SELECT g.id FROM friendly_games g WHERE g.id=? AND '+PUBLISHED+' LIMIT 1').bind(input.gameId).first();
-  return {participants:row?await confirmedRoster(db,row.id,signingKey):[]};
+  return {participants:row?await confirmedRoster(db,row.id,signingKey,ratingsEnabled):[]};
  }
  if(input.action==='invite'){
   const code=typeof input.code==='string'?input.code.trim().toUpperCase():'';
@@ -41,7 +41,7 @@ export async function publicGamesQuery(db,input,signingKey,bucket){
   const game=await gameJson(row,db,bucket,mediaCache),{playground,...fields}=game;
   return {game:{...fields,is_public:!!row.is_public,governorate:playground?.governorate??null,location_link:playground?.location_link??null,cover_url:playground?.cover_url??null,photos:playground?.photos??null,
    map_label:[playground?.name,playground?.area??game.area,playground?.governorate].filter(Boolean).join(', ')||game.location||game.area||game.title,
-   participants:await confirmedRoster(db,game.id,signingKey)}};
+   participants:await confirmedRoster(db,game.id,signingKey,ratingsEnabled)}};
  }
  if(input.action==='ids'){
   const after=typeof input.after==='string'?input.after:'';

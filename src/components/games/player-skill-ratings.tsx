@@ -10,6 +10,8 @@ import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from 
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
+// Temporarily paused on both UI and runtime. Re-enable alongside the Worker feature binding.
+const PLAYER_SKILL_RATINGS_ENABLED=false;
 export type SkillRating={level:number;count:number};
 export const SKILL_LEVELS=["Beginner","Intermediate","Upper intermediate","Advanced","Professional"] as const;
 const levelName=(level:number)=>SKILL_LEVELS[level-1]??"—";
@@ -34,7 +36,7 @@ export function mayRateMatch(game:MatchTime){
 
 export function SkillRatingBadge({rating,guest=false,premium=false}:{rating?:SkillRating|null;guest?:boolean;premium?:boolean}){
  const {lang}=useI18n(),ar=lang==="ar";
- if(guest||rating===undefined)return null;
+ if(!PLAYER_SKILL_RATINGS_ENABLED||guest||rating===undefined)return null;
  if(!rating||rating.count<1||rating.level<1||rating.level>5)return <span className={premium?"block text-[10px] text-white/70":"block text-[10px] text-muted-foreground"}>{ar?"بدون تقييم":"Not rated yet"}</span>;
  return <span className={"flex min-w-0 flex-wrap items-center gap-x-1 text-[10px] leading-tight "+(premium?"text-white":"text-foreground")} title={levelName(rating.level)+" · "+rating.count+(ar?" تقييم":" assessments")}>
   <span dir="ltr" className="inline-flex shrink-0 items-center gap-px" aria-label={rating.level+" / 5"}>{SKILL_LEVELS.map((_,i)=><Star key={i} className={"h-2.5 w-2.5 "+(i<rating.level?"fill-amber-400 text-amber-400":"text-current opacity-45")} aria-hidden="true"/>)}</span>
@@ -52,8 +54,8 @@ export function RateMatchPlayers({game,gameId,confirmed=false,publicDetails=fals
  const ended=mayRateMatch(game);
  const apply=(d:RatingList)=>{setData(d);setSelected(Object.fromEntries(d.players.filter(p=>p.previousLevel!==null).map(p=>[p.participantId,p.previousLevel as number])));};
  const load=async()=>{setBusy(true);setError("");try{const d=await send("player-skill-ratings",{action:"list",gameId}) as RatingList;apply(d);}catch(e){setError(ratingError(e,ar));}finally{setBusy(false);}};
- useEffect(()=>{if(!native||!publicDetails||!ended)return;let active=true;void send("player-skill-ratings",{action:"list",gameId}).then(d=>{if(active)setData(d as RatingList);}).catch(()=>{});return()=>{active=false;};},[native,publicDetails,ended,gameId]);
- if(!native||!ended||(!confirmed&&!data))return null;
+ useEffect(()=>{if(!PLAYER_SKILL_RATINGS_ENABLED||!native||!publicDetails||!ended)return;let active=true;void send("player-skill-ratings",{action:"list",gameId}).then(d=>{if(active)setData(d as RatingList);}).catch(()=>{});return()=>{active=false;};},[native,publicDetails,ended,gameId]);
+ if(!PLAYER_SKILL_RATINGS_ENABLED||!native||!ended||(!confirmed&&!data))return null;
  const submit=async(p:Player)=>{
   const level=selected[p.participantId];
   if(!checked||!data?.photoEligible||!level||level===p.previousLevel||!p.canChange||saving)return;

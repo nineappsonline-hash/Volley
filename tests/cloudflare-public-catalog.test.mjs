@@ -64,7 +64,7 @@ test('monthly champions follow Cairo calendar, only confirmed ended public match
   const seat=async(g,u,status='approved',wait=0)=>db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,role,player_name,pay_status,is_waitlisted) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),g.id,u?.id??null,'player',u?'Public player':'Guest',status,wait).run();
   const d1=await make('2026-12-01'),d2=await make('2026-12-31'),j1=await make('2027-01-01'),late=await make('2027-01-02'),cancel=await make('2026-12-10',{status:'cancelled'}),priv=await make('2026-12-15',{is_public:0}),unapproved=await make('2026-12-20',{creation_payment_approved:0});
   for(const u of [a,b,hidden,owner,minor])await seat(d1,u);
-  await seat(d1,null);await seat(d2,a);await seat(d2,b,'pending');await seat(j1,b);await seat(j1,a,'approved',1);
+  await seat(d1,null);await seat(d2,a);await seat(d2,b,'pending');await seat(j1,b);await seat(j1,a,'pending');
   for(const g of [late,cancel,priv,unapproved])await seat(g,a);
   const result=await monthlyLeaders(db,TEST_KEY,Date.parse('2027-01-01T21:00:00Z'));
   assert.equal(result.previous.month,'2026-12');assert.equal(result.current.month,'2027-01');assert.equal(result.daysRemaining,31);

@@ -7,7 +7,7 @@ import {issueSession} from '../cloudflare/runtime/auth.mjs';
 async function fixture(){
  const db=new TestD1(),bucket=new TestR2(),a=await seedAccount(db),b=await seedAccount(db);
  const loginA=await issueSession(db,{userId:a.id,verifiedHash:a.encrypted_password}),loginB=await issueSession(db,{userId:b.id,verifiedHash:b.encrypted_password});
- const env={PLAYZA_DB:db,PLAYZA_FILES:bucket,RUNTIME_SERVICE_KEY:TEST_KEY};
+ const env={PLAYZA_DB:db,PLAYZA_FILES:bucket,RUNTIME_SERVICE_KEY:TEST_KEY,PLAYZA_PLAYER_RATINGS_ENABLED:'true'};
  return {db,bucket,a,b,loginA,loginB,env};
 }
 function call(env,path,method='GET',body,token,serviceKey=TEST_KEY){
@@ -114,4 +114,18 @@ test('Cairo match-end calculation handles summer, winter, midnight and invalid d
  assert.equal(endOfGame({game_date:'2026-06-01',start_time:'20:00',duration_hours:2}),Date.parse('2026-06-01T19:00:00Z'));
  assert.equal(endOfGame({game_date:'2026-01-01',start_time:'23:00:00',duration_hours:2}),Date.parse('2026-01-01T23:00:00Z'));
  assert.throws(()=>endOfGame({game_date:'2026-01-01',start_time:'20:00',duration_hours:0}));
+});
+
+test('paused ratings reject new submissions and suppress public roster scores without changing records',async()=>{
+ const {db,env,loginA,a,b}=await fixture();try{
+  const g=await match(db,'2021-01-01');await add(db,g,a);const seat=await add(db,g,b);
+  await jsonOk(await call(env,'/account/avatar','PUT',png,loginA.token),201);
+  assert.equal((await rate(env,loginA.token,g,seat,4)).status,200);
+  env.PLAYZA_PLAYER_RATINGS_ENABLED='false';
+  assert.equal((await rate(env,loginA.token,g,seat,5)).status,404);
+  assert.equal((await list(env,loginA.token,g)).status,404);
+  const roster=await jsonOk(await call(env,'/public/games','POST',{action:'roster',gameId:g.id}));
+  assert.equal(roster.participants.find(x=>x.id===seat).skill_rating,null);
+  assert.equal((await db.prepare('SELECT count(*) n FROM playza_player_skill_ratings').first()).n,1);
+ }finally{db.close();}
 });
