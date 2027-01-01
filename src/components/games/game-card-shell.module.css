@@ -145,3 +145,10 @@
 .matchSummary .cinematicHeading .cinematicTitle {overflow-wrap:anywhere;color:#fff;letter-spacing:normal}
 
 .matchSummary .cinematicWhen,.matchSummary .cinematicWhere {color:#eff7fc;font-size:13px;line-height:1.5}
+/* Playza frosted surface treatment */
+.cinematicCard{background:var(--pz-frost-forest);border-color:var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection);-webkit-backdrop-filter:var(--pz-frost-blur);backdrop-filter:var(--pz-frost-blur);}
+.cinematicCard .matchSummary,.cinematicExpanded{background:var(--pz-frost-raised);border-color:var(--pz-frost-forest-edge);box-shadow:inset 0 1px 0 #e6fff12c}
+.cinematicExpanded :global(section){background:var(--pz-frost-raised);border-color:var(--pz-frost-forest-edge)}
+.cinematicExpanded :global(section ul li){background:var(--pz-frost-raised);border-color:var(--pz-frost-forest-edge)}
+.cinematicUtilities :global(a),.cinematicUtilities :global(button),.cinematicActions .cinematicBooked {background:var(--pz-frost-raised)!important;box-shadow:inset 0 1px 0 #ffffff2a!important;border-color:var(--pz-frost-forest-edge)!important}
+.cinematicJoin:not(.cinematicBooked){background-image:linear-gradient(160deg,#ffffff40,transparent 60%);box-shadow:inset 0 1px 0 #ffffff80,0 8px 18px -11px #001f19}

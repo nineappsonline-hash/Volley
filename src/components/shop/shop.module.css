@@ -259,3 +259,10 @@
 .shop .fields button{min-height:44px;border-radius:5px}
 @media(min-width:1024px){.shop .summary{position:sticky;top:84px}}
 @media(max-width:800px){.shop .checkout{grid-template-columns:1fr;gap:12px}.shop .summary{position:static}}
+
+/* Playza frosted surface treatment */
+.product,.panel,.toolbar,.adminProduct,.order{background:var(--pz-frost);border-color:var(--pz-frost-edge);box-shadow:var(--pz-frost-shadow);-webkit-backdrop-filter:var(--pz-frost-blur);backdrop-filter:var(--pz-frost-blur)}
+.heroSecondary{background:var(--pz-frost-raised);border-color:var(--pz-frost-forest-edge);box-shadow:inset 0 1px 0 #e6fff12c}
+.hero{border:1px solid var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection)}
+
+.teaser{background:var(--pz-frost-forest);border-color:var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection)}

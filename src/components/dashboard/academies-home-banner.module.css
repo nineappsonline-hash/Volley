@@ -12,3 +12,6 @@
 .art:after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#004b40 0%,transparent 35%),linear-gradient(0deg,#003c3380,transparent 60%);pointer-events:none}
 .section:dir(rtl) .art:after{background:linear-gradient(270deg,#004b40 0%,transparent 35%),linear-gradient(0deg,#003c3380,transparent 60%)}
 @media(max-width:680px){.section{grid-template-columns:1fr;margin-top:18px}.art{grid-row:1;min-height:130px;height:130px}.art:after,.section:dir(rtl) .art:after{background:linear-gradient(0deg,#004b40,transparent 55%)}.copy{padding:16px;gap:10px}.copy h2{font-size:26px}.copy p{font-size:14px}.cta{width:100%;font-size:16px}}
+
+/* Playza frosted surface treatment */
+.section{border:1px solid var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection)}
