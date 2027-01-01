@@ -311,7 +311,15 @@ export function CreateGameDialog({
         hostPays,
       });
       const id = result.id;
-      if(cloudflare){if(result.amount==null||result.remaining==null)throw new Error('PRICE_UNAVAILABLE');setCreatedGame({id,amount:result.amount,remaining:result.remaining,inviteCode:result.inviteCode});return;}
+      if(cloudflare){
+        if ("trustedPublication" in result && result.trustedPublication === true) {
+          // Publication is exempt, not the amount owed: the organizer can
+          // still submit real payment proof from My booking if applicable.
+          toast.success(isPublic ? (lang==="ar"?"الماتش اتنشر فورًا.":"Game published immediately.") : (lang==="ar"?"الماتش الخاص جاهز للمشاركة.":"Private game ready to share."));
+          setCreatedGame(null);onOpenChange(false);return;
+        }
+        if(result.amount==null||result.remaining==null)throw new Error('PRICE_UNAVAILABLE');setCreatedGame({id,amount:result.amount,remaining:result.remaining,inviteCode:result.inviteCode});return;
+      }
       let amount = 20;
       let remaining = 0;
       try {

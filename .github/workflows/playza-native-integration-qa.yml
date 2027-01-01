@@ -35,6 +35,8 @@ jobs:
         run: node tests/native-payment-approvals.cjs
       - name: Reserved seat display regression
         run: node tests/game-seat-count.cjs
+      - name: Trusted organizer publication workflow
+        run: node tests/trusted-publication-ui.cjs
       - name: TypeScript
         if: always()
         run: npx tsc --noEmit

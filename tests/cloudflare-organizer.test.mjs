@@ -5,10 +5,10 @@ import {TestD1,TestR2,seedAccount} from './helpers/runtime-db.mjs';
 import {nativeCreateGame,nativeCourtQuote} from '../cloudflare/runtime/organizer.mjs';
 import {nativePayExistingShare,nativePayRent,nativeReviewPayment} from '../cloudflare/runtime/manual-match-payments.mjs';
 import {sha256} from '../cloudflare/runtime/security.mjs';
-async function fixture(){
+async function fixture(overrides={}){
  process.env.PLAYZA_TEST_SCHEMA='current';const db=new TestD1(),r2=new TestR2();
  db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0012_native_organizer_rent.sql',import.meta.url),'utf8'));
- const member=await seedAccount(db),admin=await seedAccount(db,{email:'mo.dowaik@gmail.com'});const sessions=[];
+ const member=await seedAccount(db,overrides),admin=await seedAccount(db,{email:'mo.dowaik@gmail.com'});const sessions=[];
  for(const a of [member,admin]){const hash=crypto.randomUUID();await db.prepare("INSERT INTO playza_runtime_sessions(token_hash,user_id,created_at,last_seen_at) VALUES(?,?,?,?)").bind(hash,a.id,new Date().toISOString(),new Date().toISOString()).run();await db.prepare('UPDATE profiles SET is_active=1 WHERE id=?').bind(a.id).run();sessions.push({account:a,hash});}
  const sid=crypto.randomUUID(),vid=crypto.randomUUID();await db.prepare("INSERT INTO sports(id,name) VALUES(?,'Volleyball')").bind(sid).run();
  await db.prepare("INSERT INTO venues(id,sport_id,name,approval_status,rental_cost,court_count,working_hours,unavailable_slots,court_availability,blocked_dates) VALUES(?,?,'Fixture court','approved',400,1,'[]','[]','[]','[]')").bind(vid,sid).run();
@@ -81,4 +81,45 @@ test('wrong or duplicate payment reference cannot publish a game, reject only ze
  await nativeReviewPayment(db,r2,admin,{participantId:id,decision:'rejected',reason:'fixture no funds',confirmedNoPayment:true});
  assert.equal((await db.prepare('SELECT status FROM friendly_games WHERE id=?').bind(game.id).first()).status,'cancelled');
  assert.equal((await db.prepare('SELECT status FROM playza_manual_match_payments WHERE participant_id=?').bind(id).first()).status,'rejected');db.close();
+});
+
+const trusted={id:'0f83e860-d46d-459b-ae66-5801c38fbc96',email:'zaitandfilter@gmail.com'};
+test('original verified organizer can publish immediately without pretending payment was received or creating payouts',async()=>{
+ const {db,r2,session,member,admin,vid,input,receipt}=await fixture(trusted);try{
+ await db.prepare('UPDATE venues SET owner_profile_id=? WHERE id=?').bind(member.id,vid).run();
+ const result=await nativeCreateGame(db,session,input);
+ assert.equal(result.trustedPublication,true);assert.equal(result.amount,100);assert.equal(result.remaining,900);
+ const game=()=>db.prepare('SELECT * FROM friendly_games WHERE id=?').bind(result.id).first();
+ assert.equal((await game()).creation_payment_approved,1);
+ const participant=await db.prepare('SELECT id,pay_status,share_amount,pay_method,pay_receipt_url FROM friendly_game_participants WHERE game_id=?').bind(result.id).first();
+ assert.equal(participant.pay_status,'unpaid');assert.equal(participant.share_amount,100);assert.equal(participant.pay_method,null);assert.equal(participant.pay_receipt_url,null);
+ assert.equal(await db.prepare('SELECT * FROM court_owner_payouts WHERE game_id=?').bind(result.id).first(),null);
+ assert.equal(await db.prepare('SELECT * FROM playza_manual_match_payments WHERE game_id=?').bind(result.id).first(),null);
+ const {publicGamesQuery}=await import('../cloudflare/runtime/public-games.mjs');assert.equal((await publicGamesQuery(db,{action:'detail',gameId:result.id})).game.id,result.id);
+ assert.equal((await nativeCreateGame(db,session,input)).id,result.id);
+ // Retry a request that had created a draft just before the cutover.
+ await db.prepare('UPDATE friendly_games SET creation_payment_approved=0 WHERE id=?').bind(result.id).run();
+ assert.equal((await nativeCreateGame(db,session,input)).trustedPublication,true);
+ assert.equal((await game()).creation_payment_approved,1);
+ const key=await receipt('trusted-receipt');await nativePayExistingShare(db,r2,session,{gameId:result.id,paymentMethod:'instapay',receiptKey:key,expectedAmountPiastres:10000});
+ assert.equal((await db.prepare('SELECT pay_status FROM friendly_game_participants WHERE id=?').bind(participant.id).first()).pay_status,'pending');
+ assert.equal((await game()).creation_payment_approved,1);
+ assert.equal(await db.prepare('SELECT * FROM court_owner_payouts WHERE game_id=?').bind(result.id).first(),null);
+ const privateGame=await nativeCreateGame(db,session,{...input,requestId:crypto.randomUUID(),game_date:'2099-06-02',is_public:false});
+ assert.equal(privateGame.trustedPublication,true);assert.equal((await publicGamesQuery(db,{action:'detail',gameId:privateGame.id})).game,null);
+ }finally{db.close()}
+});
+test('trusted publication requires original account ID, correct verified email, active session and no caller override',async()=>{
+ for(const overrides of [{email:trusted.email},{id:trusted.id,email:'other@example.test'},{...trusted,email_confirmed_at:null}]){
+  const {db,session,input}=await fixture(overrides);try{
+   await assert.rejects(nativeCreateGame(db,session,{...input,trustedPublication:true}),/INVALID_GAME/);
+   const draft=await nativeCreateGame(db,session,input);
+   assert.equal(draft.trustedPublication,false);assert.equal((await db.prepare('SELECT creation_payment_approved FROM friendly_games WHERE id=?').bind(draft.id).first()).creation_payment_approved,0);
+  }finally{db.close()}
+ }
+ const {db,session,input}=await fixture(trusted);try{
+  await db.prepare("UPDATE _playza_auth_users SET record_json=json_set(record_json,'$.email','other@example.test') WHERE id=?").bind(trusted.id).run();
+  await assert.rejects(nativeCreateGame(db,session,input),/GAME_CREATION_CONFLICT/);
+  assert.equal((await db.prepare('SELECT count(*) n FROM friendly_games').first()).n,0);
+ }finally{db.close()}
 });

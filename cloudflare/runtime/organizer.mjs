@@ -1,9 +1,16 @@
-import {ApiError,uuid,sha256} from './security.mjs';
+import {ApiError,uuid,sha256,accountAllowed} from './security.mjs';
 import {cairoStart,piastres} from './games.mjs';
 const fail=(code,status=409)=>{throw new ApiError(status,code);};
 const assert=(db,sql,...args)=>db.prepare('INSERT OR REPLACE INTO playza_runtime_assert(id,ok) VALUES(1,('+sql+'))').bind(...args);
 const active="json_extract(u.record_json,'$.deleted_at') IS NULL AND (json_extract(u.record_json,'$.banned_until') IS NULL OR julianday(json_extract(u.record_json,'$.banned_until'))<=julianday('now')) AND coalesce(json_extract(u.record_json,'$.is_anonymous'),0)=0";
 const sessionGuard=(db,s)=>assert(db,`SELECT count(*) FROM playza_runtime_sessions s JOIN _playza_auth_users u ON u.id=s.user_id WHERE s.user_id=? AND s.token_hash=? AND s.revoked_at IS NULL AND ${active}`,s.account.id,s.hash);
+// Preserve the original trusted publication exception, narrowly pinned to
+// both the verified account ID and email. This never approves a payment.
+const TRUSTED_ACCOUNT_ID='0f83e860-d46d-459b-ae66-5801c38fbc96';
+const TRUSTED_ACCOUNT_EMAIL='zaitandfilter@gmail.com';
+const trustedPublication=account=>accountAllowed(account)&&account.id===TRUSTED_ACCOUNT_ID&&account.email?.toLowerCase()===TRUSTED_ACCOUNT_EMAIL&&!!account.email_confirmed_at;
+const trustedAccountSQL=`u.id=? AND lower(json_extract(u.record_json,'$.email'))=? AND json_extract(u.record_json,'$.email_confirmed_at') IS NOT NULL AND ${active}`;
+const trustedGuard=(db)=>assert(db,'SELECT count(*) FROM _playza_auth_users u WHERE '+trustedAccountSQL,TRUSTED_ACCOUNT_ID,TRUSTED_ACCOUNT_EMAIL);
 const fixed={tennis:2,padel:2,basketball:8,volleyball:10,'beach volleyball':8};
 const clean=(v,max)=>typeof v==='string'&&v.trim().length<=max?v.trim():null;
 const validTime=t=>typeof t==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(t);
@@ -58,12 +65,18 @@ function availableCourts(v,date,start,end){
 }
 export async function nativeCreateGame(db,session,input){
  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['requestId','title','sport','playgroundId','game_date','start_time','max_players','min_players','duration_hours','skill_level','description','is_public','recurrence','gender','min_age','max_age','hostPays'].includes(k)))fail('INVALID_GAME',400);
- const uid=session.account.id,title=clean(input.title,150),sport=clean(input.sport,80),description=clean(input.description??'',2000),hours=input.duration_hours;
+ const uid=session.account.id,mayPublishImmediately=trustedPublication(session.account),title=clean(input.title,150),sport=clean(input.sport,80),description=clean(input.description??'',2000),hours=input.duration_hours;
  const {requestId,game_date:date,start_time:time,max_players:max,min_players:min,gender='mixed',min_age:ageMin=null,max_age:ageMax=null,hostPays=false,is_public:pub=true}=input;
  if(!uuid(requestId)||!title||!sport||description===null||!validTime(time)||!Number.isInteger(min)||min<2||!Number.isInteger(max)||max<min||max>200||!['mixed','male','female'].includes(gender)||![ageMin,ageMax].every(a=>a===null||Number.isInteger(a)&&a>=0&&a<=120)||ageMin!==null&&ageMax!==null&&ageMin>ageMax||typeof hostPays!=='boolean'||typeof pub!=='boolean'||input.recurrence!=null||input.skill_level!=null&&!['beginner','intermediate','advanced'].includes(input.skill_level))fail('INVALID_GAME',400);
  if(cairoStart(date,time)<=Date.now())fail('GAME_ALREADY_STARTED');
  const hash=await sha256(JSON.stringify(Object.entries(input).sort(([a],[b])=>a.localeCompare(b))));
- const replay=async()=>{const old=await db.prepare('SELECT * FROM playza_native_game_creation_requests WHERE user_id=? AND request_id=?').bind(uid,requestId).first();if(!old)return null;if(old.input_hash!==hash)fail('REQUEST_ID_REUSED');const g=await db.prepare("SELECT id,invite_code,booking_total,host_pays,host_total,share_price,status FROM friendly_games WHERE id=? AND creator_id=?").bind(old.game_id,uid).first();if(!g||g.status==='cancelled')fail('GAME_CANCELLED');const amount=g.host_pays?g.host_total:g.share_price;return {id:g.id,amount,remaining:Math.max(0,Math.round((g.booking_total-amount)*100)/100),inviteCode:g.invite_code,replayed:true};};
+ const replay=async()=>{const old=await db.prepare('SELECT * FROM playza_native_game_creation_requests WHERE user_id=? AND request_id=?').bind(uid,requestId).first();if(!old)return null;if(old.input_hash!==hash)fail('REQUEST_ID_REUSED');const g=await db.prepare("SELECT id,invite_code,booking_total,host_pays,host_total,share_price,status,creation_payment_approved,game_date,start_time FROM friendly_games WHERE id=? AND creator_id=?").bind(old.game_id,uid).first();if(!g||g.status==='cancelled')fail('GAME_CANCELLED');
+ if(mayPublishImmediately&&!g.creation_payment_approved&&['open','full'].includes(g.status)&&cairoStart(g.game_date,g.start_time)>Date.now()){
+  // Handle a request retried after an older deployment created the draft.
+  // Re-check session, trusted identity and exact draft before changing only publication.
+  await db.batch([sessionGuard(db,session),trustedGuard(db),db.prepare("UPDATE friendly_games SET creation_payment_approved=1 WHERE id=? AND creator_id=? AND creation_payment_approved=0 AND status IN('open','full') AND game_date=? AND start_time=?").bind(g.id,uid,g.game_date,g.start_time),assert(db,"SELECT count(*) FROM friendly_games WHERE id=? AND creator_id=? AND creation_payment_approved=1 AND status IN('open','full') AND game_date=? AND start_time=?",g.id,uid,g.game_date,g.start_time)]);g.creation_payment_approved=1;
+ }
+ const amount=g.host_pays?g.host_total:g.share_price;return {id:g.id,amount,remaining:Math.max(0,Math.round((g.booking_total-amount)*100)/100),inviteCode:g.invite_code,trustedPublication:!!(mayPublishImmediately&&g.creation_payment_approved),replayed:true};};
  const old=await replay();if(old)return old;
  const {venue,n,rental,perPlayer,fullCourt}=await venueQuote(db,input.playgroundId,hours);
  if(sport.toLowerCase()!==venue.sport_name.toLowerCase()||min<n)fail('SPORT_MINIMUM_PLAYERS');
@@ -74,16 +87,16 @@ export async function nativeCreateGame(db,session,input){
  const amount=(hostPays?fullCourt:perPlayer)/100,total=(hostPays?fullCourt:perPlayer*n)/100;
  const id=crypto.randomUUID(),pid=crypto.randomUUID(),invite=crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase(),created=new Date().toISOString(),name=profile.nickname?.trim()||profile.name.trim();
  const fields=['approval_status','sport_id','rental_cost','court_count','working_hours','unavailable_slots','court_availability','blocked_dates','owner_profile_id','area','name','lat','lng'];
- try{await db.batch([sessionGuard(db,session),
+ try{await db.batch([sessionGuard(db,session),...(mayPublishImmediately?[trustedGuard(db)]:[]),
  assert(db,'SELECT count(*) FROM venues WHERE id=? AND '+fields.map(f=>f+' IS ?').join(' AND '),venue.id,...fields.map(f=>venue[f])),
  assert(db,'SELECT count(*) FROM sports WHERE id=? AND name=?',venue.sport_id,venue.sport_name),
  assert(db,'SELECT count(*) FROM profiles WHERE id=? AND name IS ? AND username IS ? AND nickname IS ?',uid,profile.name,profile.username,profile.nickname),
  assert(db,occupancySQL,...occupancyArgs(venue.id,date,court,start,end)),
  assert(db,'SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM friendly_games WHERE invite_code=?',invite),
  db.prepare(`INSERT INTO friendly_games(id,creator_id,creator_name,creator_username,creator_nickname,sport,title,description,area,location,lat,lng,playground_id,court_number,game_date,start_time,max_players,min_players,duration_hours,playground_hourly_rate,share_price,skill_level,is_public,status,created_at,recurrence,invite_code,gender,min_age,max_age,host_pays,host_total,booking_total,owner_rental_total,pricing_version,creation_payment_approved)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,NULL,?,?,?,?,?,?,?,?,2,0)`).bind(id,uid,name,profile.username,profile.nickname,venue.sport_name,title,description||null,venue.area,venue.name,venue.lat,venue.lng,venue.id,court,date,time,max,min,hours,venue.rental_cost,hostPays?0:perPlayer/100,input.skill_level??null,pub?1:0,created,invite,gender,ageMin,ageMax,hostPays?1:0,hostPays?amount:null,total,rental/100),
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,NULL,?,?,?,?,?,?,?,?,2,?)`).bind(id,uid,name,profile.username,profile.nickname,venue.sport_name,title,description||null,venue.area,venue.name,venue.lat,venue.lng,venue.id,court,date,time,max,min,hours,venue.rental_cost,hostPays?0:perPlayer/100,input.skill_level??null,pub?1:0,created,invite,gender,ageMin,ageMax,hostPays?1:0,hostPays?amount:null,total,rental/100,mayPublishImmediately?1:0),
  db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,role,joined_at,is_waitlisted,share_amount,pay_status,player_name,kickoff_remind_opt_in) VALUES(?,?,?,'organizer',?,0,?,'unpaid',?,0)").bind(pid,id,uid,created,amount,name),
  db.prepare('INSERT INTO playza_native_game_creation_requests(user_id,request_id,game_id,input_hash,created_at) VALUES(?,?,?,?,?)').bind(uid,requestId,id,hash,created)
  ]);}catch{const old=await replay();if(old)return old;fail('GAME_CREATION_CONFLICT');}
- return {id,amount,remaining:Math.max(0,Math.round((total-amount)*100)/100),inviteCode:invite,replayed:false};
+ return {id,amount,remaining:Math.max(0,Math.round((total-amount)*100)/100),inviteCode:invite,trustedPublication:!!mayPublishImmediately,replayed:false};
 }

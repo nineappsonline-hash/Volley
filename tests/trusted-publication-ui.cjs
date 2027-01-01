@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const ui=fs.readFileSync('src/components/games/create-game-dialog.tsx','utf8');
+const branch=ui.slice(ui.indexOf('if ("trustedPublication" in result'),ui.indexOf('let amount = 20;'));
+assert.ok(branch.includes('result.trustedPublication === true'));
+assert.ok(branch.indexOf('onOpenChange(false);return;')<branch.indexOf('setCreatedGame({id,amount:'));
+assert.ok(branch.includes('Game published immediately.'));
+assert.ok(branch.includes('Private game ready to share.'));
+assert.ok(branch.includes('PRICE_UNAVAILABLE'));
+assert.ok(!branch.includes('pay.mutateAsync'));
+console.log('PASS: only server-authorized immediate publication skips payment dialog; ordinary creation keeps payment workflow');
