@@ -140,3 +140,9 @@
  .section .card .actions {gap:7px}
  .section .card .actions .directions,.section .card .share :global(button){font-size:14px!important;padding-inline:6px!important}
 }
+
+/* Playza frosted surface treatment */
+.section .card,.section .card[data-sport],:global(.playza-member-dashboard) .section .card[data-sport]{background:var(--pz-frost-forest);border-color:var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection);-webkit-backdrop-filter:var(--pz-frost-blur);backdrop-filter:var(--pz-frost-blur);}
+.section .price{background:var(--pz-frost-raised);border-color:var(--pz-frost-forest-edge);box-shadow:inset 0 1px 0 #e6fff12c}
+
+.section .booking{background-image:linear-gradient(160deg,#ffffff3a,transparent 70%)}

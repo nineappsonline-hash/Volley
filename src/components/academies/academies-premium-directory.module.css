@@ -102,3 +102,10 @@
 @media(hover:hover){.card:hover,.programCard:hover{border-color:#8aa99d}.cardCta:hover,.ownerCta>a:hover{background:#f3f46a}}
 @media(max-width:1199px){.cards,.programGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.wrap{padding:14px 14px 0}.hero{min-height:190px;padding:18px;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px}.hero h1{font-size:29px}.intro{font-size:13px}.heroCounter{padding:6px 9px}.heroCounter small{display:none}.searchSection{grid-template-columns:minmax(0,1fr) auto}.searchBox{grid-column:1/-1}.filterGrid,.cards,.programGrid,.locationsGrid{grid-template-columns:1fr}.cardImage{height:160px}.sectionHeading h2,.resultHeading h2,.benefits h2{font-size:20px}.resultHeading{flex-wrap:wrap}.benefitCards{grid-template-columns:repeat(2,minmax(0,1fr))}.ownerCta{flex-wrap:wrap}.ownerCta>a{width:100%}}
+
+/* Playza frosted surface treatment */
+.card,.programCard,.locationCard,.advanced,.empty{background:var(--pz-frost-forest);border-color:var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection);-webkit-backdrop-filter:var(--pz-frost-blur);backdrop-filter:var(--pz-frost-blur);}
+.hero{box-shadow:var(--pz-frost-forest-reflection);border:1px solid var(--pz-frost-forest-edge)}
+.searchBox,.selectBox{background:var(--pz-frost-raised);border-color:var(--pz-frost-forest-edge);box-shadow:inset 0 1px 0 #e6fff12c}
+
+.card,.programCard,.locationCard,.hero{border-radius:14px}
