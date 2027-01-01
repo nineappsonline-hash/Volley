@@ -43,3 +43,10 @@
 @media(max-width:650px){.shell{padding:0 14px}.hero{min-height:158px;margin-top:14px;padding:20px 16px}.title{font-size:29px}.subtitle{font-size:13px}.toolbar{margin:18px 0}.toolbarTop{align-items:stretch;flex-direction:column;gap:10px}.sectionTitle{font-size:20px}.search{width:100%}.grid,.gameGrid{grid-template-columns:1fr;gap:12px}.cardPhoto{height:160px}}
 @media(min-width:1024px){.page{padding-bottom:0}}
 @media(prefers-reduced-motion:reduce){.card,.chip{transition:none}}
+
+/* Playza frosted surface treatment */
+.card,.toolbar,.empty{background:var(--pz-frost-forest);border-color:var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection);-webkit-backdrop-filter:var(--pz-frost-blur);backdrop-filter:var(--pz-frost-blur);}
+.hero{box-shadow:var(--pz-frost-forest-reflection);border:1px solid var(--pz-frost-forest-edge)}
+.search,.chip:not([aria-current='page']):not([data-selected='true']){background:var(--pz-frost-raised);border-color:var(--pz-frost-forest-edge);box-shadow:inset 0 1px 0 #e6fff12c}
+
+.card,.hero{border-radius:14px}

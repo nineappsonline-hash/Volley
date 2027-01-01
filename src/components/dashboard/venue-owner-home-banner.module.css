@@ -29,3 +29,7 @@
 @media(prefers-reduced-motion:reduce){.primary,.secondary{transition:none}}
 
 .section{border-radius:16px;min-height:250px}.visual{min-height:250px}.content{padding:clamp(18px,2.5vw,32px)}.primary,.secondary{font-size:16px;min-height:48px;border-radius:10px}.floatingCard{box-shadow:0 8px 22px #0005}.sportScene{filter:saturate(.7)}@media(max-width:680px){.section{min-height:0;border-radius:16px}.visual{min-height:150px;height:150px}.content{padding:16px}.actions{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}.primary,.secondary{font-size:15px;padding:10px 8px;white-space:normal;text-align:center}}
+
+/* Playza frosted surface treatment */
+.section{border:1px solid var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection)}
+.floatingCard{background:var(--pz-frost-raised);border-color:var(--pz-frost-forest-edge);box-shadow:inset 0 1px 0 #e6fff12c}

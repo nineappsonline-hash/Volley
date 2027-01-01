@@ -997,3 +997,23 @@
 @media(prefers-reduced-motion:reduce){
  :global(.playza-member-dashboard) .homeHeader :is(.premiumCategory,.premiumCategoryPhoto,.sports>button){animation:none!important;transition:none!important;transform:none!important}
 }
+
+/* Explore photos: keep artwork crisp under the optical bezel. */
+:global(.playza-member-dashboard) .homeHeader .premiumCategory,
+.premiumCategory{
+  border-radius:14px;border-color:var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection);background:#073e34;
+}
+.premiumCategoryIcon{
+  border-color:var(--pz-frost-forest-edge);background:var(--pz-frost-raised);
+  box-shadow:inset 0 1px 1px #e6fff14a,0 8px 18px -12px #001f19;
+  -webkit-backdrop-filter:var(--pz-frost-blur);backdrop-filter:var(--pz-frost-blur);
+}
+.premiumCategoryArrow{background-image:linear-gradient(147deg,#ffffff55,transparent 65%);box-shadow:inset 0 1px 1px #ffffff88,0 6px 16px -9px #001f19}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ :global(.playza-member-dashboard) .homeHeader .premiumCategory,.premiumCategory{transition:transform 220ms cubic-bezier(.2,.75,.25,1),box-shadow 220ms cubic-bezier(.2,.75,.25,1),border-color 220ms cubic-bezier(.2,.75,.25,1)}
+ :global(.playza-member-dashboard) .homeHeader .premiumCategory:hover,.premiumCategory:hover{transform:translateY(-2px);border-color:#a2cebe;box-shadow:var(--pz-frost-forest-reflection)}
+}
+@media(prefers-reduced-motion:reduce){
+ .premiumCategory,.premiumCategoryArrow{transition:none}
+ .premiumCategory:hover,.premiumCategory:hover .premiumCategoryArrow{transform:none}
+}
