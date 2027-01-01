@@ -4,6 +4,7 @@ import {bookWithWallet,requestCancellation} from './wallet.mjs';
 import {accountFreeBooking} from './account-free-booking.mjs';
 const fail=(code,status=409)=>{throw new ApiError(status,code);};
 const now=()=>new Date().toISOString();
+const receiptReviewReference=id=>'internal-receipt-review:'+id;
 const clean=(v,max=200)=>typeof v==='string'&&v.trim().length<=max?v.trim():'';
 const assert=(db,sql,...args)=>db.prepare('INSERT OR REPLACE INTO playza_runtime_assert(id,ok) VALUES(1,('+sql+'))').bind(...args);
 const active="json_extract(u.record_json,'$.deleted_at') IS NULL AND (json_extract(u.record_json,'$.banned_until') IS NULL OR julianday(json_extract(u.record_json,'$.banned_until'))<=julianday('now')) AND coalesce(json_extract(u.record_json,'$.is_anonymous'),0)=0";
@@ -110,7 +111,7 @@ export async function nativeReviewList(db,bucket,session){
  // bookings whose participant no longer exists. No settlement inference.
  const history=(await db.prepare(`WITH history AS (
   SELECT a.participant_id id,a.game_id,coalesce(p.player_name,u.name) player_name,g.title,
-   a.amount_piastres,a.method,a.status,a.created_at,a.reviewed_at,a.payment_reference,
+   a.amount_piastres,a.method,a.status,a.created_at,a.reviewed_at,CASE WHEN a.payment_reference='internal-receipt-review:'||a.participant_id THEN NULL ELSE a.payment_reference END payment_reference,
    CASE WHEN r.id IS NOT NULL THEN 'rent' WHEN p.role='organizer' THEN 'organizer' ELSE 'share' END kind,0 historical,
    CASE WHEN a.receipt_key IS NOT NULL THEN 1 ELSE 0 END has_receipt
   FROM playza_manual_match_payments a LEFT JOIN friendly_game_participants p ON p.id=a.participant_id
@@ -135,8 +136,13 @@ export async function nativeReviewList(db,bucket,session){
 }
 export async function nativeReviewPayment(db,bucket,session,input){
  if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
- if(!input||!uuid(input.participantId)||!['approved','rejected'].includes(input.decision)||Object.keys(input).some(k=>!['participantId','decision','confirmedAmountPiastres','confirmedPayment','confirmedNoPayment','paymentReference','reason'].includes(k)))fail('INVALID_REVIEW',400);
- const approve=input.decision==='approved',reference=clean(input.paymentReference),reason=clean(input.reason,500);
+ if(!input||!uuid(input.participantId)||!['approved','rejected'].includes(input.decision)||Object.keys(input).some(k=>!['participantId','decision','confirmedAmountPiastres','confirmedPayment','confirmedNoPayment','paymentReference','reason','receiptReview'].includes(k)))fail('INVALID_REVIEW',400);
+ const approve=input.decision==='approved',receiptReview=input.receiptReview===true,providedReference=clean(input.paymentReference);
+ // One-click review is an explicit admin attestation, not a provider settlement.
+ // The reserved internal ID satisfies the immutable audit schema without inventing a bank reference.
+ if(input.receiptReview!==undefined&&input.receiptReview!==true||receiptReview&&(!approve||input.paymentReference!==undefined||input.reason!==undefined)||providedReference.toLowerCase().startsWith('internal-receipt-review:'))fail('INVALID_REVIEW',400);
+ const reference=receiptReview?receiptReviewReference(input.participantId):providedReference;
+ const reason=receiptReview?'Admin receipt approval; actual bank transfer reference not recorded':clean(input.reason,500);
  if(approve?input.confirmedPayment!==true||!reference||!Number.isSafeInteger(input.confirmedAmountPiastres)||input.confirmedAmountPiastres<=0:input.confirmedNoPayment!==true||!reason||reference||input.confirmedPayment===true)fail('PAYMENT_CONFIRMATION_REQUIRED',400);
  const previous=await db.prepare('SELECT * FROM playza_manual_match_payments WHERE participant_id=?').bind(input.participantId).first();
  if(previous&&previous.status!=='pending'){

@@ -117,3 +117,32 @@ test('native approvals list migrated history without changing any payment state'
  assert.equal((await row(db,pid)).pay_status,'approved');
  }finally{db.close()}
 });
+
+test('one-click receipt approval is admin-only, exact amount, auditable, replay-safe and refundable with real transfer reference',async()=>{
+ const {db,bucket,admin,player,other}=await setup();try{
+ const game=await seedGame(db,{host_pays:0,share_price:100,max_players:3}),key=await image(db,bucket,player,81);
+ const booked=await nativeMatchBook(db,bucket,player,input(game,key));
+ const pid=booked.participantId,internal='internal-receipt-review:'+pid;
+ const direct={participantId:pid,decision:'approved',receiptReview:true,confirmedPayment:true,confirmedAmountPiastres:10000};
+ await assert.rejects(nativeReviewPayment(db,bucket,other,direct),{code:'ADMIN_REQUIRED'});
+ await assert.rejects(nativeReviewPayment(db,bucket,admin,{...direct,confirmedPayment:false}),{code:'PAYMENT_CONFIRMATION_REQUIRED'});
+ await assert.rejects(nativeReviewPayment(db,bucket,admin,{...direct,confirmedAmountPiastres:9000}),{code:'PAYMENT_AMOUNT_MISMATCH'});
+ await assert.rejects(nativeReviewPayment(db,bucket,admin,approve(pid,internal)),{code:'INVALID_REVIEW'});
+ await assert.rejects(nativeReviewPayment(db,bucket,admin,{...direct,paymentReference:'made-up'}),{code:'INVALID_REVIEW'});
+ assert.equal((await row(db,pid)).pay_status,'pending');
+ // Exercise the same authenticated HTTP endpoint as the button.
+ const env={PLAYZA_DB:db,PLAYZA_FILES:bucket,RUNTIME_SERVICE_KEY:TEST_KEY,PLAYZA_NATIVE_MATCH_ENABLED:'true',PLAYZA_WALLET_PREVIEW_ENABLED:'true'};
+ const request=()=>worker.fetch(new Request('https://qa.test/account/match-review',{method:'POST',headers:{'x-playza-service-key':TEST_KEY,'x-playza-session':admin.token,'content-type':'application/json'},body:JSON.stringify(direct)}),env);
+ const first=await request();assert.equal(first.status,200);assert.equal((await first.json()).status,'approved');
+ const retry=await request();assert.equal(retry.status,200);assert.equal((await retry.json()).replayed,true);
+ assert.equal((await row(db,pid)).pay_status,'approved');
+ const audit=await db.prepare('SELECT * FROM playza_manual_match_payments WHERE participant_id=?').bind(pid).first();
+ assert.equal(audit.payment_reference,internal);assert.match(audit.review_reason,/actual bank transfer reference not recorded/);assert.equal(audit.reviewed_by,admin.account.id);assert.equal(audit.receipt_key,key);
+ const list=await nativeReviewList(db,bucket,admin);assert.equal(list.payments.length,0);assert.equal(list.history.find(x=>x.id===pid).payment_reference,null);
+ const refund={participantId:pid,resolution:'wallet',confirmedPayment:true,confirmedAmountPiastres:10000,reason:'QA'};
+ await assert.rejects(resolveRefund(db,admin,{...refund,originalPaymentReference:internal}),{code:'PAYMENT_REFERENCE_REQUIRED'});
+ assert.equal((await walletAccount(db,player)).balancePiastres,0);
+ await resolveRefund(db,admin,{...refund,originalPaymentReference:'QA-real-transfer-81'});
+ assert.equal((await walletAccount(db,player)).balancePiastres,10000);
+ }finally{db.close();}
+});

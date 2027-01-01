@@ -10,6 +10,7 @@ function activeSession(db,session,admin=false){
 }
 const balance=async(db,uid)=>Number((await db.prepare('SELECT coalesce(sum(delta_piastres),0) AS n FROM playza_wallet_entries WHERE user_id=?').bind(uid).first()).n);
 const upcoming=game=>!!game&&['open','full'].includes(game.status)&&cairoStart(game.game_date,game.start_time)>Date.now();
+const internalReceiptReference=ref=>typeof ref==='string'&&ref.toLowerCase().startsWith('internal-receipt-review:');
 const string=(value,max=200)=>typeof value==='string'?value.trim().slice(0,max):'';
 
 // Storage migration uses the exact private object key. The old refund archive
@@ -76,7 +77,7 @@ async function verifiedGroup(db,participantId){
 function publicCandidate(group,requestedAt=null,admin=false){
  const {root,game,rows,total,method}=group;
  return {participantId:root.id,gameId:game.id,title:game.title,gameDate:game.game_date,startTime:game.start_time,totalPiastres:total,players:rows.length,method,requestedAt,
- ...(admin?{payerName:root.player_name??'Player',payerId:root.member_id,receiptReference:method==='wallet'?null:root.pay_receipt_url,verifiedPaymentReference:group.verifiedReference??null}:{})};
+ ...(admin?{payerName:root.player_name??'Player',payerId:root.member_id,receiptReference:method==='wallet'?null:root.pay_receipt_url,verifiedPaymentReference:internalReceiptReference(group.verifiedReference)?null:group.verifiedReference??null}:{})};
 }
 export async function walletAccount(db,session){
  const uid=session.account.id;
@@ -148,15 +149,16 @@ export async function claimExternalRefund(db,session,input){
  if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
  if(!input||!uuid(input.participantId)||input.confirmedPayment!==true||!Number.isSafeInteger(input.confirmedAmountPiastres)||input.confirmedAmountPiastres<=0||Object.keys(input).some(k=>!['participantId','confirmedPayment','confirmedAmountPiastres','originalPaymentReference','reason'].includes(k)))fail('INVALID_REFUND',400);
  const originalRef=string(input.originalPaymentReference),reason=string(input.reason,500);
- if(!originalRef||!reason)fail('PAYMENT_REFERENCE_REQUIRED',400);
+ if(!originalRef||!reason||internalReceiptReference(originalRef))fail('PAYMENT_REFERENCE_REQUIRED',400);
  if(await db.prepare('SELECT participant_id FROM playza_wallet_refunds WHERE participant_id=?').bind(input.participantId).first())fail('ALREADY_REFUNDED');
  const group=await verifiedGroup(db,input.participantId),{root,game,total,method}=group;
  const existing=await db.prepare('SELECT * FROM playza_wallet_external_claims WHERE participant_id=?').bind(input.participantId).first();
  if(existing){if(sameClaim(existing,session,input,originalRef,reason))return {ok:true,replayed:true};fail('EXTERNAL_REFUND_LOCKED');}
  if(method==='wallet')fail('WALLET_REFUND_ONLY');
  if(total!==input.confirmedAmountPiastres)fail('REFUND_AMOUNT_MISMATCH');
- if(group.verifiedReference&&originalRef!==group.verifiedReference)fail('PAYMENT_REFERENCE_MISMATCH');
+ if(group.verifiedReference&&!internalReceiptReference(group.verifiedReference)&&originalRef!==group.verifiedReference)fail('PAYMENT_REFERENCE_MISMATCH');
  try{await db.batch([...groupGuards(db,session,group),
+ assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM playza_manual_match_payments WHERE lower(payment_reference)=lower(?) AND participant_id<>?",originalRef,root.id),
  db.prepare('INSERT INTO playza_wallet_external_claims(participant_id,game_id,user_id,admin_id,total_piastres,original_payment_reference,source_receipt_reference,reason,claimed_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(root.id,game.id,root.member_id,session.account.id,total,originalRef,root.pay_receipt_url,reason,now())]);}
  catch{const replay=await db.prepare('SELECT * FROM playza_wallet_external_claims WHERE participant_id=?').bind(root.id).first();if(replay&&sameClaim(replay,session,input,originalRef,reason))return {ok:true,replayed:true};fail('EXTERNAL_REFUND_LOCKED');}
  return {ok:true,replayed:false};
@@ -169,13 +171,14 @@ export async function resolveRefund(db,session,input){
  if(!input||!uuid(input.participantId)||!['wallet','external'].includes(input.resolution)||input.confirmedPayment!==true||!Number.isSafeInteger(input.confirmedAmountPiastres)||input.confirmedAmountPiastres<=0||Object.keys(input).some(k=>!['participantId','resolution','confirmedPayment','confirmedAmountPiastres','originalPaymentReference','transferReference','transferCompleted','reason'].includes(k)))fail('INVALID_REFUND',400);
  const originalRef=string(input.originalPaymentReference),transferRef=string(input.transferReference),reason=string(input.reason,500);
  if(!reason)fail('REFUND_REASON_REQUIRED',400);
+ if(internalReceiptReference(originalRef)||internalReceiptReference(transferRef))fail('PAYMENT_REFERENCE_REQUIRED',400);
  if(input.resolution==='external'&&(input.transferCompleted!==true||!transferRef))fail('TRANSFER_CONFIRMATION_REQUIRED',400);
  if(input.resolution==='wallet'&&(transferRef||input.transferCompleted===true))fail('INVALID_REFUND',400);
  const previous=await db.prepare('SELECT * FROM playza_wallet_refunds WHERE participant_id=?').bind(input.participantId).first();
  if(previous){if((previous.resolution!=='external'||previous.admin_id===session.account.id)&&sameRefund(previous,input,originalRef,transferRef))return {ok:true,replayed:true};fail('ALREADY_REFUNDED');}
  const group=await verifiedGroup(db,input.participantId),{root,game,rows,total,method}=group;
  if(input.confirmedAmountPiastres!==total)fail('REFUND_AMOUNT_MISMATCH');
- if(group.verifiedReference&&originalRef!==group.verifiedReference)fail('PAYMENT_REFERENCE_MISMATCH');
+ if(group.verifiedReference&&!internalReceiptReference(group.verifiedReference)&&originalRef!==group.verifiedReference)fail('PAYMENT_REFERENCE_MISMATCH');
  if(method==='wallet'&&(input.resolution!=='wallet'||originalRef))fail('WALLET_REFUND_ONLY');
  if(method!=='wallet'&&!originalRef)fail('PAYMENT_REFERENCE_REQUIRED',400);
  const externalClaim=await db.prepare('SELECT * FROM playza_wallet_external_claims WHERE participant_id=?').bind(root.id).first();
@@ -183,6 +186,7 @@ export async function resolveRefund(db,session,input){
  if(input.resolution==='wallet'&&externalClaim)fail('EXTERNAL_REFUND_LOCKED');
  const wallet=input.resolution==='wallet'?total:0,external=total-wallet,created=now();
  const commands=[...groupGuards(db,session,group),
+  assert(db,"SELECT CASE WHEN count(*)=0 THEN 1 ELSE 0 END FROM playza_manual_match_payments WHERE lower(payment_reference)=lower(?) AND participant_id<>?",originalRef,root.id),
   db.prepare('INSERT INTO playza_wallet_refunds(participant_id,game_id,user_id,admin_id,total_piastres,wallet_piastres,external_piastres,original_method,original_payment_reference,source_receipt_reference,participant_snapshot,transfer_reference,resolution,reason,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
    .bind(root.id,game.id,root.member_id,session.account.id,total,wallet,external,method,originalRef||null,root.pay_receipt_url||null,JSON.stringify(rows.map(p=>({id:p.id,sharePiastres:piastres(p.share_amount),memberId:p.member_id,sponsorId:p.sponsor_participant_id}))),transferRef||null,input.resolution,reason,created),
  ];
