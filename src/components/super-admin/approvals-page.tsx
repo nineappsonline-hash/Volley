@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { CourtPayouts } from "@/components/playgrounds/court-payouts";
 import type { Venue } from "@/lib/types";
 import { PaymentApprovals } from "./payment-approvals";
+import { NativePaymentApprovals } from "./native-payment-approvals";
 import {NativeSubscriptionApprovals} from "./native-subscription-approvals";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,7 +84,7 @@ export function ApprovalsPage() {
     </nav>
     {section === "payouts" ? <CourtPayouts admin /> : section === "owners" ? (
       <OwnerApprovals />
-    ) : section === "subscriptions" ? <NativeSubscriptionApprovals/> : section === "payments" ? <PaymentApprovals /> : <div className="space-y-4">
+    ) : section === "subscriptions" ? <NativeSubscriptionApprovals/> : section === "payments" ? (cloudflare ? <NativePaymentApprovals /> : <PaymentApprovals />) : <div className="space-y-4">
       <Button variant="outline" onClick={() => refetch()}>{t("sa_records_refresh")}</Button>
       {isLoading && <p>{t("common_loading")}</p>}
       {error && <p role="alert" className="text-destructive">{errorMessage(error, t("common_error"))}</p>}

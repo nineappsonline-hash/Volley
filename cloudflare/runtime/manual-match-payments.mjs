@@ -100,12 +100,38 @@ async function pendingPayment(db,bucket,pid,verifyFile=true){
 }
 export async function nativeReviewList(db,bucket,session){
  if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
- const rows=(await db.prepare("SELECT p.id,g.title,p.player_name,p.pay_method,p.pay_receipt_url,p.share_amount,p.game_id,p.member_id,c.requested_at FROM friendly_game_participants p JOIN friendly_games g ON g.id=p.game_id LEFT JOIN playza_wallet_cancellation_requests c ON c.participant_id=p.id WHERE p.member_id IS NOT NULL AND p.sponsor_participant_id IS NULL AND p.pay_status='pending' AND p.pay_method IN('instapay','e_wallet') ORDER BY p.joined_at DESC LIMIT 100").all()).results;
+ const rows=(await db.prepare("SELECT p.id,g.title,p.player_name,p.pay_method,p.pay_receipt_url,p.share_amount,p.game_id,p.member_id,p.joined_at,g.game_date,g.start_time,c.requested_at FROM friendly_game_participants p JOIN friendly_games g ON g.id=p.game_id LEFT JOIN playza_wallet_cancellation_requests c ON c.participant_id=p.id WHERE p.member_id IS NOT NULL AND p.sponsor_participant_id IS NULL AND p.pay_status='pending' AND p.pay_method IN('instapay','e_wallet') ORDER BY p.joined_at DESC LIMIT 100").all()).results;
  const payments=[];
- for(const row of rows){try{const q=await pendingPayment(db,bucket,row.id,false);payments.push({participantId:row.id,userId:row.member_id,title:row.title,playerName:row.player_name,receiptKey:row.pay_receipt_url,method:row.pay_method,amountPiastres:q.total,players:q.rows.length,kind:q.organizer?'organizer':'share',requestedAt:row.requested_at,reviewable:true});}
- catch(error){if(!(error instanceof ApiError))throw error;payments.push({participantId:row.id,userId:row.member_id,title:row.title,playerName:row.player_name,receiptKey:null,method:row.pay_method,requestedAt:row.requested_at,reviewable:false,blocker:error.code});}}
+ for(const row of rows){try{const q=await pendingPayment(db,bucket,row.id,false);payments.push({participantId:row.id,userId:row.member_id,title:row.title,playerName:row.player_name,receiptKey:row.pay_receipt_url,method:row.pay_method,amountPiastres:q.total,players:q.rows.length,kind:q.organizer?'organizer':'share',requestedAt:row.requested_at,createdAt:row.joined_at,gameDate:row.game_date,startTime:row.start_time,reviewable:true});}
+ catch(error){if(!(error instanceof ApiError))throw error;payments.push({participantId:row.id,userId:row.member_id,title:row.title,playerName:row.player_name,receiptKey:null,method:row.pay_method,requestedAt:row.requested_at,createdAt:row.joined_at,gameDate:row.game_date,startTime:row.start_time,reviewable:false,blocker:error.code});}}
  const audit=(await db.prepare("SELECT participant_id,game_id,user_id,method,receipt_key,amount_piastres,status,created_at,reviewed_at,reviewed_by,payment_reference,review_reason FROM playza_manual_match_payments ORDER BY created_at DESC LIMIT 100").all()).results;
- return {payments:[...payments,...await nativeRentList(db,bucket,session)],audit};
+ // A read-only projection of migrated payment history. Group guests under the
+ // payer; prefer the immutable native audit when present, including rejected
+ // bookings whose participant no longer exists. No settlement inference.
+ const history=(await db.prepare(`WITH history AS (
+  SELECT a.participant_id id,a.game_id,coalesce(p.player_name,u.name) player_name,g.title,
+   a.amount_piastres,a.method,a.status,a.created_at,a.reviewed_at,a.payment_reference,
+   CASE WHEN r.id IS NOT NULL THEN 'rent' WHEN p.role='organizer' THEN 'organizer' ELSE 'share' END kind,0 historical,
+   CASE WHEN a.receipt_key IS NOT NULL THEN 1 ELSE 0 END has_receipt
+  FROM playza_manual_match_payments a LEFT JOIN friendly_game_participants p ON p.id=a.participant_id
+  LEFT JOIN friendly_game_rent_payments r ON r.id=a.participant_id
+  LEFT JOIN profiles u ON u.id=a.user_id LEFT JOIN friendly_games g ON g.id=a.game_id
+  UNION ALL
+  SELECT p.id,p.game_id,coalesce(p.player_name,u.name),g.title,
+   CAST(round((coalesce(p.share_amount,0)+coalesce((SELECT sum(x.share_amount) FROM friendly_game_participants x WHERE x.sponsor_participant_id=p.id AND x.game_id=p.game_id),0))*100) AS INTEGER),
+   p.pay_method,p.pay_status,p.joined_at,NULL,NULL,CASE WHEN p.role='organizer' THEN 'organizer' ELSE 'share' END,1,
+   CASE WHEN p.pay_receipt_url IS NOT NULL THEN 1 ELSE 0 END
+  FROM friendly_game_participants p LEFT JOIN profiles u ON u.id=p.member_id LEFT JOIN friendly_games g ON g.id=p.game_id
+  WHERE p.sponsor_participant_id IS NULL AND (p.pay_method IS NOT NULL OR p.share_amount>0)
+   AND (p.pay_status IN('approved','rejected','pending') OR p.pay_method='kashier')
+   AND NOT EXISTS(SELECT 1 FROM playza_manual_match_payments a WHERE a.participant_id=p.id)
+  UNION ALL
+  SELECT r.id,r.game_id,u.name,g.title,CAST(round(r.amount*100) AS INTEGER),r.pay_method,r.pay_status,r.created_at,NULL,NULL,'rent',1,
+   CASE WHEN r.pay_receipt_url IS NOT NULL THEN 1 ELSE 0 END
+  FROM friendly_game_rent_payments r LEFT JOIN profiles u ON u.id=r.member_id LEFT JOIN friendly_games g ON g.id=r.game_id
+  WHERE NOT EXISTS(SELECT 1 FROM playza_manual_match_payments a WHERE a.participant_id=r.id)
+ ) SELECT * FROM history ORDER BY created_at DESC,id DESC LIMIT 201`).all()).results;
+ return {payments:[...payments,...await nativeRentList(db,bucket,session)],audit,history:history.slice(0,200),historyHasMore:history.length>200};
 }
 export async function nativeReviewPayment(db,bucket,session,input){
  if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
@@ -286,8 +312,8 @@ async function pendingRent(db,bucket,id,verifyFile=true){
 }
 export async function nativeRentList(db,bucket,session){
  if(!isPlatformAdmin(session.account))fail('ADMIN_REQUIRED',403);
- const rows=(await db.prepare("SELECT r.id,r.member_id,r.pay_method,g.title,p.name FROM friendly_game_rent_payments r JOIN friendly_games g ON g.id=r.game_id LEFT JOIN profiles p ON p.id=r.member_id WHERE r.pay_status='pending' ORDER BY r.created_at DESC LIMIT 100").all()).results;
- const payments=[];for(const r of rows){try{const p=await pendingRent(db,bucket,r.id,false);payments.push({participantId:r.id,kind:'rent',userId:r.member_id,title:r.title,playerName:r.name,method:r.pay_method,receiptKey:p.row.pay_receipt_url,amountPiastres:p.total,reviewable:true});}catch(e){if(!(e instanceof ApiError))throw e;payments.push({participantId:r.id,kind:'rent',userId:r.member_id,title:r.title,playerName:r.name,method:r.pay_method,receiptKey:null,reviewable:false,blocker:e.code});}}
+ const rows=(await db.prepare("SELECT r.id,r.member_id,r.pay_method,r.created_at,g.title,g.game_date,g.start_time,p.name FROM friendly_game_rent_payments r JOIN friendly_games g ON g.id=r.game_id LEFT JOIN profiles p ON p.id=r.member_id WHERE r.pay_status='pending' ORDER BY r.created_at DESC LIMIT 100").all()).results;
+ const payments=[];for(const r of rows){try{const p=await pendingRent(db,bucket,r.id,false);payments.push({participantId:r.id,kind:'rent',userId:r.member_id,title:r.title,playerName:r.name,method:r.pay_method,receiptKey:p.row.pay_receipt_url,amountPiastres:p.total,createdAt:r.created_at,gameDate:r.game_date,startTime:r.start_time,reviewable:true});}catch(e){if(!(e instanceof ApiError))throw e;payments.push({participantId:r.id,kind:'rent',userId:r.member_id,title:r.title,playerName:r.name,method:r.pay_method,receiptKey:null,createdAt:r.created_at,gameDate:r.game_date,startTime:r.start_time,reviewable:false,blocker:e.code});}}
  return payments;
 }
 async function nativeReviewRent(db,bucket,session,input,reference,reason){

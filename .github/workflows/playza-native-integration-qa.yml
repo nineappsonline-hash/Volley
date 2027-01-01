@@ -31,6 +31,8 @@ jobs:
         run: node tests/game-payment-compact.cjs
       - name: Public short-link and 1200x630 game OG image regression
         run: node tests/game-short-share-meta.cjs && node tests/game-share-image.cjs
+      - name: Native payment approval routing and bilingual states
+        run: node tests/native-payment-approvals.cjs
       - name: TypeScript
         if: always()
         run: npx tsc --noEmit
