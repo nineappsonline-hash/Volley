@@ -11,3 +11,17 @@ for(lang of ['en','ar'])for(const layout of ['list','card','cinematic']){
  assert.ok(html.includes('1/18'),layout+lang);assert.ok(html.includes(lang==='ar'?'17 أماكن متاحة':'17 spots left'),layout+lang);assert.ok(!html.includes('0/18'));assert.ok(html.includes('data-share-confirmed="0"'));assert.ok(!html.includes('Booking confirmed'));
 }
 console.log('PASS: EN/AR card, list and cinematic display one reserved organizer, 17 spots left, zero confirmed; sharing count remains confirmed');
+const {isConfirmedParticipant,splitGameParticipants}=load('src/lib/games/participants.ts');
+const roster=[{id:'trusted',role:'organizer',pay_status:'unpaid',organizer_auto_confirmed:true,share_amount:100,is_waitlisted:false},
+ {id:'paid',role:'player',pay_status:'approved',share_amount:100,is_waitlisted:false},
+ {id:'pending',role:'player',pay_status:'pending',share_amount:100,is_waitlisted:false},
+ {id:'waitlist',pay_status:'unpaid',organizer_auto_confirmed:true,is_waitlisted:true}];
+const groups=splitGameParticipants(roster);
+assert.deepEqual(groups.confirmed.map(p=>p.id),['trusted','paid']);assert.deepEqual(groups.awaitingPayment.map(p=>p.id),['pending']);assert.equal(groups.waitlisted.length,1);assert.equal(roster[0].pay_status,'unpaid');assert.equal(isConfirmedParticipant({...roster[0],pay_status:'rejected'}),false);
+const admin=fs.readFileSync('src/components/super-admin/platform-records.tsx','utf8');
+assert.match(admin,/approved = participants\.filter\(isConfirmedParticipant\)/);assert.match(admin,/pending = participants\.filter\(p => !isConfirmedParticipant\(p\)/);assert.match(admin,/Confirmed organizer/);assert.match(admin,/Payment unpaid/);
+for(lang of ['en','ar']){
+ const html=renderToStaticMarkup(React.createElement(GameCardShell,{game:{...game,creation_payment_approved:true,participants_count:2,reserved_count:3},joined:true,paymentPending:!isConfirmedParticipant(roster[0])}));
+ assert.ok(html.includes('3/18'));assert.ok(html.includes('data-share-confirmed="2"'));assert.ok(!html.includes('Awaiting payment approval'));assert.ok(!html.includes('بانتظار اعتماد الدفع'));
+}
+console.log('PASS: trusted organizer in confirmed roster and sharing count, payment untouched, pending member remains pending');

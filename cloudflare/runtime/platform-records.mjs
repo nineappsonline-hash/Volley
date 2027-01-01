@@ -1,5 +1,5 @@
 import {adminTrainingAssignment} from './admin-training-assignments.mjs';
-import {ApiError,uuid,isPlatformAdmin,sha256} from './security.mjs';
+import {ApiError,uuid,isPlatformAdmin,sha256,trustedOrganizerAttendanceSQL} from './security.mjs';
 import {privateVenue,venueManager} from './venue-manager.mjs';
 import {presentAcademyMedia,readVerifiedRawMedia} from './public-media.mjs';
 import {trainingCatalog} from './training-catalog.mjs';
@@ -8,10 +8,10 @@ const check=(db,sql,...args)=>db.prepare('INSERT OR REPLACE INTO playza_runtime_
 const guard=(db,s)=>check(db,"SELECT count(*) FROM playza_runtime_sessions s JOIN _playza_auth_users u ON u.id=s.user_id WHERE s.user_id=? AND s.token_hash=? AND s.revoked_at IS NULL AND json_extract(u.record_json,'$.deleted_at') IS NULL AND json_extract(u.record_json,'$.email_confirmed_at') IS NOT NULL AND lower(json_extract(u.record_json,'$.email'))=? AND (json_extract(u.record_json,'$.banned_until') IS NULL OR julianday(json_extract(u.record_json,'$.banned_until'))<=julianday('now')) AND coalesce(json_extract(u.record_json,'$.is_anonymous'),0)=0",s.account.id,s.hash,s.account.email.toLowerCase());
 const tables=['profiles','academies','friendly_games','friendly_game_participants','friendly_game_rent_payments','venues','venue_rentals','training_sessions','tournaments','tournament_participants','tournament_teams','tournament_team_members','tournament_matches','payments','attendance','academy_branches','membership_plans','sports','sport_settings','academy_training_bookings','academy_training_programs','plan_subscriptions'];
 const jsonFields=['details','schedule','media','availability_days','interested_sports','blocked_dates','working_hours','unavailable_slots','court_availability','photos','review_missing_fields'];
-const boolFields=['is_public','is_active','is_trial','session_booking_enabled','is_main','is_waitlisted','creation_payment_approved','host_pays','is_paid','is_present','is_completed','is_parent','community_visible','active','kickoff_remind_opt_in','notify_game_alerts'];
+const boolFields=['is_public','is_active','is_trial','session_booking_enabled','is_main','is_waitlisted','creation_payment_approved','host_pays','is_paid','is_present','is_completed','is_parent','community_visible','active','kickoff_remind_opt_in','notify_game_alerts','organizer_auto_confirmed'];
 function shape(r){const result={...r};for(const k of jsonFields)if(k in r&&typeof r[k]==='string'){try{result[k]=JSON.parse(r[k]);}catch{result[k]=k==='details'?{}:[];}}for(const k of boolFields)if(k in r&&r[k]!==null)result[k]=!!r[k];return result}
 async function all(db,table){
- const column=table==='sport_settings'?'sport':'id',cols=table==='profiles'?"p.*,json_extract(u.record_json,'$.email') account_email,json_extract(u.record_json,'$.banned_until') banned_until":'p.*',join=table==='profiles'?' LEFT JOIN _playza_auth_users u ON u.id=p.id':'';
+ const column=table==='sport_settings'?'sport':'id',cols=table==='profiles'?"p.*,json_extract(u.record_json,'$.email') account_email,json_extract(u.record_json,'$.banned_until') banned_until":table==='friendly_game_participants'?`p.*,CASE WHEN ${trustedOrganizerAttendanceSQL('p')} THEN 1 ELSE 0 END organizer_auto_confirmed`:'p.*',join=table==='profiles'?' LEFT JOIN _playza_auth_users u ON u.id=p.id':'';
  const records=[];let cursor='';
  for(;;){const {results}=await db.prepare(`SELECT ${cols} FROM ${table} p${join} WHERE p.${column}>? ORDER BY p.${column} LIMIT 1000`).bind(cursor).all();records.push(...results);if(records.length>5000)fail('ADMIN_PAGINATION_REQUIRED',409);if(results.length<1000)break;const next=results.at(-1)[column];if(next<=cursor)fail('ADMIN_CURSOR_INVALID',503);cursor=next;}
  return records;

@@ -1,9 +1,9 @@
-import {ApiError,uuid} from './security.mjs';
+import {ApiError,uuid,confirmedAttendanceSQL} from './security.mjs';
 import {rosterAvatar} from './avatars.mjs';
 
 export const CONFIRMED_ROSTER_FIELDS='p.id,p.game_id,p.player_name,p.member_id,p.role,p.sponsor_participant_id,pr.avatar_url,pr.avatar_id';
 export const CONFIRMED_ROSTER_JOIN=` FROM friendly_game_participants p LEFT JOIN profiles pr ON pr.id=p.member_id
- WHERE p.is_waitlisted=0 AND p.pay_status='approved'`;
+ WHERE ${confirmedAttendanceSQL('p')}`;
 
 export async function formatConfirmedRoster(rows,signingKey){
  return Promise.all(rows.map(async row=>({

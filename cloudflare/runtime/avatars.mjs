@@ -1,3 +1,4 @@
+import {confirmedAttendanceSQL} from './security.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {ApiError,boundedBytes,uuid,sha256} from './security.mjs';
 
@@ -79,7 +80,7 @@ export async function readRosterAvatar(db,bucket,signingKey,input){
  const id=input.participant,v=input.v,exp=Number(input.exp),sig=input.sig,now=Math.floor(Date.now()/1000);
  if(!uuid(id)||typeof v!=='string'||!/^[0-9a-f]{24}$/.test(v)||!Number.isSafeInteger(exp)||exp<now||exp>now+24*60*60||typeof signingKey!=='string'||signingKey.length<32||!sameSignature(sig,signature(signingKey,id,v,exp)))throw new ApiError(404,'NOT_FOUND');
  const row=await db.prepare(`SELECT gp.member_id,p.avatar_url FROM friendly_game_participants gp JOIN profiles p ON p.id=gp.member_id
- JOIN friendly_games g ON g.id=gp.game_id WHERE gp.id=? AND gp.pay_status='approved' AND gp.is_waitlisted=0 AND g.status<>'cancelled' AND g.creation_payment_approved=1 LIMIT 1`).bind(id).first();
+ JOIN friendly_games g ON g.id=gp.game_id WHERE gp.id=? AND ${confirmedAttendanceSQL('gp')} AND g.status<>'cancelled' AND g.creation_payment_approved=1 LIMIT 1`).bind(id).first();
  if(!row?.avatar_url||!ownedAvatarPath(row.member_id,row.avatar_url)||(await sha256(row.avatar_url)).slice(0,24)!==v)throw new ApiError(404,'NOT_FOUND');
  return readAvatar(bucket,row.member_id,row.avatar_url);
 }

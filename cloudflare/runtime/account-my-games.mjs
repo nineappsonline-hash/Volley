@@ -1,3 +1,4 @@
+import {trustedOrganizerAttendanceSQL} from './security.mjs';
 // Scope complete historical game list to the current authenticated account.
 // Discovery's future cutoff and public-only limit must not affect own games.
 export async function accountMyGames(db,session){
@@ -26,15 +27,15 @@ export async function accountMyGames(db,session){
  // The selection is derived from authenticated ownership, never a request param.
  const placeholders=ids.map(()=>'?').join(',');
  const [participants,rents]=await db.batch([
-  db.prepare(`SELECT id,game_id,member_id,sponsor_participant_id,role,player_name,is_waitlisted,share_amount,pay_status,joined_at,kickoff_remind_opt_in
-    FROM friendly_game_participants WHERE game_id IN (${placeholders}) ORDER BY joined_at,id`).bind(...ids),
+  db.prepare(`SELECT id,game_id,member_id,sponsor_participant_id,role,player_name,is_waitlisted,share_amount,pay_status,joined_at,kickoff_remind_opt_in,CASE WHEN ${trustedOrganizerAttendanceSQL('p')} THEN 1 ELSE 0 END organizer_auto_confirmed
+    FROM friendly_game_participants p WHERE game_id IN (${placeholders}) ORDER BY joined_at,id`).bind(...ids),
   db.prepare(`SELECT id,game_id,member_id,amount,pay_status,created_at
     FROM friendly_game_rent_payments WHERE game_id IN (${placeholders})
     AND (member_id=? OR game_id IN (SELECT id FROM friendly_games WHERE creator_id=?))
     ORDER BY created_at DESC`).bind(...ids,uid,uid)
  ]);
  for(const row of participants.results){const arr=grouped.get(row.game_id)??[];arr.push({
-  ...row,is_waitlisted:!!row.is_waitlisted,kickoff_remind_opt_in:!!row.kickoff_remind_opt_in
+  ...row,is_waitlisted:!!row.is_waitlisted,kickoff_remind_opt_in:!!row.kickoff_remind_opt_in,organizer_auto_confirmed:!!row.organizer_auto_confirmed
  });grouped.set(row.game_id,arr);}
  for(const row of rents.results){const arr=groupRents.get(row.game_id)??[];arr.push(row);groupRents.set(row.game_id,arr);}
  if(page.results.length<PAGE_SIZE)break;
@@ -50,7 +51,7 @@ export async function accountMyGames(db,session){
   return {...row,...(typeof invite_code==='string'&&invite_code?{invite_code}:{}),host_pays:!!row.host_pays,is_public:!!row.is_public,
    creation_payment_approved:!!row.creation_payment_approved,
    playground:row.playground_id?venue:null,participants:people,
-   participants_count:people.filter(p=>!p.is_waitlisted&&p.pay_status==='approved').length,
+   participants_count:people.filter(p=>!p.is_waitlisted&&(p.pay_status==='approved'||p.organizer_auto_confirmed)).length,
    reserved_count:people.filter(p=>!p.is_waitlisted).length,
    waitlist_count:people.filter(p=>p.is_waitlisted).length,rent_payments:groupRents.get(row.id)??[]};
  })};

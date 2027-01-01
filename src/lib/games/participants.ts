@@ -1,10 +1,14 @@
-/** A checkout or uploaded receipt is not a confirmed place until payment is approved.
- * Host-covered/free places are also stored as approved by the booking flow.
+/** Attendance and financial settlement are distinct for the trusted organizer.
+ * The optional server-computed flag is only present for that account's published games.
  */
-export function splitGameParticipants<T extends { is_waitlisted?: boolean | null; pay_status?: string | null }>(participants: readonly T[]) {
+type RosterParticipant = { is_waitlisted?: boolean | null; pay_status?: string | null; organizer_auto_confirmed?: boolean | null };
+export function isConfirmedParticipant(p: RosterParticipant) {
+  return !p.is_waitlisted && (p.pay_status === "approved" || (p.organizer_auto_confirmed === true && (p.pay_status === "unpaid" || p.pay_status === "pending")));
+}
+export function splitGameParticipants<T extends RosterParticipant>(participants: readonly T[]) {
   return {
-    confirmed: participants.filter(p => !p.is_waitlisted && p.pay_status === "approved"),
-    awaitingPayment: participants.filter(p => !p.is_waitlisted && p.pay_status !== "approved"),
+    confirmed: participants.filter(isConfirmedParticipant),
+    awaitingPayment: participants.filter(p => !p.is_waitlisted && !isConfirmedParticipant(p)),
     waitlisted: participants.filter(p => p.is_waitlisted),
   };
 }

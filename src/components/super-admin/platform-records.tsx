@@ -1,7 +1,7 @@
 "use client";
 import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 import {uploadSignupCourtPhoto} from "@/lib/court-photo-upload";
-import { splitGameParticipants } from "@/lib/games/participants";
+import { isConfirmedParticipant, splitGameParticipants } from "@/lib/games/participants";
 import { venueCardPhoto } from "@/lib/venue-media";
 import { GameCardBackground } from "@/components/games/game-card-background";
 import { SportIcon } from "@/components/marketing/sport-icons";
@@ -499,8 +499,8 @@ function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
   const [search, setSearch] = useState("");
   const [workingId, setWorkingId] = useState<string | null>(null);
   const participants = data.friendly_game_participants.filter(p => p.game_id === game.id && !p.is_waitlisted);
-  const approved = participants.filter(p => p.pay_status === "approved");
-  const pending = participants.filter(p => p.pay_status !== "approved" && p.pay_status !== "rejected");
+  const approved = participants.filter(isConfirmedParticipant);
+  const pending = participants.filter(p => !isConfirmedParticipant(p) && p.pay_status !== "rejected");
   const rejected = participants.filter(p => p.pay_status === "rejected");
   const visible = (filter === "approved" ? approved : filter === "pending" ? pending : rejected)
     .filter(p => String(data.profiles.find(m => m.id === p.member_id)?.name ?? p.player_name ?? "").toLowerCase().includes(search.trim().toLowerCase()));
@@ -608,6 +608,7 @@ function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
           const profile=data.profiles.find(m=>m.id===p.member_id);
           const name=profile?.name??p.player_name??t("sa_unnamed_member");
           const approvedStatus=p.pay_status==="approved";
+          const autoConfirmed=p.organizer_auto_confirmed===true&&isConfirmedParticipant(p)&&!approvedStatus;
           const receiptPath=p.pay_receipt_url??(p.sponsor_participant_id?participants.find(x=>x.id===p.sponsor_participant_id)?.pay_receipt_url:null)??null;
           const currentBusy=busy||workingId===p.id;
           return <div key={p.id} className="flex min-w-0 items-center gap-2 border-b border-border/60 px-2 py-2.5 last:border-0 sm:px-3">
@@ -617,6 +618,7 @@ function ManageGamePlayers({ game, data }: { game: Row; data: Records }) {
               <p className="truncate text-[10px] text-muted-foreground">{p.role==="organizer"?t("sa_organizer"):p.member_id==null?(ar?"ضيف":"Guest"):t("sa_player")}{p.share_amount!=null&&Number(p.share_amount)>0?` · ${formatMoney(p.share_amount,lang)}`:""}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
+              {autoConfirmed&&<span className="rounded-md bg-positive-100 px-2 py-1 text-[10px] font-semibold text-success-ink" title={ar?"المشاركة مؤكدة؛ الدفع منفصل":"Attendance confirmed; payment separate"}>{ar?"منظم معتمد":"Confirmed organizer"}</span>}{autoConfirmed&&p.pay_status==="unpaid"&&<span className="text-[10px] text-muted-foreground">{ar?"الدفع غير مسدد":"Payment unpaid"}</span>}
               <ParticipantPayment compact participantId={p.id} name={name} receiptPath={receiptPath} status={approvedStatus?"approved":p.pay_status==="pending"?"not-actionable":p.pay_status}/>
               {approvedStatus||p.pay_status==="rejected"?
                 (p.role!=="organizer"&&canManage&&<Button type="button" size="sm" variant="outline" disabled={currentBusy} className="h-8 gap-1 border-rose-700/50 px-2 text-[10px] font-bold text-rose-300 hover:bg-rose-900/20 sm:text-xs" onClick={()=>void onRemove(p)}><Trash2 className="h-3.5 w-3.5"/>{ar?"حذف":"Remove"}</Button>)
@@ -641,7 +643,7 @@ function GameDetails({ game, data }: { game: Row; data: Records }) {
   const venue=data.venues.find(v=>v.id===game.playground_id);
   const creator=data.profiles.find(p=>p.id===game.creator_id);
   const capacity=Number(game.max_players)||0;
-  const remaining=capacity?Math.max(0,capacity-confirmed.length):null;
+  const remaining=capacity?Math.max(0,capacity-participants.filter(p=>!p.is_waitlisted&&p.pay_status!=="rejected").length):null;
   const statusStyle=GAME_STATUS_STYLES[game.status]??"bg-muted text-muted-foreground";
   const small=(title:string,value:ReactNode,icon:ReactNode)=><div className="min-w-0 rounded-xl border border-border/70 bg-muted/20 px-1 py-2 text-center sm:px-3 sm:py-3"><dt className="flex items-center justify-center gap-1 whitespace-nowrap text-[9px] font-bold tracking-tight text-muted-foreground sm:text-[10px]">{icon}{title}</dt><dd className="mt-1 whitespace-nowrap text-xs font-extrabold tracking-tight sm:text-sm">{value}</dd></div>;
   return <div className="space-y-3">

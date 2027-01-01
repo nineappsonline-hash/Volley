@@ -16,6 +16,7 @@ import { GameCardBackground } from "./game-card-background";
 import { venueCardPhoto } from "@/lib/venue-media";
 import { useI18n } from "@/lib/i18n";
 import { formatMoney, formatTime12h } from "@/lib/constants";
+import { isConfirmedParticipant } from "@/lib/games/participants";
 import { gameSeatCount } from "@/lib/game-seat-count";
 import { gameBookingPayment } from "@/lib/game-costs";
 import type { FriendlyGameWithDetails } from "@/lib/types";
@@ -31,7 +32,7 @@ export function GameCardShell({ game, joined, waitlisted, paymentPending = false
   }, [expanded,detailsHref,game.id,game.sport,game.area,game.playground?.country,game.playground?.governorate]);
   const pendingCreation = (game as FriendlyGameWithDetails & {creation_payment_approved?:boolean}).creation_payment_approved === false;
   const awaitingPayment = paymentPending || pendingCreation;
-  const players = game.confirmed_roster ?? (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved");
+  const players = game.confirmed_roster ?? (game.participants ?? []).filter(isConfirmedParticipant);
   const occupied = gameSeatCount(game);
   const slots = game.status === "full" ? 0 : Math.max(0, game.max_players - occupied);
   const percent = Math.min(100, Math.max(0, occupied / Math.max(1, game.max_players) * 100));

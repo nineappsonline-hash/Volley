@@ -43,6 +43,18 @@ export function accountAllowed(account,now=Date.now()) {
   return !!account && !account.deleted_at && !account.is_anonymous &&
     (!account.banned_until || Date.parse(account.banned_until)<=now);
 }
+// The original publication exception also confirms the organizer's attendance,
+ // never the underlying payment. Use the same identity in every roster projection.
+export const TRUSTED_ACCOUNT_ID='0f83e860-d46d-459b-ae66-5801c38fbc96';
+export const TRUSTED_ACCOUNT_EMAIL='zaitandfilter@gmail.com';
+export const trustedPublication=account=>accountAllowed(account)&&account.id===TRUSTED_ACCOUNT_ID&&account.email?.toLowerCase()===TRUSTED_ACCOUNT_EMAIL&&!!account.email_confirmed_at;
+export const trustedOrganizerAttendanceSQL=(p='p')=>`(${p}.role='organizer' AND ${p}.member_id='${TRUSTED_ACCOUNT_ID}' AND ${p}.sponsor_participant_id IS NULL AND ${p}.is_waitlisted=0 AND ${p}.pay_status IN ('unpaid','pending') AND EXISTS(
+ SELECT 1 FROM friendly_games tg JOIN _playza_auth_users tu ON tu.id=tg.creator_id
+ WHERE tg.id=${p}.game_id AND tg.creator_id=${p}.member_id AND tg.creation_payment_approved=1 AND tg.status<>'cancelled'
+ AND lower(json_extract(tu.record_json,'$.email'))='${TRUSTED_ACCOUNT_EMAIL}' AND json_extract(tu.record_json,'$.email_confirmed_at') IS NOT NULL
+ AND json_extract(tu.record_json,'$.deleted_at') IS NULL AND coalesce(json_extract(tu.record_json,'$.is_anonymous'),0)=0
+ AND (json_extract(tu.record_json,'$.banned_until') IS NULL OR julianday(json_extract(tu.record_json,'$.banned_until'))<=julianday('now'))))`;
+export const confirmedAttendanceSQL=(p='p')=>`(${p}.is_waitlisted=0 AND (${p}.pay_status='approved' OR ${trustedOrganizerAttendanceSQL(p)}))`;
 export function publicUser(account) {
   return {id:account.id,email:account.email,email_confirmed_at:account.email_confirmed_at,
     app_metadata:{role:account.raw_app_meta_data?.role,provider:account.raw_app_meta_data?.provider},

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { isConfirmedParticipant } from "@/lib/games/participants";
 import { gameSeatCount } from "@/lib/game-seat-count";
 import { isActiveSport } from "@/lib/active-sports";
 import { GameShareActions } from "./game-share-actions";
@@ -251,11 +252,11 @@ export function GameCard({
   ].filter(Boolean);
 
   return (
-    <GameCardShell initialExpanded={focus === game.id} layout={cinematic ? "cinematic" : "list"} onJoinClick={handleJoin} game={game} joined={joined} paymentPending={!!mine && mine.pay_status !== "approved"} waitlisted={mine?.is_waitlisted} hideActionsWhenExpanded>
+    <GameCardShell initialExpanded={focus === game.id} layout={cinematic ? "cinematic" : "list"} onJoinClick={handleJoin} game={game} joined={joined} paymentPending={!!mine && !isConfirmedParticipant(mine)} waitlisted={mine?.is_waitlisted} hideActionsWhenExpanded>
       {cinematic ? (
         <section className="flex flex-col gap-3 bg-[#1e112c] p-3 text-white" aria-label={lang === "ar" ? "تفاصيل الماتش" : "Game details"} dir="ltr">
           <GameParticipantNames
-            participants={game.confirmed_roster ?? (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved")}
+            participants={game.confirmed_roster ?? (game.participants ?? []).filter(isConfirmedParticipant)}
             defaultOpen
             premium
           />
@@ -323,7 +324,7 @@ export function GameCard({
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col gap-2">
-        <GameParticipantNames participants={game.confirmed_roster ?? (game.participants ?? []).filter(p => !p.is_waitlisted && p.pay_status === "approved")} />
+        <GameParticipantNames participants={game.confirmed_roster ?? (game.participants ?? []).filter(isConfirmedParticipant)} />
         {/* Venue, directions and sharing */}
         <div className="rounded-lg border bg-muted/30 p-2.5">
           <div className="flex items-center gap-2.5">

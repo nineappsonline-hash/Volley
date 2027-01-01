@@ -69,3 +69,40 @@ test('reserved seats count the unpaid organizer once while preserving confirmed 
  assert.equal((await accountMyGames(db,session)).games.find(g=>g.id===publicGame.id).reserved_count,3);
  }finally{db.close();}
 });
+
+test('trusted published organizer attendance counts in every roster without approving the payment',async()=>{
+ const db=new TestD1();try{
+ const trustedId='0f83e860-d46d-459b-ae66-5801c38fbc96';
+ const {account:owner,session}=await setup(db,{id:trustedId,email:'zaitandfilter@gmail.com'});
+ const {account:other,session:otherSession}=await setup(db,{email:'ordinary@example.test'});
+ const admin=await setup(db,{email:'mo.dowaik@gmail.com'});
+ const {accountMyGames}=await import('../cloudflare/runtime/account-my-games.mjs');
+ const {publicGamesQuery}=await import('../cloudflare/runtime/public-games.mjs');
+ const {platformRecords}=await import('../cloudflare/runtime/platform-records.mjs');
+ const pub=await seedGame(db,{creator_id:owner.id,host_pays:0,max_players:18});
+ const draft=await seedGame(db,{creator_id:owner.id,creation_payment_approved:0});
+ const ordinary=await seedGame(db,{creator_id:other.id,host_pays:0});
+ const insert=async(g,a,role,status,waitlist=0)=>{const id=crypto.randomUUID();await db.prepare("INSERT INTO friendly_game_participants(id,game_id,member_id,role,player_name,pay_status,is_waitlisted,share_amount) VALUES(?,?,?,?,?,?,?,100)").bind(id,g.id,a.id,role,'QA '+role,status,waitlist).run();return id};
+ const pid=await insert(pub,owner,'organizer','unpaid'),pending=await insert(pub,other,'player','unpaid');
+ await insert(draft,owner,'organizer','unpaid');
+ const otherId=await insert(ordinary,other,'organizer','unpaid');
+ const adminData=await platformRecords(db,null,admin.session,{action:'records'});
+ assert.equal(adminData.friendly_game_participants.find(p=>p.id===pid).organizer_auto_confirmed,true);
+ assert.equal(adminData.friendly_game_participants.find(p=>p.id===otherId).organizer_auto_confirmed,false);
+ assert.equal(adminData.friendly_game_participants.find(p=>p.id===pending).organizer_auto_confirmed,false);
+ for(const result of [await accountGames(db,session),await accountMyGames(db,session)]){
+  const g=result.games.find(g=>g.id===pub.id);assert.equal(g.participants_count,1);assert.equal(g.reserved_count,2);
+  const p=g.participants.find(p=>p.id===pid);assert.equal(p.pay_status,'unpaid');assert.equal(p.share_amount,100);assert.equal(p.organizer_auto_confirmed,true);
+  assert.equal(result.games.find(g=>g.id===draft.id).participants_count,0);
+ }
+ const roster=await publicGamesQuery(db,{action:'roster',gameId:pub.id});assert.deepEqual(roster.participants.map(p=>p.id),[pid]);assert.ok(!JSON.stringify(roster).includes(owner.id));
+ assert.equal((await publicGamesQuery(db,{action:'detail',gameId:pub.id})).game.joined,1);
+ assert.equal((await accountGames(db,otherSession)).games.find(g=>g.id===ordinary.id).participants_count,0);
+ assert.equal((await db.prepare('SELECT pay_status,pay_method,share_amount FROM friendly_game_participants WHERE id=?').bind(pid).first()).pay_status,'unpaid');
+ assert.equal((await db.prepare('SELECT count(*) n FROM playza_manual_match_payments WHERE game_id=?').bind(pub.id).first()).n,0);
+ // A changed or unverified identity immediately loses the special projection.
+ await db.prepare("UPDATE _playza_auth_users SET record_json=json_set(record_json,'$.email_confirmed_at',NULL) WHERE id=?").bind(owner.id).run();
+ assert.equal((await publicGamesQuery(db,{action:'detail',gameId:pub.id})).game.joined,0);
+ assert.equal((await publicGamesQuery(db,{action:'roster',gameId:pub.id})).participants.length,0);
+ }finally{db.close()}
+});

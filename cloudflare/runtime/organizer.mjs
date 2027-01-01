@@ -1,4 +1,4 @@
-import {ApiError,uuid,sha256,accountAllowed} from './security.mjs';
+import {ApiError,uuid,sha256,TRUSTED_ACCOUNT_ID,TRUSTED_ACCOUNT_EMAIL,trustedPublication} from './security.mjs';
 import {cairoStart,piastres} from './games.mjs';
 const fail=(code,status=409)=>{throw new ApiError(status,code);};
 const assert=(db,sql,...args)=>db.prepare('INSERT OR REPLACE INTO playza_runtime_assert(id,ok) VALUES(1,('+sql+'))').bind(...args);
@@ -6,9 +6,6 @@ const active="json_extract(u.record_json,'$.deleted_at') IS NULL AND (json_extra
 const sessionGuard=(db,s)=>assert(db,`SELECT count(*) FROM playza_runtime_sessions s JOIN _playza_auth_users u ON u.id=s.user_id WHERE s.user_id=? AND s.token_hash=? AND s.revoked_at IS NULL AND ${active}`,s.account.id,s.hash);
 // Preserve the original trusted publication exception, narrowly pinned to
 // both the verified account ID and email. This never approves a payment.
-const TRUSTED_ACCOUNT_ID='0f83e860-d46d-459b-ae66-5801c38fbc96';
-const TRUSTED_ACCOUNT_EMAIL='zaitandfilter@gmail.com';
-const trustedPublication=account=>accountAllowed(account)&&account.id===TRUSTED_ACCOUNT_ID&&account.email?.toLowerCase()===TRUSTED_ACCOUNT_EMAIL&&!!account.email_confirmed_at;
 const trustedAccountSQL=`u.id=? AND lower(json_extract(u.record_json,'$.email'))=? AND json_extract(u.record_json,'$.email_confirmed_at') IS NOT NULL AND ${active}`;
 const trustedGuard=(db)=>assert(db,'SELECT count(*) FROM _playza_auth_users u WHERE '+trustedAccountSQL,TRUSTED_ACCOUNT_ID,TRUSTED_ACCOUNT_EMAIL);
 const fixed={tennis:2,padel:2,basketball:8,volleyball:10,'beach volleyball':8};

@@ -1134,6 +1134,8 @@ export interface FriendlyGameWithDetails extends FriendlyGame {
 }
 
 export interface FriendlyGameParticipant {
+  /** Server-confirmed organizer attendance, independent of payment. */
+  organizer_auto_confirmed?: boolean;
   sponsor_participant_id?: string | null;
   id: string;
   game_id: string;
