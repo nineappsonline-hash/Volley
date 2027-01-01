@@ -68,3 +68,52 @@
 .prizeStart{display:block;font-size:clamp(11px,2.1cqi,13px);font-weight:600;line-height:1.4;color:#d5ebe3;margin-top:5px}
 @container (max-width:380px){.prizeArt img{height:114px}.prizeLead{font-size:14px}.prizeHero{font-size:clamp(27px,8.8cqi,36px);margin-bottom:5px}.prizeTop{font-size:12px}.prizeStart{font-size:11px}}
 @media(max-width:400px){.prize,.prize:dir(rtl){padding:10px;min-height:132px;gap:6px;grid-template-columns:minmax(0,1fr) minmax(74px,35%)}}
+
+/* Kinetic sports poster: a graphic title strip, court-inspired motion
+   lines and the actual black jersey. Motion plays once on entering view. */
+.prize{min-height:184px;grid-template-columns:minmax(0,1.34fr) minmax(100px,1fr);background:radial-gradient(ellipse at 81% 52%,#16827855,transparent 54%),linear-gradient(110deg,#002e27 0%,#004b40 72%,#00332c);border-color:#e4e526a6;overflow:hidden}
+.prize:dir(rtl){background:radial-gradient(ellipse at 19% 52%,#16827855,transparent 54%),linear-gradient(250deg,#002e27 0%,#004b40 72%,#00332c)}
+.prize::before{inset:-8% -14% -8% 49%;transform:skewX(-17deg);background:linear-gradient(128deg,transparent 43%,#e4e5261c 43.5%,#e4e52608 62%,transparent 62.5%);z-index:-1}
+.prize:dir(rtl)::before{inset:-8% 49% -8% -14%;transform:skewX(17deg) scaleX(-1)}
+.prizeGraphic{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.prizeGraphic i{position:absolute;display:block;height:1px;width:90%;inset-inline-end:-16%;top:70%;transform:rotate(-25deg);transform-origin:100% 50%;background:linear-gradient(90deg,transparent,#5ad7bf55 45%,#e4e526b0 77%,transparent)}
+.prizeGraphic i:nth-child(2){top:80%;width:79%;opacity:.55}
+.prizeGraphic i:nth-child(3){top:90%;width:64%;height:2px;opacity:.72}
+.prize:dir(rtl) .prizeGraphic i{transform:rotate(25deg);transform-origin:0% 50%}
+.prizeLead{font-weight:850;letter-spacing:.065em;font-size:clamp(14px,3.6cqi,24px);margin-block-end:6px}
+.prize:dir(rtl) .prizeLead{letter-spacing:0;margin-block-end:6px}
+.prizeHero{position:relative;isolation:isolate;display:inline-block;width:auto;max-width:100%;padding:7px 17px 9px;margin:0 0 8px -2px;font-size:clamp(26px,7.5cqi,52px);font-weight:900;line-height:.98;letter-spacing:-.047em;color:#00352d;text-shadow:none;white-space:nowrap}
+.prizeHero::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(122deg,#f3f34b,#e4e526 65%,#c6db22);clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);box-shadow:inset 0 1px 1px #ffffad}
+.prizeHero::after{content:"";position:absolute;z-index:-1;bottom:3px;inset-inline:9px;height:1px;background:#004b4030;transform:skewX(-14deg)}
+.prize:dir(rtl) .prizeHero{margin:0 -2px 8px 0}
+.prizeTop{font-size:clamp(13px,2.75cqi,17px);font-weight:700}
+.prizeTop b{display:inline-block;letter-spacing:.025em;color:#e4e526;font-weight:900}
+.prize:dir(rtl) .prizeTop b{letter-spacing:0}
+.prizeStart{font-weight:600;color:#d5ebe3;margin-top:5px}
+.prizeArt{isolation:isolate;align-self:stretch;min-height:158px}
+.prizeArt::before{z-index:-2;max-width:none;inset:0;width:100%;height:100%;aspect-ratio:auto;background:radial-gradient(ellipse at center,#66e5c52d 0%,#e4e52610 42%,transparent 70%)}
+.prizeNumber{position:absolute;z-index:-1;inset:50% auto auto 50%;transform:translate(-50%,-50%);font-family:var(--font-manrope),sans-serif;font-size:clamp(92px,24cqi,172px);line-height:.8;font-weight:900;font-style:italic;letter-spacing:-.085em;color:transparent;-webkit-text-stroke:1px #e4e5265c;white-space:nowrap;pointer-events:none}
+.prizeOrbit{position:absolute;z-index:-1;width:100%;height:63%;left:50%;top:53%;transform:translate(-50%,-50%) rotate(-17deg);border:1px solid #6ce0c752;border-radius:50%;pointer-events:none}
+.prizeArt img{position:relative;z-index:1;height:172px;max-height:100%;object-fit:contain;filter:drop-shadow(0 12px 13px #001d18b5)}
+@container(max-width:380px){.prizeHero{font-size:clamp(24px,7.7cqi,33px);padding:6px 11px 7px;margin-bottom:6px}.prizeLead{font-size:14px}.prizeArt{min-height:126px}.prizeArt img{height:126px}.prizeNumber{font-size:clamp(74px,23cqi,100px)}.prizeTop{font-size:12px}.prizeStart{font-size:11px}}
+@media(max-width:400px){.prize,.prize:dir(rtl){min-height:140px;grid-template-columns:minmax(0,1fr) minmax(80px,35%);padding:10px;gap:6px}}
+@media(prefers-reduced-motion:no-preference){
+ .prize[data-entered=true] .prizeLead{animation:prizeLeadIn .55s cubic-bezier(.18,.84,.32,1) both}
+ .prize[data-entered=true] .prizeHero{animation:prizeTitleHit .78s .13s cubic-bezier(.16,.9,.25,1.12) both}
+ .prize[data-entered=true] .prizeTop{animation:prizeCopyUp .65s .32s cubic-bezier(.18,.84,.32,1) both}
+ .prize[data-entered=true] .prizeStart{animation:prizeCopyUp .6s .45s cubic-bezier(.18,.84,.32,1) both}
+ .prize[data-entered=true] .prizeArt img{animation:prizeJerseyIn 1.12s .1s cubic-bezier(.16,.78,.28,1) both}
+ .prize[data-entered=true] .prizeNumber{animation:prizeNumberIn 1.3s cubic-bezier(.22,.6,.26,1) both}
+ .prize[data-entered=true] .prizeGraphic i{animation:prizeLineIn 1.35s cubic-bezier(.2,.82,.35,1) both}
+ .prize[data-entered=true] .prizeGraphic i:nth-child(2){animation-delay:.11s}
+ .prize[data-entered=true] .prizeGraphic i:nth-child(3){animation-delay:.22s}
+ .prize[data-entered=true]::before{animation:prizeLightIn 1.2s .3s cubic-bezier(.25,.75,.25,1) both}
+ @keyframes prizeLeadIn{from{transform:translateY(9px);opacity:.45}to{transform:translateY(0);opacity:1}}
+ @keyframes prizeTitleHit{0%{transform:translateY(10px) scale(.92) skewX(-7deg);opacity:.5}65%{transform:translateY(-1px) scale(1.025) skewX(-1deg);opacity:1}100%{transform:none;opacity:1}}
+ @keyframes prizeCopyUp{from{transform:translateY(6px);opacity:.5}to{transform:translateY(0);opacity:1}}
+ @keyframes prizeJerseyIn{0%{transform:translateY(14px) rotate(-6deg) scale(.83);opacity:.55}70%{transform:translateY(-2px) rotate(1deg) scale(1.02);opacity:1}100%{transform:none;opacity:1}}
+ @keyframes prizeNumberIn{from{transform:translate(-50%,-44%) scale(.8);opacity:.1}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+ @keyframes prizeLineIn{from{scale:.18 1;opacity:0}to{scale:1 1;opacity:1}}
+ @keyframes prizeLightIn{from{translate:18% 0;opacity:0}to{translate:0 0;opacity:1}}
+}
+@media(prefers-reduced-motion:reduce){.prize *, .prize::before{animation:none!important;transition:none!important}}

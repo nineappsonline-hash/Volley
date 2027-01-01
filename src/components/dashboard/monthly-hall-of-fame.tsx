@@ -1,4 +1,5 @@
 "use client";
+import {useEffect,useRef,useState} from "react";
 
 import { useI18n } from "@/lib/i18n";
 import { useCloudflareApplication, applicationRequest } from "@/lib/cloudflare/application-client";
@@ -44,7 +45,18 @@ function Leaderboard({board,ar}:{board:Board;ar:boolean}){
 }
 
 export function JanuaryRewardBanner({ar}:{ar:boolean}){
- return <div className={styles.prize} dir={ar?"rtl":"ltr"}>
+ const card=useRef<HTMLDivElement>(null);
+ const [entered,setEntered]=useState(false);
+ useEffect(()=>{
+  const node=card.current;if(!node)return;
+  if(!("IntersectionObserver" in window))return;
+  const observer=new IntersectionObserver(entries=>{
+   if(entries.some(entry=>entry.isIntersecting)){setEntered(true);observer.disconnect();}
+  },{threshold:0.15});
+  observer.observe(node);return()=>observer.disconnect();
+ },[]);
+ return <div className={styles.prize} dir={ar?"rtl":"ltr"} ref={card} data-entered={entered}>
+  <div className={styles.prizeGraphic} aria-hidden="true"><i/><i/><i/></div>
   <div className={styles.prizeText}>
    <strong className={styles.prizeHeadline}>
     <span className={styles.prizeLead}>{ar?"اكسب تيشيرت":"WIN A PLAYZA"}</span>
@@ -53,7 +65,11 @@ export function JanuaryRewardBanner({ar}:{ar:boolean}){
    <p className={styles.prizeTop}>{ar?<>لكل لاعب من <b>التوب 3</b></>:<>For each of January’s <b>TOP 3</b></>}</p>
    <span className={styles.prizeStart}>{ar?"الجوائز تبدأ يناير 2027":"Rewards start January 2027"}</span>
   </div>
-  <div className={styles.prizeArt} aria-hidden="true"><img src="/images/shop/playza-jan-reward-shirt.webp" alt="" width={416} height={540} decoding="async" loading="lazy"/></div>
+  <div className={styles.prizeArt} aria-hidden="true">
+   <span className={styles.prizeNumber} dir="ltr">03</span>
+   <span className={styles.prizeOrbit}/>
+   <img src="/images/shop/playza-jan-reward-shirt.webp" alt="" width={416} height={540} decoding="async" loading="lazy"/>
+  </div>
  </div>;
 }
 
