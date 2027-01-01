@@ -21,11 +21,13 @@ import { useI18n } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { authDestination } from "@/lib/auth-redirect";
 import { useAuth } from "@/lib/auth";
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 
 export function CompleteProfileForm() {
   const { t, lang } = useI18n();
   const router = useRouter();
   const { signOut } = useAuth();
+  const cloudflare=useCloudflareApplication();
   const searchParams = useSearchParams();
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState("");
@@ -86,6 +88,7 @@ export function CompleteProfileForm() {
       }
       void confirmPendingSignup();
       const next = authDestination(searchParams.get("next"));
+      if(cloudflare){window.location.replace(next);return;}
       router.push(next);
       router.refresh();
     } catch (error) {

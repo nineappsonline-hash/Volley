@@ -27,6 +27,8 @@ jobs:
         run: python3 tests/playza-receipt-reconciliation.test.py
       - name: Previous public and private avatar regressions
         run: node tests/game-participant-avatar.cjs && node tests/shared-game-participants.cjs
+      - name: Compact payment and receipt upload regression
+        run: node tests/game-payment-compact.cjs
       - name: TypeScript
         if: always()
         run: npx tsc --noEmit

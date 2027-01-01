@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/client";
 import { authLink } from "@/lib/auth-redirect";
 import { useI18n } from "@/lib/i18n";
 import { GamePaymentBoundary } from "./game-payment-boundary";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 
 export function PublicGameJoin({ game, inviteCode, returnTo }: {
   game: { sport?: string; governorate?: string | null; country?: string | null; id: string; title: string; share_price: number | null; host_pays?: boolean; host_total?: number | null; game_date?: string; start_time?: string; location?: string | null; area?: string | null; max_players?: number; participants_count?: number; joined?: number; status?: string };
@@ -22,6 +23,7 @@ export function PublicGameJoin({ game, inviteCode, returnTo }: {
   returnTo?: string;
 }) {
   const { t } = useI18n();
+  const cloudflare=useCloudflareApplication();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -36,13 +38,26 @@ export function PublicGameJoin({ game, inviteCode, returnTo }: {
     rememberGameJoin(game.id);
     setBusy(true);
     try {
-      const client = createClient();
-      const { data: { user }, error } = await client.auth.getUser();
-      if (!user) { router.push(authLink("/login", destination)); return; }
-      if (error) throw error;
-      const { data: participant, error: participantError } = await client.from("friendly_game_participants")
-        .select("pay_status, is_waitlisted").eq("game_id", game.id).eq("member_id", user.id).maybeSingle();
-      if (participantError) throw participantError;
+      type OwnParticipant={member_id:string;pay_status:string;is_waitlisted:boolean};
+      let participant:OwnParticipant|null=null;
+      if(cloudflare){
+        let user:{id:string};
+        try{const session=await applicationRequest<{user:{id:string}}>("/api/cloudflare/migrated-auth");user=session.user;}
+        catch(error){if((error as {status?:number}).status===401){window.location.assign(authLink("/login",destination));return;}throw error;}
+        // Own historical games include the player's own booking even when
+        // public discovery is full or the URL uses a private invite.
+        const {games}=await applicationRequest<{games:{id:string;participants:OwnParticipant[]}[]}>("/api/cloudflare/account/my-games");
+        participant=games.find(g=>g.id===game.id)?.participants.find(p=>p.member_id===user.id)??null;
+      }else{
+        const client = createClient();
+        const { data: { user }, error } = await client.auth.getUser();
+        if (!user) { router.push(authLink("/login", destination)); return; }
+        if (error) throw error;
+        const { data, error: participantError } = await client.from("friendly_game_participants")
+          .select("member_id,pay_status,is_waitlisted").eq("game_id", game.id).eq("member_id", user.id).maybeSingle();
+        if (participantError) throw participantError;
+        participant=data;
+      }
       if (participant && (participant.is_waitlisted || !["unpaid", "rejected"].includes(participant.pay_status))) {
         router.push(`/dashboard/my-games?focus=${encodeURIComponent(game.id)}#game-${game.id}`); return;
       }

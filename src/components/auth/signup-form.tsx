@@ -278,7 +278,9 @@ export function SignupForm() {
       if (session) {
         toast.success(t("signup_success"));
         const navigate = () => {
-          router.push(`/auth/continue?next=${encodeURIComponent(destination)}`);
+          const target=`/auth/continue?next=${encodeURIComponent(destination)}`;
+          if(cloudflarePreview){window.location.replace(target);return;}
+          router.push(target);
           router.refresh();
         };
         if ((destination !== "/dashboard" || (cloudflarePreview && academy?.code)) && !academy?.newName) {

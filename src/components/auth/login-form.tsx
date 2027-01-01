@@ -83,7 +83,11 @@ export function LoginForm({ cloudflarePreview = false }: { cloudflarePreview?: b
         return;
       }
       await signIn(values.email, values.password);
-      router.push(`/auth/continue?next=${encodeURIComponent(authDestination(searchParams.get("redirectedFrom")))}`);
+      const target=`/auth/continue?next=${encodeURIComponent(authDestination(searchParams.get("redirectedFrom")))}`;
+      // Authenticate from a fresh document after the server has set its cookie.
+      // A prefetched guest RSC response must never send the player back to login.
+      if(cloudflareApplication){window.location.replace(target);return;}
+      router.push(target);
       router.refresh();
     } catch (error) {
       toast.error(t(loginErrorKey(error)));

@@ -8,6 +8,8 @@ import { Topbar } from "@/components/layout/topbar";
 import { MemberBottomNavigation } from "@/components/layout/member-bottom-navigation";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
+import { applicationSession } from "@/lib/cloudflare/application-session";
 import {
   OG_IMAGE,
   SITE_URL,
@@ -47,17 +49,16 @@ export default async function HomePage() {
   // Render the exact guest dashboard as our indexable homepage.
   // Authenticated players continue to their personalized dashboard. A cookie
   // only triggers a verified getUser() check; it is never treated as proof.
-  const hasSessionCookie = cookies().getAll().some(({ name }) =>
-    /^sb-[a-z0-9_-]+-auth-token(?:\.\d+)?$/i.test(name)
-  );
-  const [user, publicGames] = await Promise.all([
-    hasSessionCookie
-      ? createClient().auth.getUser().then(({ data }) => data.user)
-      : Promise.resolve(null),
-    getPublicGames(),
-  ]);
-
+  // The installed PWA and Android wrapper reopen at "/". Native Cloudflare
+  // sessions use an HttpOnly cookie, not the legacy Supabase browser token.
+  // Always verify using the active backend instead of assuming a missing
+  // Supabase cookie means the returning player has signed out.
+  const user = applicationPreviewEnabled()
+    ? (await applicationSession())?.user
+    : cookies().getAll().some(({name})=>/^sb-[a-z0-9_-]+-auth-token(?:\.\d+)?$/i.test(name))
+      ? (await createClient().auth.getUser()).data.user : null;
   if (user) redirect("/dashboard");
+  const publicGames = await getPublicGames();
 
 
   const jsonLd = [

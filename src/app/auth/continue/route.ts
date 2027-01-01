@@ -6,11 +6,12 @@ import { authDestination, authLink } from "@/lib/auth-redirect";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const next = authDestination(url.searchParams.get("next"));
+  const freshRedirect=(target:string)=>{const result=NextResponse.redirect(new URL(target,url.origin));result.headers.set("cache-control","private, no-store");return result;};
   const session = await getSession();
-  if (!session) return NextResponse.redirect(new URL(authLink("/login", next), url.origin));
+  if (!session) return freshRedirect(authLink("/login", next));
   const p = session.profile;
   if (p.role === "member" && (!p.phone || !p.gender || !p.birth_date)) {
-    return NextResponse.redirect(new URL(`/complete-profile?next=${encodeURIComponent(next)}`, url.origin));
+    return freshRedirect(`/complete-profile?next=${encodeURIComponent(next)}`);
   }
-  return NextResponse.redirect(new URL(next, url.origin));
+  return freshRedirect(next);
 }

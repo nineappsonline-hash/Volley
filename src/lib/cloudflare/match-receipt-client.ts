@@ -1,7 +1,9 @@
 "use client";
 const MAX=5*1024*1024;
 const types=new Set(['image/jpeg','image/png','image/webp']);
-export async function uploadNativeMatchReceipt(file:File,endpoint:"/api/cloudflare/account/match-receipt"|"/api/cloudflare/subscriptions"="/api/cloudflare/account/match-receipt"):Promise<string>{
+export type ReceiptUploadProgress={phase:'preparing'|'uploading'|'processing';percent?:number};
+export async function uploadNativeMatchReceipt(file:File,endpoint:"/api/cloudflare/account/match-receipt"|"/api/cloudflare/subscriptions"="/api/cloudflare/account/match-receipt",onProgress?:(progress:ReceiptUploadProgress)=>void):Promise<string>{
+ onProgress?.({phase:"preparing"});
  let blob:Blob=file;
  // Preserve ordinary images as supplied. For oversized or browser-decodable
  // other formats, convert locally; never upload a large opaque unsupported file.
@@ -16,6 +18,18 @@ export async function uploadNativeMatchReceipt(file:File,endpoint:"/api/cloudfla
   }finally{bitmap.close();}
  }
  if(blob.size>MAX||!types.has(blob.type))throw new Error('Receipt must be a supported image under 5 MB.');
+ if(onProgress&&typeof XMLHttpRequest!=='undefined'){
+  return new Promise<string>((resolve,reject)=>{
+   const xhr=new XMLHttpRequest();xhr.open('PUT',endpoint);xhr.withCredentials=true;xhr.timeout=120000;
+   xhr.setRequestHeader('content-type',blob.type);
+   xhr.upload.onprogress=e=>{if(e.lengthComputable){const percent=Math.min(100,Math.round(e.loaded*100/e.total));onProgress({phase:percent>=100?'processing':'uploading',percent});}else onProgress({phase:'uploading'});};
+   xhr.upload.onload=()=>onProgress({phase:'processing',percent:100});
+   xhr.onload=()=>{let result;try{result=JSON.parse(xhr.responseText);}catch{result={};}if(xhr.status>=200&&xhr.status<300&&typeof result.key==='string')resolve(result.key);else reject(new Error(result.error??'Receipt upload failed. Retry without making another transfer.'));};
+   xhr.onerror=xhr.ontimeout=xhr.onabort=()=>reject(new Error('Receipt upload failed. Retry without making another transfer.'));
+   onProgress({phase:'uploading',percent:0});xhr.send(blob);
+  });
+ }
+ onProgress?.({phase:'uploading'});
  const response=await fetch(endpoint,{method:'PUT',credentials:'same-origin',headers:{'content-type':blob.type},body:blob,cache:'no-store'});
  const result=await response.json().catch(()=>({}));if(!response.ok||typeof result.key!=='string')throw new Error(result.error??'Receipt upload failed. Retry without making another transfer.');
  return result.key;

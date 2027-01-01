@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 import { normalizeCountry } from "@/lib/locations";
-import { COMMUNITY_SPORTS, getDefaultMinPlayers, getPlayerFee, formatMoney, getSportMinPlayers } from "@/lib/constants";
+import { COMMUNITY_SPORTS, getDefaultMinPlayers, getPlayerFee, getSportMinPlayers } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
 import { GameCostEstimate } from "@/components/games/game-cost-estimate";
 import { QueryState } from "@/components/shared/query-state";
@@ -314,41 +314,37 @@ function LegacyCreateGameDialog({
     }
     onOpenChange(next);
   }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto overflow-x-hidden sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("community_create_title")}</DialogTitle>
-          <DialogDescription>{t("community_create_desc")}</DialogDescription>
+      <DialogContent className={createdGame?"max-h-[calc(100dvh-1.5rem)] gap-3 rounded-2xl overflow-y-auto overflow-x-hidden p-4 sm:max-w-sm sm:p-5":"max-h-[90vh] overflow-y-auto overflow-x-hidden sm:max-w-lg"}>
+        <DialogHeader className={createdGame?"space-y-0 text-start pe-9":undefined}>
+          <DialogTitle className={createdGame?"text-lg leading-tight":undefined}>{createdGame?(lang==="ar"?"دفع حجز الماتش":"Game payment"):t("community_create_title")}</DialogTitle>
+          <DialogDescription className={createdGame?"sr-only":undefined}>{createdGame?(lang==="ar"?"حوّل المبلغ وارفع إيصال التحويل للمراجعة.":"Transfer the amount and submit your receipt for review."):t("community_create_desc")}</DialogDescription>
         </DialogHeader>
 
         {createdGame ? (
           sharePaid ? (
-            <>
-              <p className="rounded-lg bg-primary/5 p-3 text-xs text-muted-foreground">
-                {t("games_rent_card_hint")}
-              </p>
-              <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
-                <p className="min-w-0 truncate text-xs text-muted-foreground">
-                  {t("games_rent_button")}
-                </p>
-                <span className="shrink-0 text-lg font-extrabold text-primary">
-                  {formatMoney(createdGame.remaining, lang)}
-                </span>
-              </div>
               <GameSharePayment
+                key="rent"
                 cardTarget={{kind:"rent",targetId:createdGame.id}}
                 amount={createdGame.remaining}
                 label={t("games_rent_label")}
+                note={t("games_rent_card_hint")}
                 submitting={rentPay.isPending}
-                submitLabel={t("games_rent_submit_button")}
+                secondaryAction={{label:t("games_rent_skip"),onClick:()=>{setCreatedGame(null);onOpenChange(false);}}}
                 onPay={handlePayRemaining}
               />
-            </>
           ) : (
             <GameSharePayment
               cardTarget={{kind:"share",targetId:createdGame.id}}
               amount={createdGame.amount}
               label={t("games_share_per_player")}
               submitting={pay.isPending}
+              secondaryAction={{label:t("common_cancel"),onClick:()=>{
+                if (createdGame && !pay.isPending) {
+                  void cancelCreatedGame(createdGame.id);
+                  setCreatedGame(null);
+                }
+                onOpenChange(false);
+              }}}
               onPay={handlePay}
             />
           )
@@ -516,33 +512,7 @@ function LegacyCreateGameDialog({
         </div>
         )}
 
-        <DialogFooter>
-          {createdGame ? (
-            sharePaid ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setCreatedGame(null);
-                  onOpenChange(false);
-                }}
-              >
-                {t("games_rent_skip")}
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (createdGame && !pay.isPending) {
-                    void cancelCreatedGame(createdGame.id);
-                    setCreatedGame(null);
-                  }
-                  onOpenChange(false);
-                }}
-              >
-                {t("common_cancel")}
-              </Button>
-            )
-          ) : (
+        {!createdGame && <DialogFooter>
             <>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 {t("common_cancel")}
@@ -552,8 +522,7 @@ function LegacyCreateGameDialog({
                 {create.isPending ? t("common_saving") : t("community_create")}
               </Button>
             </>
-          )}
-        </DialogFooter>
+        </DialogFooter>}
       </DialogContent>
     </Dialog>
     <CourtRentInfoDialog

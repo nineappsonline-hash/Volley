@@ -1,228 +1,215 @@
 "use client";
 
 import { type CardPaymentTarget } from "@/components/payments/kashier-button";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
-import {
-  Check,
-  Copy,
-  Loader2,
-  Link as LinkIcon,
-  Upload,
-  Wallet,
-} from "lucide-react";
+import { ArrowUpRight, Check, Copy, Loader2, Link as LinkIcon, RotateCw, ShieldCheck, Upload, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { E_WALLET_NUMBER, INSTAPAY_LINK, formatMoney } from "@/lib/constants";
+import { E_WALLET_NUMBER, INSTAPAY_LINK } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
-import {uploadNativeMatchReceipt} from "@/lib/cloudflare/match-receipt-client";
-import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
+import { uploadNativeMatchReceipt, type ReceiptUploadProgress } from "@/lib/cloudflare/match-receipt-client";
+import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
 
 type PayMethod = "instapay" | "e_wallet";
-
-const PAY_METHODS: { value: PayMethod; icon: typeof Wallet; disabled?: boolean }[] = [
+const PAY_METHODS: { value: PayMethod; icon: typeof Wallet }[] = [
   { value: "instapay", icon: LinkIcon },
   { value: "e_wallet", icon: Wallet },
 ];
 
-/**
- * Share-payment step used right after a game is created (or when joining a
- * game that requires a per-player payment). The member pays with InstaPay/an e-wallet
- * and uploads a receipt for review.
- */
+/** One amount, two transfer methods, and a private receipt for manual review. */
 export function GameSharePayment({
-  amount,
-  label,
-  submitting,
-  onPay,
-  note,
-  submitLabel,
+  amount, label, submitting, onPay, note, submitLabel, secondaryAction,
 }: {
   amount: number;
   label: string;
   submitting: boolean;
-  onPay: (payMethod: "instapay" | "e_wallet", payReceiptUrl: string) => void;
+  onPay: (payMethod: PayMethod, payReceiptUrl: string) => void;
   note?: string;
   submitLabel?: string;
   cardTarget?: CardPaymentTarget;
+  secondaryAction?: { label: string; onClick: () => void };
 }) {
   const { t, lang } = useI18n();
-  const cloudflare=useCloudflareApplication();
+  const ar = lang === "ar";
+  const cloudflare = useCloudflareApplication();
+  const receiptInputId = useId();
+  const receiptStatusId = useId();
   const [payMethod, setPayMethod] = useState<PayMethod | null>(null);
   const [receiptUrl, setReceiptUrl] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const [receiptName, setReceiptName] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [progress, setProgress] = useState<ReceiptUploadProgress | null>(null);
+  const [uploadFailed, setUploadFailed] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const [copyFallback, setCopyFallback] = useState(false);
+  const uploading = progress !== null;
+  const busy = uploading || submitting;
+  const amountLabel = new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-EG", {
+    style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 2,
+  }).format(amount);
+
+  const uploadReceipt = async (file: File) => {
+    if (busy) return;
+    setSelectedFile(file);
+    setUploadFailed(false);
+    setProgress({ phase: "preparing" });
+    try {
+      let key: string;
+      if (cloudflare) {
+        key = await uploadNativeMatchReceipt(file, "/api/cloudflare/account/match-receipt", setProgress);
+      } else {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error("not signed in");
+        const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+        key = `${user.id}/${Date.now()}.${ext}`;
+        setProgress({ phase: "uploading" });
+        const { error } = await supabase.storage.from("game-fee-receipts").upload(key, file, {
+          cacheControl: "3600", contentType: file.type,
+        });
+        if (error) throw error;
+      }
+      setReceiptUrl(key);
+      setReceiptName(file.name);
+      setSelectedFile(null);
+      toast.success(t("game_fee_receipt_ok"));
+    } catch {
+      // Retain the selected image for retry and any earlier uploaded receipt.
+      // A failed replacement never silently submits the previous receipt.
+      setUploadFailed(true);
+      toast.error(t("game_fee_receipt_fail"));
+    } finally {
+      setProgress(null);
+    }
+  };
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    void uploadReceipt(file);
-  };
-
-  const uploadReceipt = async (file: File) => {
-    setUploading(true);
-    try {
-      if(cloudflare){setReceiptUrl(await uploadNativeMatchReceipt(file));toast.success(t("game_fee_receipt_ok"));return;}
-      const supabase=createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("not signed in");
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const path = `${user.id}/${Date.now()}.${ext}`;
-      const { error } = await supabase.storage
-        .from("game-fee-receipts")
-        .upload(path, file, { cacheControl: "3600", contentType: file.type });
-      if (error) throw error;
-      setReceiptUrl(path);
-      toast.success(t("game_fee_receipt_ok"));
-    } catch {
-      toast.error(t("game_fee_receipt_fail"));
-    } finally {
-      setUploading(false);
-    }
+    e.target.value = "";
+    if (file) void uploadReceipt(file);
   };
 
   const copy = async (key: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
+      setCopyFallback(false);
       setCopied(key);
-      setTimeout(() => setCopied(null), 1500);
+      setTimeout(() => setCopied(current => current === key ? null : current), 1500);
     } catch {
-      /* ignore */
+      setCopyFallback(true);
+      toast.error(ar ? "انسخ بيانات التحويل من الحقل." : "Copy the transfer details from the field.");
     }
   };
 
-  const busy = uploading || submitting;
-  const amountLabel = new Intl.NumberFormat(lang==="ar"?"ar-EG-u-nu-latn":"en-EG",{style:"currency",currency:"EGP",minimumFractionDigits:0,maximumFractionDigits:2}).format(amount);
+  const progressLabel = progress?.phase === "preparing" ? (ar ? "جاري تجهيز الصورة…" : "Preparing image…")
+    : progress?.phase === "processing" ? (ar ? "جاري حفظ الإيصال…" : "Saving receipt…")
+    : ar ? "جاري رفع الإيصال…" : "Uploading receipt…";
+  const ready = !!payMethod && !!receiptUrl && !busy && !uploadFailed;
+  const reviewLabel = submitLabel?.replace("{amount}", amountLabel) ?? (ar ? "إرسال الإيصال للمراجعة" : "Submit receipt for review");
+  const copyLabel = copied === payMethod ? t("checkout_copied") : t("checkout_copy");
 
   return (
-    <div className="space-y-4">
-      <p className="rounded-lg bg-primary/5 p-3 text-xs text-muted-foreground">
-        {note ?? t("game_fee_desc").replace("{amount}", amountLabel)}
-      </p>
-
-      <p className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs font-bold text-foreground">
-        {t("game_fee_refund_note")}
-      </p>
-
-      <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
-        <p className="min-w-0 truncate text-xs text-muted-foreground">{label}</p>
-        <span className="shrink-0 text-lg font-extrabold text-primary">
-          {amountLabel}
-        </span>
+    <div className="min-w-0 space-y-3.5">
+      <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-secondary/15 bg-muted/40 px-4 py-3">
+        <p className="min-w-0 text-sm font-medium text-muted-foreground">{label}</p>
+        <span className="shrink-0 text-2xl font-extrabold tabular-nums leading-none text-foreground">{amountLabel}</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        {PAY_METHODS.map(({ value, icon: Icon, disabled }) => {
-          const selected = payMethod === value;
-          return (
-            <button
-              key={value}
-              type="button"
-              disabled={disabled}
-              onClick={() => setPayMethod(value)}
-              className={`flex flex-col items-center gap-1.5 rounded-lg border-2 px-2 py-3 text-center transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
-                selected ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
-              }`}
-            >
-              <Icon className="h-4 w-4 text-primary" />
-              <span className="text-xs font-medium">{t(`game_fee_method_${value}`)}</span>
-              {disabled && (
-                <span className="text-[9px] text-muted-foreground">{t("game_fee_kashier_soon")}</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      {note && <p className="text-sm leading-snug text-muted-foreground">{note}</p>}
 
-      {payMethod === "instapay" && (
-        <div className="space-y-2 rounded-lg bg-muted/50 p-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-muted-foreground">{t("checkout_instapay_link")}</p>
-            <p className="break-all text-sm font-medium leading-relaxed text-primary">{INSTAPAY_LINK}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" asChild className="flex-1">
-              <a href={INSTAPAY_LINK} target="_blank" rel="noopener noreferrer">
-                <LinkIcon className="h-3.5 w-3.5" />
-                {t("checkout_open_link")}
+      <div className="space-y-2">
+        <p className="text-sm font-semibold text-foreground">{ar ? "طريقة الدفع" : "Payment method"}</p>
+        <div role="group" aria-label={ar ? "طريقة الدفع" : "Payment method"} className="grid grid-cols-2 gap-2">
+          {PAY_METHODS.map(({ value, icon: Icon }) => {
+            const selected = payMethod === value;
+            return (
+              <button key={value} type="button" aria-pressed={selected} disabled={busy}
+                onClick={() => {setPayMethod(value);setCopied(null);setCopyFallback(false);}}
+                className={cn("relative flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60",
+                  selected ? "border-secondary bg-accent/70 text-foreground ring-1 ring-secondary/20" : "border-border bg-card text-muted-foreground hover:border-secondary/50")}>
+                <Icon aria-hidden className="size-4 shrink-0 text-secondary" />
+                <span className="min-w-0">{t(`game_fee_method_${value}`)}</span>
+                {selected && <Check aria-hidden className="size-3.5 shrink-0 text-secondary" />}
+              </button>
+            );
+          })}
+        </div>
+        {payMethod === "instapay" && (
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/50 p-2">
+            <Button asChild variant="outline" className="min-h-11 min-w-0 whitespace-normal px-2 text-base">
+              <a href={INSTAPAY_LINK} target="_blank" rel="noopener noreferrer" aria-label={ar ? "فتح إنستاباي للتحويل" : "Open InstaPay to make the transfer"}>
+                {ar ? "افتح إنستاباي" : "Open InstaPay"} <ArrowUpRight aria-hidden className="size-4 shrink-0" />
               </a>
             </Button>
-            <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={() => copy("instapay", INSTAPAY_LINK)}>
-              {copied === "instapay" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {t("checkout_copy")}
+            <Button type="button" variant="ghost" className="min-h-11 gap-1 px-2 text-base" onClick={() => void copy("instapay", INSTAPAY_LINK)} aria-label={ar ? "نسخ رابط إنستاباي" : "Copy InstaPay link"}>
+              {copied === "instapay" ? <Check aria-hidden /> : <Copy aria-hidden />} {copyLabel}
             </Button>
+            {copyFallback && <input className="col-span-2 min-w-0 rounded border bg-card p-2 text-sm" dir="ltr" readOnly aria-label={t("checkout_instapay_link")} value={INSTAPAY_LINK} onFocus={e=>e.target.select()} />}
           </div>
-        </div>
-      )}
-      {payMethod === "e_wallet" && (
-        <div className="space-y-2 rounded-lg bg-muted/50 p-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-muted-foreground">{t("checkout_e_wallet_number")}</p>
-            <p className="break-all text-lg font-extrabold text-primary" dir="ltr">
-              {E_WALLET_NUMBER}
-            </p>
+        )}
+        {payMethod === "e_wallet" && (
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 p-2">
+            <div className="min-w-0 flex-1 ps-1">
+              <p className="text-sm text-muted-foreground">{t("checkout_e_wallet_number")}</p>
+              <p className="text-base font-bold tabular-nums text-foreground" dir="ltr">{E_WALLET_NUMBER}</p>
+            </div>
+            <Button type="button" variant="ghost" className="min-h-11 gap-1 px-2 text-base" onClick={() => void copy("e_wallet", E_WALLET_NUMBER)} aria-label={ar ? "نسخ رقم المحفظة" : "Copy wallet number"}>
+              {copied === "e_wallet" ? <Check aria-hidden /> : <Copy aria-hidden />} {copyLabel}
+            </Button>
+            {copyFallback && <input className="w-full min-w-0 rounded border bg-card p-2 text-sm" dir="ltr" value={E_WALLET_NUMBER} readOnly aria-label={t("checkout_e_wallet_number")} onFocus={e=>e.target.select()} />}
           </div>
-          <Button variant="outline" size="sm" className="w-full gap-1" onClick={() => copy("ewallet", E_WALLET_NUMBER)}>
-            {copied === "ewallet" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {t("checkout_copy")}
-          </Button>
-        </div>
-      )}
+        )}
+      </div>
 
       {payMethod && (
         <div className="space-y-2">
-          <Label>{t("game_fee_receipt")}</Label>
-          <label
-            className={cn(
-              "flex h-10 w-full items-center justify-center gap-2 rounded-md border bg-card px-3 text-sm font-medium transition-colors",
-              uploading
-                ? "cursor-wait border-input text-muted-foreground"
-                : receiptUrl
-                  ? "cursor-default border-primary/30 bg-primary/5 text-success-ink"
-                  : "cursor-pointer border-border text-foreground hover:border-primary/40",
-            )}
-          >
-            {uploading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : receiptUrl ? (
-              <Check className="h-4 w-4" />
-            ) : (
-              <Upload className="h-4 w-4 text-primary" />
-            )}
-            {uploading
-              ? t("common_saving")
-              : receiptUrl
-                ? t("game_fee_receipt_ok")
-                : t("game_fee_receipt")}
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={handleFile}
-              disabled={uploading}
-            />
+          <p className="text-sm font-semibold text-foreground">{ar ? "إيصال التحويل" : "Transfer receipt"} <span className="font-normal text-muted-foreground">· {ar ? "مطلوب" : "Required"}</span></p>
+          <label htmlFor={receiptInputId} className={cn(
+            "relative flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-xl border border-dashed bg-card px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
+            uploading ? "cursor-wait border-secondary/40" : uploadFailed ? "border-destructive/80" : receiptUrl ? "border-secondary/35 bg-accent/50" : "border-border hover:border-secondary/60",
+            submitting && "pointer-events-none opacity-60",
+          )}>
+            {uploading ? <Loader2 aria-hidden className="size-5 shrink-0 animate-spin text-secondary motion-reduce:animate-none" />
+              : receiptUrl&&!uploadFailed ? <Check aria-hidden className="size-5 shrink-0 text-success-ink" />
+              : <Upload aria-hidden className="size-5 shrink-0 text-secondary" />}
+            <span className="min-w-0 flex-1 text-base font-semibold">
+              {uploading ? progressLabel : uploadFailed ? (ar ? "اختار صورة تانية" : "Choose another image") : receiptUrl ? t("game_fee_receipt_ok") : (ar ? "اضغط لاختيار صورة التحويل" : "Choose transfer screenshot")}
+              {receiptUrl&&!uploadFailed&&!uploading && <span className="block truncate text-sm font-normal text-muted-foreground" title={receiptName}>{receiptName}</span>}
+            </span>
+            {receiptUrl&&!uploadFailed&&!uploading && <span className="shrink-0 text-base font-semibold text-secondary">{ar ? "تغيير" : "Replace"}</span>}
+            <input id={receiptInputId} type="file" accept="image/*" className="sr-only" onChange={handleFile}
+              disabled={busy} aria-label={ar ? "اختيار صورة إيصال التحويل" : "Choose transfer receipt image"} aria-describedby={receiptStatusId} />
           </label>
-          <p className="text-xs text-muted-foreground">{t("game_fee_receipt_hint")}</p>
+          {uploading && <div className="space-y-1" aria-live="polite">
+            <progress className="h-1.5 w-full accent-secondary" max={100} value={progress.phase === "uploading" ? progress.percent : progress.phase === "processing" ? 100 : undefined}
+              aria-label={progressLabel} />
+            {progress.phase === "uploading" && progress.percent !== undefined && <p className="text-end text-sm tabular-nums text-muted-foreground">{progress.percent}%</p>}
+          </div>}
+          <div id={receiptStatusId} role={uploadFailed ? "alert" : "status"} className={uploadFailed ? "text-sm text-destructive" : "sr-only"}>
+            {uploadFailed ? (ar ? "الصورة ما اترفعتش. جرّب رفعها تاني من غير ما تعيد التحويل." : "Upload failed. Retry the image without sending another transfer.") : uploading ? progressLabel : receiptUrl ? t("game_fee_receipt_ok") : ""}
+          </div>
+          {uploadFailed && <div className="flex flex-wrap items-center gap-2">
+            {selectedFile && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void uploadReceipt(selectedFile)}><RotateCw aria-hidden />{ar ? "إعادة الرفع" : "Retry upload"}</Button>}
+            {receiptUrl && <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={()=>{setUploadFailed(false);setSelectedFile(null);}}>{ar ? "استخدم الإيصال السابق" : "Use previous receipt"}</Button>}
+          </div>}
         </div>
       )}
 
-      <Button
-        type="button"
-        className="w-full"
-        disabled={!payMethod || !receiptUrl || busy}
-        onClick={() => {
-          if (payMethod && receiptUrl) {
-            onPay(payMethod, receiptUrl);
-          }
-        }}
-      >
-        {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-        {submitting ? t("common_saving") : (submitLabel ?? t("game_fee_pay")).replace("{amount}", amountLabel)}
-      </Button>
+      <div className="flex items-start gap-2 text-sm leading-snug text-muted-foreground">
+        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-secondary" />
+        <p>{ar ? "لو حجز الملعب ما اكتملش، هنرد المبلغ في نفس اليوم بنفس طريقة الدفع." : "If the court booking isn't completed, your payment is refunded the same day via the original method."}</p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+        <Button type="button" className="min-h-11 flex-1 whitespace-normal px-3 text-base font-semibold" disabled={!ready}
+          onClick={() => { if (payMethod && receiptUrl && ready) onPay(payMethod, receiptUrl); }}>
+          {submitting ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : <Check aria-hidden className="size-4" />}
+          {submitting ? (ar ? "جاري إرسال الإيصال…" : "Submitting receipt…") : reviewLabel}
+        </Button>
+        {secondaryAction && <Button type="button" variant="ghost" className="min-h-11 shrink-0 px-2 text-base text-muted-foreground" disabled={busy} onClick={secondaryAction.onClick}>{secondaryAction.label}</Button>}
+      </div>
     </div>
   );
 }
