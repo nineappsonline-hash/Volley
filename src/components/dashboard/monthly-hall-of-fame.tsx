@@ -1,4 +1,5 @@
 "use client";
+
 import { useI18n } from "@/lib/i18n";
 import { useCloudflareApplication, applicationRequest } from "@/lib/cloudflare/application-client";
 import { useQuery } from "@tanstack/react-query";
@@ -10,24 +11,63 @@ type Leader={rank:number;name:string;matches:number;avatar_url:string|null;avata
 type Board={month:string;leaders:Leader[]};
 type Hall={previous:Board;current:Board;daysRemaining:number};
 const monthName=(month:string,ar:boolean)=>new Intl.DateTimeFormat(ar?"ar-EG":"en-US",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(month+"-01T12:00:00Z"));
+
+function PlayerFace({player,large=false}:{player:Leader;large?:boolean}){
+ return <ProfileAvatar name={player.name} url={player.avatar_url} avatarId={player.avatar_id} className={large?styles.portrait:styles.avatar} fallbackClassName={styles.avatarFallback}/>;
+}
+function MatchCount({count,ar}:{count:number;ar:boolean}){
+ return <span className={styles.count}><strong>{count}</strong><small>{ar?"ماتش":count===1?"match":"matches"}</small></span>;
+}
+function Podium({board,ar}:{board:Board;ar:boolean}){
+ if(!board.leaders.length)return <p className={styles.empty}>{ar?"مفيش مشاركات مؤهلة الشهر ده.":"No eligible matches this month."}</p>;
+ const clearWinner=board.leaders[1]?.rank!==1;
+ return <ol className={styles.podium} data-sole-winner={clearWinner} aria-label={ar?"أبطال الشهر":"Monthly champions"}>
+  {board.leaders.map((p,i)=><li className={styles.podiumPlace} data-slot={i+1} data-rank={p.rank} key={i}>
+   <div className={styles.person}>
+    <div className={styles.portraitRing}><PlayerFace player={p} large/></div>
+    <strong className={styles.personName} dir="auto">{p.name}</strong>
+    <MatchCount count={p.matches} ar={ar}/>
+   </div>
+   <div className={styles.plinth}><span dir="ltr" aria-label={(ar?"المركز ":"Rank ")+p.rank}>{String(p.rank).padStart(2,"0")}</span></div>
+  </li>)}
+ </ol>;
+}
+function Leaderboard({board,ar}:{board:Board;ar:boolean}){
+ if(!board.leaders.length)return <p className={styles.empty}>{ar?"الترتيب هيظهر بعد أول ماتش مؤكد يخلص.":"The leaderboard starts after the first confirmed match ends."}</p>;
+ return <ol className={styles.leaderboard} aria-label={ar?"ترتيب الشهر الحالي":"Current month rankings"}>
+  {board.leaders.map((p,i)=><li className={styles.row} data-rank={p.rank} key={i}>
+   <span className={styles.rank} dir="ltr" aria-label={(ar?"المركز ":"Rank ")+p.rank}>{String(p.rank).padStart(2,"0")}</span>
+   <PlayerFace player={p}/>
+   <span className={styles.rowName} dir="auto">{p.name}</span>
+   <MatchCount count={p.matches} ar={ar}/>
+  </li>)}
+ </ol>;
+}
+
 export function MonthlyHallOfFame(){
  const native=useCloudflareApplication(),{lang}=useI18n(),ar=lang==="ar";
  const query=useQuery({queryKey:["monthly-hall-of-fame"],queryFn:()=>applicationRequest<Hall>("/api/cloudflare/catalog/monthly-leaders"),enabled:native,staleTime:60000,refetchInterval:60000,refetchOnWindowFocus:true,retry:1});
  if(!native||!query.data)return null;
  const {previous,current,daysRemaining}=query.data;
  const januaryChallenge=current.month==="2027-01";
- const qty=(n:number)=>ar?n===1?"ماتش واحد":n===2?"ماتشين":n>=3&&n<=10?n+" ماتشات":n+" ماتش":n+" "+(n===1?"match":"matches");
- const list=(board:Board,champions:boolean)=><ol className={styles.list} aria-label={ar?"ترتيب اللاعبين":"Player rankings"}>{board.leaders.map((p,i)=><li className={styles.entry} key={i} data-first={p.rank===1}>
-   <span className={styles.rank} aria-label={(ar?"المركز ":"Rank ")+p.rank}>{String(p.rank).padStart(2,"0")}</span>
-   <ProfileAvatar name={p.name} url={p.avatar_url} avatarId={p.avatar_id} className={styles.avatar} fallbackClassName={styles.avatarFallback}/>
-   <span className={styles.name} dir="auto">{p.name}</span>
-   <span className={styles.score}><strong>{p.matches}</strong><small>{ar?"ماتش":"matches"}</small><span className="sr-only">{qty(p.matches)}</span></span>
-  </li>)}{!board.leaders.length&&<li className={styles.empty}>{champions?(ar?"مفيش مشاركات مؤهلة الشهر ده.":"No eligible appearances this month."):(ar?"السباق لسه في أوله. أول ماتش مؤكد يخلص هيظهر هنا.":"The race is on. Leaders appear after the first confirmed match ends.")}</li>}</ol>;
- return <section className={styles.shell} dir={ar?"rtl":"ltr"} aria-labelledby="playza-hall-title">
-  <div className={styles.heading}><div><span className={styles.kicker}>PLAYZA / HALL OF FAME</span><h2 id="playza-hall-title">{ar?"أبطال Playza":"Hall of Fame"}</h2><p>{ar?"كل ماتش بيفرق. خلّي اسمك في الصدارة.":"Every match counts. Make your mark."}</p></div><span className={styles.emblem} aria-hidden="true">✦</span></div>
+ return <section className={styles.section} dir={ar?"rtl":"ltr"} aria-labelledby="playza-hall-title">
+  <header className={styles.heading}>
+   <h2 id="playza-hall-title">{ar?<><span className={styles.accent}>أبطال</span> Playza</>:<>Hall of <span className={styles.accent}>Fame</span></>}</h2>
+   <p>{ar?"أكتر اللاعبين مشاركة في الماتشات":"Most active players"}</p>
+  </header>
   <div className={styles.boards}>
-   <article className={styles.previous}><div className={styles.boardHead}><div><span className={styles.label}>{ar?"أبطال الشهر اللي فات":"LAST MONTH’S CHAMPIONS"}</span><h3>{monthName(previous.month,ar)}</h3></div><span className={styles.medal}>TOP 3</span></div>{list(previous,true)}{previous.month==="2026-12"&&januaryChallenge&&<p className={styles.honorOnly}>{ar?"ديسمبر للتكريم فقط · الجوائز تبدأ من يناير":"December is honorary only · rewards start in January"}</p>}</article>
-   <article className={styles.current}><div className={styles.boardHead}><div><span className={styles.live}><i aria-hidden="true"/>{ar?"السباق الحالي":"LIVE LEADERBOARD"}</span><h3>{monthName(current.month,ar)}</h3></div><span className={styles.days}><b>{daysRemaining}</b><small>{ar?"يوم متبقي":"days left"}</small></span></div>{januaryChallenge&&<div className={styles.prize}><div className={styles.prizeIcon}><Shirt aria-hidden="true" strokeWidth={1.5}/></div><div><span className={styles.prizeKicker}>{ar?"تحدي يناير 2027 · أول شهر للجوائز":"JANUARY 2027 CHALLENGE · REWARDS START HERE"}</span><strong>{ar?"تيشيرت Playza لكل لاعب من التوب 3":"A Playza T-shirt for each of January’s Top 3"}</strong><p>{ar?"شارك في أكبر عدد من الماتشات المؤكدة. في حالة التعادل، الإدارة تحدد الفائزين بعد المراجعة.":"Join as many confirmed matches as you can. Ties are reviewed by the admin before awarding prizes."}</p></div></div>}{list(current,false)}</article>
-  </div><p className={styles.note}>{ar?"الترتيب حسب المشاركات المؤكدة في الماتشات العامة اللي انتهت، مش بالحضور المسجل فعليًا.":"Ranked by confirmed participation in ended public matches, not physical check-ins."}</p>
+   <article className={styles.champions}>
+    <div className={styles.panelHead}><div><span className={styles.label}>{ar?"أبطال الشهر اللي فات":"Last month’s champions"}</span><h3>{monthName(previous.month,ar)}</h3></div><span className={styles.trophy} aria-hidden="true"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4h10v7a5 5 0 0 1-10 0V4Zm0 2H4v2a5 5 0 0 0 5 5m10-7h5v2a5 5 0 0 1-5 5M14 16v6m-5 2h10m-8-2h6"/></svg></span></div>
+    <Podium board={previous} ar={ar}/>
+    {previous.month==="2026-12"&&januaryChallenge&&<p className={styles.honorOnly}>{ar?"ديسمبر للتكريم فقط. الجوائز تبدأ في يناير.":"December is honorary. Rewards start in January."}</p>}
+   </article>
+   <article className={styles.current}>
+    <div className={styles.panelHead}><div><span className={styles.label}><i className={styles.liveDot} aria-hidden="true"/>{ar?"الترتيب الحالي":"Live leaderboard"}</span><h3>{monthName(current.month,ar)}</h3></div><div className={styles.countdown}><b>{daysRemaining}</b><span>{ar?"يوم متبقي":daysRemaining===1?"day left":"days left"}</span></div></div>
+    {januaryChallenge&&<div className={styles.prize}><span className={styles.prizeIcon}><Shirt strokeWidth={1.65} aria-hidden="true"/></span><div><strong>{ar?"تيشيرت Playza لأفضل 3 لاعبين":"Playza T-shirt for each of the Top 3"}</strong><span>{ar?"الجوائز بداية من يناير 2027":"Rewards start January 2027"}</span></div></div>}
+    <Leaderboard board={current} ar={ar}/>
+    {januaryChallenge&&<p className={styles.tie}>{ar?"في حالة التعادل، الإدارة تحدد الفائزين بعد المراجعة.":"Ties are reviewed by the admin before awarding prizes."}</p>}
+   </article>
+  </div>
+  <p className={styles.note}>{ar?"الترتيب بيحسب المشاركات المؤكدة بعد انتهاء الماتشات العامة، مش تسجيل حضور فعلي.":"Rankings count confirmed entries after public matches end, not physical check-ins."}</p>
  </section>;
 }
