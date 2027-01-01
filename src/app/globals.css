@@ -962,3 +962,109 @@ html:not(.dark) body:has([data-academy-directory]) header[data-playza-member-hea
 @media(max-width:640px){
   .arena-player,main[data-kind],[data-academy-directory]{background-size:240px 180px,100% 100%}
 }
+
+
+/* ── Playza optical surfaces ──────────────────────────────────────
+   Glass is applied to surfaces, never to the text or media themselves.
+   Forms and status colors retain their existing semantic contrast. */
+:root {
+  --pz-frost:linear-gradient(150deg,#f9fdfb 0%,#eef7f4 100%);
+  --pz-frost-control:linear-gradient(150deg,#ffffff,#edf7f3);
+  --pz-frost-forest:linear-gradient(150deg,#1c6053 0%,#0b4237 48%,#073b32 100%);
+  --pz-frost-raised:linear-gradient(143deg,#276c5d,#11483b 62%,#0c4036);
+  --pz-frost-chrome:linear-gradient(115deg,#063d34,#00241e 78%);
+  --pz-frost-edge:#b5d1c7;
+  --pz-frost-forest-edge:#518d80;
+  --pz-frost-light-reflection:inset 0 1px 0 #fff, inset 1px 0 0 #ffffff66, 0 12px 30px -20px #004b4040, 0 2px 7px #07594c10;
+  --pz-frost-forest-reflection:inset 0 1px 0 #e6fff13b, inset 1px 0 0 #c1f6e324, 0 16px 35px -22px #001d18dd, 0 3px 10px #001f192d;
+  --pz-frost-shadow:var(--pz-frost-light-reflection);
+  --pz-frost-blur:none;
+  --pz-frost-chrome-blur:none;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  :root {
+    --pz-frost:linear-gradient(150deg,rgb(255 255 255 / .92),rgb(237 248 243 / .83));
+    --pz-frost-control:linear-gradient(155deg,rgb(255 255 255 / .94),rgb(238 247 243 / .84));
+    --pz-frost-forest:linear-gradient(150deg,rgb(43 123 104 / .72),rgb(7 61 51 / .88) 55%,rgb(4 47 39 / .91));
+    --pz-frost-raised:linear-gradient(145deg,rgb(53 136 115 / .54),rgb(10 77 62 / .77) 57%,rgb(7 59 47 / .83));
+    --pz-frost-chrome:linear-gradient(112deg,rgb(7 62 52 / .91),rgb(0 35 29 / .92) 78%);
+    --pz-frost-blur:blur(10px) saturate(125%);
+    --pz-frost-chrome-blur:blur(22px) saturate(128%);
+  }
+}
+html.dark, .arena-player, .arena-auth, main[data-kind], [data-academy-directory], body:has(.playza-super-admin) {
+  --pz-frost:var(--pz-frost-forest);
+  --pz-frost-control:var(--pz-frost-raised);
+  --pz-frost-edge:var(--pz-frost-forest-edge);
+  --pz-frost-shadow:var(--pz-frost-forest-reflection);
+}
+/* More light behind the glass, preserving the existing sports-court pattern. */
+.arena-player, main[data-kind], [data-academy-directory] {
+  background-image:var(--pz-court-texture),radial-gradient(ellipse at 8% 2%,#337f6b56,transparent 44%),radial-gradient(ellipse at 93% 33%,#166f5c5c,transparent 45%),linear-gradient(110deg,#004b40,#003c33);
+  background-repeat:repeat,no-repeat,no-repeat,no-repeat;
+  background-size:320px 240px,100% 100%,100% 100%,100% 100%;
+}
+@media(max-width:640px){.arena-player, main[data-kind], [data-academy-directory]{background-size:240px 180px,100% 100%,100% 100%,100% 100%}}
+/* Shared cards, sheets, filters, popovers and dashboard panels. */
+html body :is(div,section,article,aside,form,fieldset,ul).bg-card:not(.bg-primary):not(.bg-destructive):not(.bg-success),
+html body :is(.bg-popover,[role="dialog"].bg-card,[role="alertdialog"].bg-card),
+html body .playza-super-admin main :is(.sa-directory,.sa-tabs,.sa-metrics>a,.sa-directory a:not(:first-child)) {
+  background:var(--pz-frost);
+  border-color:var(--pz-frost-edge);
+  box-shadow:var(--pz-frost-shadow);
+}
+html body :is(div,section,article,aside,form).bg-card:not(.bg-card .bg-card),
+html body :is([role="dialog"],[role="alertdialog"],[role="menu"].bg-popover,[role="listbox"].bg-popover){
+  -webkit-backdrop-filter:var(--pz-frost-blur);
+  backdrop-filter:var(--pz-frost-blur);
+}
+/* Small fields and buttons use a tinted glass surface without extra blur layers. */
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),textarea,select,[role="combobox"]).bg-card,
+html body :is(button,a).bg-card:not(.bg-primary):not(.bg-destructive):not(.bg-success) {
+  background:var(--pz-frost-control);
+  border-color:var(--pz-frost-edge);
+  box-shadow:inset 0 1px 0 #ffffff22;
+}
+html body :is(button,a).bg-primary:not(:disabled) {
+  background-image:linear-gradient(170deg,#ffffff40 0%,#ffffff12 40%,#3262350b 90%);
+  box-shadow:inset 0 1px 0 #ffffff88,0 5px 13px -6px #002d265c;
+}
+html body :is(button,a).bg-destructive:not(:disabled),
+html body :is(button,a).bg-success:not(:disabled) {
+  background-image:linear-gradient(160deg,#ffffff20,transparent 62%);
+  box-shadow:inset 0 1px 0 #ffffff2a;
+}
+html body :is([role="dialog"],[role="alertdialog"],[role="menu"].bg-popover,[role="listbox"].bg-popover) {
+  box-shadow:var(--pz-frost-shadow),0 24px 54px -12px #001f1955;
+}
+/* Keep the existing dark brand chrome; let the moving content be visible behind it. */
+html body header[data-playza-member-header],
+html:not(.dark) body:has([data-academy-directory]) header[data-playza-member-header].pwa-pad-top,
+html body :is([data-member-navigation], [data-playza-footer]) {
+  background:var(--pz-frost-chrome)!important;
+  border-color:var(--pz-frost-forest-edge)!important;
+  box-shadow:inset 0 1px 0 #ffffff25,0 2px 20px #001f192e!important;
+  -webkit-backdrop-filter:var(--pz-frost-chrome-blur)!important;
+  backdrop-filter:var(--pz-frost-chrome-blur)!important;
+}
+html body:has(.playza-super-admin) :is(.playza-navigation,.playza-super-admin>aside) {
+  background:var(--pz-frost-chrome);
+  box-shadow:inset -1px 0 0 #ffffff16;
+}
+html body [data-game-overview] {
+  border-color:var(--pz-frost-forest-edge);
+  box-shadow:var(--pz-frost-forest-reflection);
+}
+@media(prefers-reduced-transparency:reduce){
+  :root{
+    --pz-frost:linear-gradient(150deg,#f9fdfb,#eef7f4);
+    --pz-frost-control:linear-gradient(155deg,#fff,#edf7f3);
+    --pz-frost-forest:linear-gradient(150deg,#1c6053,#073b32);
+    --pz-frost-raised:linear-gradient(145deg,#276c5d,#0c4036);
+    --pz-frost-chrome:linear-gradient(112deg,#063d34,#00241e);
+    --pz-frost-blur:none;--pz-frost-chrome-blur:none;
+  }
+  html.dark,.arena-player,.arena-auth,main[data-kind],[data-academy-directory],body:has(.playza-super-admin){--pz-frost:var(--pz-frost-forest);--pz-frost-control:var(--pz-frost-raised)}
+}
+@media(max-width:767px){:root{--pz-frost-blur:blur(6px);--pz-frost-chrome-blur:blur(14px)}}
+@media(max-width:767px) and (prefers-reduced-transparency:reduce){:root{--pz-frost-blur:none;--pz-frost-chrome-blur:none}}

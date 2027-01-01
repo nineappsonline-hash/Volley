@@ -54,3 +54,7 @@
 .report{display:inline-flex;min-height:38px;align-items:center;justify-content:center;gap:8px;padding:8px 16px;border-radius:10px;border:1px solid #60a596;background:#004b40;color:#fff!important;font-size:13px;font-weight:800;text-decoration:none}
 .report:hover{background:#06574a}
 .report:focus-visible{outline:2px solid #e4e526;outline-offset:2px}
+
+/* Playza frosted surface treatment */
+.panel{background:var(--pz-frost-forest);border-color:var(--pz-frost-forest-edge);box-shadow:var(--pz-frost-forest-reflection);-webkit-backdrop-filter:var(--pz-frost-blur);backdrop-filter:var(--pz-frost-blur);}
+.panel :global(section){background:var(--pz-frost-raised)!important;border-color:var(--pz-frost-forest-edge)!important}.panel :global(section li){background:var(--pz-frost-raised)!important;border-color:var(--pz-frost-forest-edge)!important}
