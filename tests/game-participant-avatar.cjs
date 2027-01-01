@@ -75,6 +75,7 @@ const component = load(read("src/components/games/game-participant-names.tsx"), 
   "@/lib/i18n": {useI18n:()=>({lang:"en"})},
   "@/components/shared/query-state": {QueryState:({children})=>children},
   "@/lib/utils": {cn:(...x)=>x.filter(Boolean).join(" ")},
+  "./player-skill-ratings": {SkillRatingBadge:({rating})=>rating?React.createElement("span",{"data-skill-level":rating.level,"data-skill-count":rating.count}):null},
   "./game-participant-names.module.css": {default:new Proxy({},{get:(_,key)=>String(key)})},
   "@/components/shared/profile-avatar": {ProfileAvatar:({name,url,avatarId})=>React.createElement("span",{"data-name":name,"data-avatar-url":url??"","data-avatar-id":avatarId??""})},
 });
@@ -84,6 +85,8 @@ const component = load(read("src/components/games/game-participant-names.tsx"), 
   assert.ok(!("member_id" in roster[0]));
   let markup=renderToStaticMarkup(React.createElement(component.GameParticipantNames,{participants:roster,defaultOpen:true,premium:true}));
   assert.match(markup,/data-name="Player" data-avatar-url="" data-avatar-id="char-02"/);
+  const ratedMarkup=renderToStaticMarkup(React.createElement(component.GameParticipantNames,{participants:[{...roster[0],skill_rating:{level:4,count:2}},roster[1]],defaultOpen:true,premium:true}));
+  assert.match(ratedMarkup,/data-skill-level="4" data-skill-count="2"/);
   current={...current,avatar_id:"char-09",avatar_url:"account-id/replacement.jpg"};
   roster=await publicApi.getPublicGameParticipantNames(publicGameId);
   markup=renderToStaticMarkup(React.createElement(component.GameParticipantNames,{participants:roster,defaultOpen:true,premium:true}));
