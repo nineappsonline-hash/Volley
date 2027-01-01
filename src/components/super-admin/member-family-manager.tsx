@@ -1,6 +1,6 @@
 "use client";
-import { NativePhaseNotice } from "@/components/shared/native-phase-notice";
 import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
+import {familyRequest} from "@/lib/cloudflare/family-client";
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,14 +59,15 @@ function ChildRow({ child, academies, busy, onSave }: {
   </form>;
 }
 
-export function MemberFamilyManager(props:{memberId:string;academies:{id:string;name:string}[]}){const native=useCloudflareApplication();return native?<NativePhaseNotice feature="family"/>:<LegacyMemberFamilyManager {...props}/>;}
-function LegacyMemberFamilyManager({ memberId, academies }: { memberId: string; academies: { id: string; name: string }[] }) {
+export function MemberFamilyManager({ memberId, academies }: { memberId: string; academies: { id: string; name: string }[] }) {
+  const native=useCloudflareApplication();
   const { lang } = useI18n();
   const ar = lang === "ar";
   const cache = useQueryClient();
   const [newChild, setNewChild] = useState<Child>({ ...blank });
   const [busy, setBusy] = useState(false);
   const query = useQuery({ queryKey: ["admin-family", memberId], queryFn: async () => {
+    if(native)return familyRequest<{parent:{is_parent:boolean;guardian_id:string|null;role:string;email:string|null};children:(Child&{id:string})[]}>({action:"admin-list",parentId:memberId});
     const db = createClient();
     const [parent, children] = await Promise.all([
       db.from("profiles").select("is_parent,guardian_id,role,email").eq("id", memberId).single(),
@@ -80,8 +81,10 @@ function LegacyMemberFamilyManager({ memberId, academies }: { memberId: string; 
   const saveChild = async (draft: Child) => {
     setBusy(true);
     try {
-      const { error } = await createClient().rpc("admin_save_family_child", { p_parent_id: memberId, p_child_id: draft.id ?? null, p_details: draft });
-      if (error) throw error;
+      if(native){
+        if(!draft.id&&!window.confirm(ar?"هل تم التحقق من موافقة ولي الأمر وأن العضو ليس لديه حساب دخول مستقل؟":"Have you verified the guardian’s consent and that the member has no independent login?"))return false;
+        await familyRequest({action:"admin-save",parentId:memberId,childId:draft.id??null,details:draft,confirmed:true,requestId:crypto.randomUUID()});
+      }else {const { error } = await createClient().rpc("admin_save_family_child", { p_parent_id: memberId, p_child_id: draft.id ?? null, p_details: draft });if(error)throw error;}
       await refresh();
       toast.success(ar ? "تم الحفظ" : "Saved");
       return true;
@@ -100,7 +103,7 @@ function LegacyMemberFamilyManager({ memberId, academies }: { memberId: string; 
   return <section className="space-y-4 rounded-xl border p-4"><h3 className="font-semibold">{ar ? "حساب ولي الأمر والأبناء" : "Parent account & children"}</h3>
     <QueryState queries={[query]}>{parent?.guardian_id ? <p className="text-sm">{ar ? "الحساب ده تابع لولي أمر. افتح حساب ولي الأمر لإدارة بيانات الأبناء." : "This is a child profile. Open the parent’s member details to manage the family."}</p> : parent?.role !== "member" || !parent?.email ? <p className="text-sm">{ar ? "إدارة الأسرة متاحة لحساب عضو لديه تسجيل دخول." : "Family management requires a member with a login account."}</p> : <>
       <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm font-medium">{isParent ? (ar ? "نوع الحساب: ولي أمر" : "Account type: Parent") : (ar ? "نوع الحساب: عضو" : "Account type: Member")}</p>
-        <Button type="button" variant="outline" disabled={busy || (!!isParent && children.length > 0)} onClick={() => act(() => createClient().rpc("admin_set_parent_account", { p_parent_id: memberId, p_enabled: !isParent }))}>{isParent ? (ar ? "تحويل إلى عضو" : "Change to member") : (ar ? "تحويل إلى ولي أمر" : "Change to parent")}</Button></div>
+        <Button type="button" variant="outline" disabled={busy || (!!isParent && children.length > 0)} onClick={() => act(() => native?familyRequest({action:"admin-set-parent",parentId:memberId,enabled:!isParent}).then(()=>({error:null})):createClient().rpc("admin_set_parent_account", { p_parent_id: memberId, p_enabled: !isParent }))}>{isParent ? (ar ? "تحويل إلى عضو" : "Change to member") : (ar ? "تحويل إلى ولي أمر" : "Change to parent")}</Button></div>
       <p className="text-xs text-muted-foreground">{ar ? "يحتفظ ولي الأمر بتسجيل دخوله. ملفات الأبناء تُدار من لوحة الأسرة بدون تسجيل دخول مستقل." : "The parent keeps their login. Children are managed through the family dashboard without separate logins."}</p>
 
       {children.map((child) => <ChildRow

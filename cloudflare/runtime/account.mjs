@@ -7,6 +7,8 @@ export function accountRole(account){
 export function profileJson(row,account){
  if(!row)return null;
  const result={...row,role:accountRole(account)};
+ // Expired time-limited Pro grants no longer appear active; keep stored grant and historical payment intact.
+ if(result.member_plan==='premium'&&Number.isFinite(Date.parse(result.premium_expires_at??''))&&Date.parse(result.premium_expires_at)<=Date.now())result.member_plan='free';
  for(const field of ['availability_days','interested_sports']){try{result[field]=typeof row[field]==='string'?JSON.parse(row[field]):row[field]??[];if(!Array.isArray(result[field]))result[field]=[];}catch{result[field]=[];}}
  for(const field of ['is_active','community_visible','notify_game_alerts','avatar_is_custom','is_parent'])if(field in result)result[field]=!!result[field];
  return result;

@@ -1,3 +1,4 @@
+import {academySetup,publicAcademyMembership} from './academy-registration.mjs';
 import {memberRenewals} from './member-renewals.mjs';
 import {academyWorkspace} from './academy-workspace.mjs';
 import {academySettings} from './academy-settings.mjs';
@@ -10,6 +11,8 @@ import {presentAcademyMedia} from './public-media.mjs';
 const rows=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
 export async function academyMember(db,bucket,session,input){
  const owner=session.account.id;
+ if(['join-public-academy','pending-academy-members','approve-academy-member'].includes(input.action))return publicAcademyMembership(db,session,input);
+ if(['complete-academy-setup','academy-setup-status'].includes(input.action))return academySetup(db,session,input);
  if(['renewal-list','renewal-plans','request-renewal'].includes(input.action))return memberRenewals(db,session,input);
  if(['access','workspace','cash-ledger','checkin','assign-branch','set-staff','member-details','save-lead','renewal-reminder','adjust-membership','resolve-renewal','reschedule-booking','import-roster'].includes(input.action))return academyWorkspace(db,session,input);
  if(['branches','venues','save-academy','create-branch','update-branch','delete-branch'].includes(input.action))return academySettings(db,session,input);

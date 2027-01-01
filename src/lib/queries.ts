@@ -2549,10 +2549,47 @@ export function useMyTournaments(memberId: string | null) {
   });
 }
 
-export function useTournaments() {
+function tournamentRequest<T>(data: Record<string, unknown>) {
+  return applicationRequest<T>("/api/cloudflare/tournaments-admin", { method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data) });
+}
+function useTournamentMutationRequest() {
+  const requests=useRef(new Map<string,string>());
+  return async <T,>(data:Record<string,unknown>):Promise<T> => {
+    const key=JSON.stringify(data);
+    let requestId=requests.current.get(key);
+    if(!requestId){requestId=crypto.randomUUID();requests.current.set(key,requestId);}
+    const result=await tournamentRequest<T>({...data,requestId});
+    requests.current.delete(key);
+    return result;
+  };
+}
+export function useTournamentRosterProfiles(tournamentId:string) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
-    queryKey: ["tournaments"],
+    queryKey:["tournament-roster-profiles",tournamentId,cloudflare],
+    enabled:!!tournamentId,
+    queryFn:async()=>{
+      if(cloudflare)return (await tournamentRequest<{profiles:Pick<Profile,"id"|"name"|"nickname"|"username">[]}>({action:"profiles",tournamentId})).profiles;
+      const {data,error}=await supabase().from("profiles").select("id,name,nickname,username").eq("is_active",true).order("name");
+      if(error)throw error;
+      return (data??[]) as Pick<Profile,"id"|"name"|"nickname"|"username">[];
+    },
+  });
+}
+export function useTournamentAcademyTeams() {
+ const cloudflare=useCloudflareApplication();
+ return useQuery({queryKey:["tournament-academy-teams",cloudflare],queryFn:async()=>{
+  if(cloudflare)return (await tournamentRequest<{teams:{id:string;name:string;academy_id:string|null}[]}>({action:"academy-teams"})).teams;
+  const {data,error}=await supabase().from("teams").select("id,name,academy_id").order("name");
+  if(error)throw error;return (data??[]) as {id:string;name:string;academy_id:string|null}[];
+ }});
+}
+export function useTournaments() {
+  const cloudflare=useCloudflareApplication();
+  return useQuery({
+    queryKey: ["tournaments",cloudflare],
     queryFn: async () => {
+      if(cloudflare)return (await tournamentRequest<{tournaments:TournamentWithMatches[]}>({action:"list"})).tournaments;
       const { data, error } = await supabase()
         .from("tournaments")
         .select(
@@ -2603,6 +2640,8 @@ export function useAllTournaments() {
 }
 
 export function useSaveTournament() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (tournament: Partial<Tournament> & { name: string; start_date: string }) => {
@@ -2621,6 +2660,7 @@ export function useSaveTournament() {
         status: tournament.status ?? "upcoming",
         format: tournament.format ?? null,
       };
+      if(cloudflare){await native({action:"save",id:tournament.id,data:payload});return;}
       const { error } = tournament.id
         ? await supabase().from("tournaments").update(payload).eq("id", tournament.id)
         : await supabase().from("tournaments").insert(payload);
@@ -2635,9 +2675,12 @@ export function useSaveTournament() {
 }
 
 export function useDeleteTournament() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if(cloudflare){await native({action:"delete",tournamentId:id});return;}
       const { error } = await supabase().from("tournaments").delete().eq("id", id);
       if (error) throw error;
     },
@@ -2650,6 +2693,8 @@ export function useDeleteTournament() {
 }
 
 export function useSaveMatch() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (match: Partial<TournamentMatch> & { tournament_id: string; round_name: string }) => {
@@ -2666,6 +2711,7 @@ export function useSaveMatch() {
         status: match.status ?? "scheduled",
         notes: match.notes ?? null,
       };
+      if(cloudflare){await native({action:"save-match",id:match.id,tournamentId:match.tournament_id,data:payload});return;}
       const { error } = match.id
         ? await supabase().from("tournament_matches").update(payload).eq("id", match.id)
         : await supabase().from("tournament_matches").insert(payload);
@@ -2678,9 +2724,12 @@ export function useSaveMatch() {
 }
 
 export function useDeleteMatch() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if(cloudflare){await native({action:"delete-match",matchId:id});return;}
       const { error } = await supabase().from("tournament_matches").delete().eq("id", id);
       if (error) throw error;
     },
@@ -2706,10 +2755,12 @@ function invalidateTournamentRunner(qc: ReturnType<typeof useQueryClient>, tourn
 
 /** Pool of members participating in a tournament. */
 export function useTournamentParticipants(tournamentId: string | null) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
-    queryKey: ["tournament-participants", tournamentId],
+    queryKey: ["tournament-participants", tournamentId,cloudflare],
     enabled: !!tournamentId,
     queryFn: async () => {
+      if(cloudflare)return (await tournamentRequest<{participants:(TournamentParticipant & {member:Pick<Profile,"id"|"name"|"nickname"|"username">|null})[]}>({action:"participants",tournamentId})).participants;
       const { data, error } = await supabase()
         .from("tournament_participants")
         .select("*, member:profiles(id, name, nickname, username)")
@@ -2724,9 +2775,12 @@ export function useTournamentParticipants(tournamentId: string | null) {
 }
 
 export function useAddTournamentParticipants() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ tournamentId, memberIds }: { tournamentId: string; memberIds: string[] }) => {
+      if(cloudflare){await native({action:"add-participants",tournamentId,memberIds});return;}
       const { error } = await supabase()
         .from("tournament_participants")
         .upsert(
@@ -2740,9 +2794,12 @@ export function useAddTournamentParticipants() {
 }
 
 export function useRemoveTournamentParticipant() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (participantId: string) => {
+      if(cloudflare){await native({action:"remove-participant",participantId});return;}
       const { error } = await supabase()
         .from("tournament_participants")
         .delete()
@@ -2755,10 +2812,12 @@ export function useRemoveTournamentParticipant() {
 
 /** Named teams created inside a tournament (with their rosters). */
 export function useTournamentTeams(tournamentId: string | null) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
-    queryKey: ["tournament-teams", tournamentId],
+    queryKey: ["tournament-teams", tournamentId,cloudflare],
     enabled: !!tournamentId,
     queryFn: async () => {
+      if(cloudflare)return (await tournamentRequest<{teams:TournamentTeamWithMembers[]}>({action:"teams",tournamentId})).teams;
       const { data, error } = await supabase()
         .from("tournament_teams")
         .select(
@@ -2818,9 +2877,12 @@ export function useTournamentTeams(tournamentId: string | null) {
 }
 
 export function useCreateTournamentTeam() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ tournamentId, name }: { tournamentId: string; name: string }) => {
+      if(cloudflare)return (await native<{id:string}>({action:"create-team",tournamentId,name})).id;
       const { data, error } = await supabase()
         .from("tournament_teams")
         .insert({ tournament_id: tournamentId, name })
@@ -2834,9 +2896,12 @@ export function useCreateTournamentTeam() {
 }
 
 export function useRenameTournamentTeam() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ teamId, name }: { teamId: string; name: string }) => {
+      if(cloudflare){await native({action:"rename-team",teamId,name});return;}
       const { error } = await supabase()
         .from("tournament_teams")
         .update({ name })
@@ -2848,9 +2913,12 @@ export function useRenameTournamentTeam() {
 }
 
 export function useDeleteTournamentTeam() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (teamId: string) => {
+      if(cloudflare){await native({action:"delete-team",teamId});return;}
       const { error } = await supabase()
         .from("tournament_teams")
         .delete()
@@ -2862,9 +2930,12 @@ export function useDeleteTournamentTeam() {
 }
 
 export function useAddTournamentTeamMembers() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ teamId, participantIds }: { teamId: string; participantIds: string[] }) => {
+      if(cloudflare){await native({action:"add-team-members",teamId,participantIds});return;}
       const { error } = await supabase()
         .from("tournament_team_members")
         .upsert(
@@ -2878,9 +2949,12 @@ export function useAddTournamentTeamMembers() {
 }
 
 export function useRemoveTournamentTeamMember() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (membershipId: string) => {
+      if(cloudflare){await native({action:"remove-team-member",membershipId});return;}
       const { error } = await supabase()
         .from("tournament_team_members")
         .delete()
@@ -2893,6 +2967,8 @@ export function useRemoveTournamentTeamMember() {
 
 /** Enter a result: sets the score, marks complete, advances knockout winners. */
 export function useSubmitTournamentScore() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -2902,6 +2978,7 @@ export function useSubmitTournamentScore() {
       goalsA?: number | null;
       goalsB?: number | null;
     }) => {
+      if(cloudflare){await native({action:"score",...input});return;}
       const { error } = await supabase().rpc("submit_tournament_score", {
         p_match_id: input.matchId,
         p_score_a: input.scoreA,
@@ -2919,9 +2996,12 @@ export function useSubmitTournamentScore() {
 
 /** Generate the bracket (knockout) or the matchday schedule (league). */
 export function useGenerateTournamentFixtures() {
+  const cloudflare=useCloudflareApplication();
+  const native=useTournamentMutationRequest();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (tournamentId: string) => {
+      if(cloudflare)return (await native<{created:number}>({action:"generate",tournamentId})).created;
       const { data, error } = await supabase().rpc("generate_tournament_fixtures", {
         p_tournament_id: tournamentId,
       });
@@ -3806,10 +3886,13 @@ export function useLeaveFriendlyGame() {
 
 // ── Family members (parent-managed children) ────────────────
 
-export function useChildren() {
+export function useChildren(enabled=true) {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
+    enabled,
     queryKey: queryKeys.children(),
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{children:Profile[]}>("/api/cloudflare/account/family",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"list"})})).children;
       const {
         data: { user },
       } = await supabase().auth.getUser();
@@ -3826,6 +3909,7 @@ export function useChildren() {
 }
 
 export function useAddFamilyMember() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -3834,7 +3918,10 @@ export function useAddFamilyMember() {
       gender: "male" | "female";
       birth_date?: string | null;
       phone?: string | null;
+      requestId?: string;
+      confirmed?: boolean;
     }) => {
+      if(cloudflare){const {requestId,confirmed,...details}=input;return (await applicationRequest<{id:string}>("/api/cloudflare/account/family",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"add",requestId:requestId??crypto.randomUUID(),confirmed,details})})).id;}
       const { data, error } = await supabase().rpc("add_family_member", {
         p_name: input.name,
         p_nickname: input.nickname ?? null,
@@ -3846,12 +3933,15 @@ export function useAddFamilyMember() {
       return data as string;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.children() });
+      qc.invalidateQueries({ queryKey: ["children"] });
+      qc.removeQueries({ queryKey: ["family-detail"] });
+      qc.invalidateQueries({ queryKey: ["profile", "me"] });
     },
   });
 }
 
 export function useUpdateFamilyMember() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -3861,7 +3951,9 @@ export function useUpdateFamilyMember() {
       gender?: string | null;
       birth_date?: string | null;
       phone?: string | null;
+      requestId?: string;
     }) => {
+      if(cloudflare){const {childId,requestId,...details}=input;await applicationRequest("/api/cloudflare/account/family",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"update",childId,requestId:requestId??crypto.randomUUID(),details})});return;}
       const { error } = await supabase().rpc("update_family_member", {
         p_child_id: input.childId,
         p_name: input.name,
@@ -3874,22 +3966,28 @@ export function useUpdateFamilyMember() {
       if (error) throw error;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.children() });
+      qc.invalidateQueries({ queryKey: ["children"] });
+      qc.removeQueries({ queryKey: ["family-detail"] });
+      qc.invalidateQueries({ queryKey: ["profile", "me"] });
     },
   });
 }
 
 export function useRemoveFamilyMember() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (childId: string) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/account/family",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"remove",childId,requestId:crypto.randomUUID(),confirmed:true})});return;}
       const { error } = await supabase().rpc("remove_family_member", {
         p_child_id: childId,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.children() });
+      qc.invalidateQueries({ queryKey: ["children"] });
+      qc.removeQueries({ queryKey: ["family-detail"] });
+      qc.invalidateQueries({ queryKey: ["profile", "me"] });
     },
   });
 }
@@ -4776,6 +4874,7 @@ export function useSetAcademyPlan() {
 // ── Plan subscriptions (member Pro / academy Plus & Elite) ──
 
 export function usePurchasePlanSubscription() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -4784,13 +4883,16 @@ export function usePurchasePlanSubscription() {
       billingCycle,
       method,
       receiptUrl,
+      expectedAmountPiastres,
     }: {
       kind: "member" | "academy";
       plan: "pro" | "plus" | "elite";
       billingCycle: "monthly" | "semi" | "yearly";
       method: "instapay" | "e_wallet" | "kashier";
       receiptUrl?: string | null;
+      expectedAmountPiastres?: number;
     }) => {
+      if(cloudflare){await applicationRequest("/api/cloudflare/subscriptions",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"purchase",kind,plan,billingCycle,method,receiptKey:receiptUrl,expectedAmountPiastres})});return;}
       const { error } = await supabase().rpc("purchase_plan_subscription", {
         p_kind: kind,
         p_plan: plan,
@@ -4810,10 +4912,11 @@ export function usePurchasePlanSubscription() {
 }
 
 export function useMySubscriptions() {
-  const qc = useQueryClient();
+  const cloudflare=useCloudflareApplication();
   return useQuery({
     queryKey: ["my-subscriptions"],
     queryFn: async () => {
+      if(cloudflare)return (await applicationRequest<{rows:PlanSubscription[]}>("/api/cloudflare/subscriptions")).rows;
       const {
         data: { user },
       } = await supabase().auth.getUser();
@@ -4831,9 +4934,12 @@ export function useMySubscriptions() {
 }
 
 export function usePendingSubscriptions() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
+    enabled:!cloudflare,
     queryKey: ["pending-subscriptions"],
     queryFn: async () => {
+      if(cloudflare)return [];
       const { data, error } = await supabase()
         .from("plan_subscriptions")
         .select("*")
@@ -4847,6 +4953,7 @@ export function usePendingSubscriptions() {
 }
 
 export function useReviewSubscription() {
+  const cloudflare=useCloudflareApplication();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -4856,6 +4963,7 @@ export function useReviewSubscription() {
       subscriptionId: string;
       approve: boolean;
     }) => {
+      if(cloudflare)throw new Error("Use the native subscription review panel with payment verification.");
       const { error } = await supabase().rpc("review_subscription_receipt", {
         p_subscription_id: subscriptionId,
         p_approve: approve,
@@ -4874,9 +4982,12 @@ export function useReviewSubscription() {
 // ALL plan subscriptions (pending + verified + rejected) for the super admin
 // payment approvals section.
 export function useAllSubscriptions() {
+  const cloudflare=useCloudflareApplication();
   return useQuery({
+    enabled:!cloudflare,
     queryKey: ["all-subscriptions"],
     queryFn: async () => {
+      if(cloudflare)return [];
       const { data, error } = await supabase()
         .from("plan_subscriptions")
         .select("*, academy:academies(name)")

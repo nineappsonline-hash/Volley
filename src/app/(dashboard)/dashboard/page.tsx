@@ -1,3 +1,4 @@
+import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getPublicGames } from "@/lib/public-games";
@@ -18,6 +19,7 @@ export default async function DashboardPage() {
   const { profile } = session;
   if (profile.role === "super_admin") redirect("/admin");
   if (profile.role === "playground_owner") redirect("/playgrounds");
+  if (applicationPreviewEnabled() && profile.role === "admin") redirect("/academy");
 
   return (
     <div className={profile.role === "member" ? "flex flex-1 flex-col" : "space-y-6"}>

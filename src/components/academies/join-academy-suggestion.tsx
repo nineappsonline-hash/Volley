@@ -1,4 +1,5 @@
 "use client";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { academyRegistrationClick } from "@/lib/analytics/registrations";
 
 import { useMemo, useState } from "react";
@@ -70,7 +71,7 @@ export function JoinAcademySuggestion({
   /** The academy they came from, surfaced first so it is not lost. */
   highlightAcademyId?: string | null;
 }) {
-  const { t } = useI18n();
+  const { t } = useI18n();const native=useCloudflareApplication();
   const { data: academies } = usePublicAcademies();
   const { data: sports } = usePublicSports();
   const { data: ratings } = useAcademyRatings();
@@ -295,8 +296,7 @@ export function JoinAcademySuggestion({
                           setJoiningId(academy.id);
                           setFailedId(null);
                           try {
-                            const { data, error } =
-                              await joinPublicAcademy(academy.id);
+                            const { data, error } = native?{data:(await applicationRequest<{joined:boolean}>("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"join-public-academy",academyId:academy.id})})).joined,error:null}:await joinPublicAcademy(academy.id);
                             if (error) throw error;
                             if (data) {
                               setJoined({ name: academy.name, id: academy.id });

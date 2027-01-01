@@ -4,7 +4,7 @@ import {requireAcademyPermission} from './academy-permissions.mjs';
 const fail=(code,status=409)=>{throw new ApiError(status,code)};
 const check=(db,sql,...args)=>db.prepare('INSERT OR REPLACE INTO playza_runtime_assert(id,ok) VALUES(1,('+sql+'))').bind(...args);
 const live="SELECT count(*) FROM playza_runtime_sessions s JOIN _playza_auth_users u ON u.id=s.user_id WHERE s.user_id=? AND s.token_hash=? AND s.revoked_at IS NULL AND json_extract(u.record_json,'$.deleted_at') IS NULL AND coalesce(json_extract(u.record_json,'$.is_anonymous'),0)=0 AND (json_extract(u.record_json,'$.banned_until') IS NULL OR julianday(json_extract(u.record_json,'$.banned_until'))<=julianday('now'))";
-const scope="SELECT count(*) FROM profiles p WHERE p.id=? AND p.academy_id=? AND p.role='member' AND p.is_active=1 AND (p.id=? OR (p.guardian_id=? AND EXISTS(SELECT 1 FROM profiles g WHERE g.id=? AND g.academy_id=p.academy_id AND g.is_active=1)))";
+const scope="SELECT count(*) FROM profiles p WHERE p.id=? AND p.academy_id=? AND p.role='member' AND p.is_active=1 AND (p.id=? OR (p.guardian_id=? AND NOT EXISTS(SELECT 1 FROM academy_member_details d WHERE d.member_id=p.id AND d.academy_id=p.academy_id AND d.consent_status='withdrawn') AND EXISTS(SELECT 1 FROM profiles g WHERE g.id=? AND g.academy_id=p.academy_id AND g.is_active=1 AND g.guardian_id IS NULL)))";
 export async function memberRenewals(db,s,input){
  const uid=s.account.id,profile=await db.prepare('SELECT academy_id FROM profiles WHERE id=?').bind(uid).first();
  const member=input.memberId??uid,action=input.action;

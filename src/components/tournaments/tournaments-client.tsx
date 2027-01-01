@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import {
@@ -51,15 +51,17 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
+import { tournamentErrorMessage } from "@/lib/tournament-errors";
 import { formatMoney, formatTime12h } from "@/lib/constants";
-import { cn, errorMessage, todayInput } from "@/lib/utils";
+import { cn, todayInput } from "@/lib/utils";
 import {
   useAcademy,
   useDeleteTournament,
   useSaveMatch,
   useSaveTournament,
   useSports,
-  useTeams,
+  useTournamentAcademyTeams,
+  useTournamentTeams,
   useTournaments,
   useVenues,
 } from "@/lib/queries";
@@ -81,14 +83,16 @@ const STATUS_COLORS: Record<string, string> = {
 export function TournamentsClient({
   canCreate = true,
   autoCreate = false,
+  platformAdmin = false,
 }: {
   canCreate?: boolean;
   autoCreate?: boolean;
+  platformAdmin?: boolean;
 }) {
   const { t, lang, locale } = useI18n();
-  const { data: tournaments, isLoading } = useTournaments();
+  const { data: tournaments, isLoading, isError, refetch } = useTournaments();
   const { data: sports } = useSports();
-  const { data: teams } = useTeams();
+  const { data: teams } = useTournamentAcademyTeams();
   const { data: venues } = useVenues();
   const { data: academy } = useAcademy();
   const deleteTournament = useDeleteTournament();
@@ -96,18 +100,24 @@ export function TournamentsClient({
   const canOrganize = canCreate;
 
   const [formOpen, setFormOpen] = useState(false);
+  const autoOpened=useRef(false);
   useEffect(() => {
-    if (autoCreate && canOrganize && !formOpen) {
+    if (autoCreate && canOrganize && !autoOpened.current) {
+      autoOpened.current=true;
       setEditing(null);
       setFormOpen(true);
     }
-  }, [autoCreate, canOrganize, formOpen]);
+  }, [autoCreate, canOrganize]);
   const [editing, setEditing] = useState<Tournament | null>(null);
   const [deleting, setDeleting] = useState<TournamentWithMatches | null>(null);
-  const [details, setDetails] = useState<TournamentWithMatches | null>(null);
+  const [selectedDetails, setDetails] = useState<TournamentWithMatches | null>(null);
+  const details=selectedDetails ? tournaments?.find(t=>t.id===selectedDetails.id) ?? selectedDetails : null;
   const [matchFormOpen, setMatchFormOpen] = useState(false);
   const [editingMatch, setEditingMatch] = useState<TournamentMatch | null>(null);
   const [matchTournamentId, setMatchTournamentId] = useState<string>("");
+  const currentTournament=details ?? tournaments?.find(t=>t.id===matchTournamentId) ?? null;
+  const {data: namedTeams}=useTournamentTeams(currentTournament?.id??null);
+  const matchTeams=[...(teams??[]).filter(t=>t.academy_id===currentTournament?.academy_id),...(namedTeams??[])];
   const [running, setRunning] = useState<TournamentWithMatches | null>(null);
 
   const sportName = useMemo(
@@ -115,8 +125,8 @@ export function TournamentsClient({
     [sports]
   );
   const teamName = useMemo(
-    () => new Map((teams ?? []).map((t) => [t.id, t.name])),
-    [teams]
+    () => new Map([...(teams ?? []),...(namedTeams??[])].map((t) => [t.id, t.name])),
+    [teams,namedTeams]
   );
   const venueName = useMemo(
     () => new Map((venues ?? []).map((v) => [v.id, v.name])),
@@ -129,7 +139,7 @@ export function TournamentsClient({
       await deleteTournament.mutateAsync(deleting.id);
       toast.success(t("tournament_deleted"));
     } catch (err) {
-      toast.error(errorMessage(err, t("common_error")));
+      toast.error(tournamentErrorMessage(err,lang,t("common_error")));
     } finally {
       setDeleting(null);
     }
@@ -177,6 +187,8 @@ export function TournamentsClient({
             </CardContent>
           </Card>
         </div>
+      ) : isError ? (
+        <div className="rounded-xl border p-5 space-y-3"><p role="alert">{lang==="ar"?"تعذّر تحميل البطولات":"Unable to load tournaments"}</p><Button variant="outline" onClick={()=>void refetch()}>{lang==="ar"?"حاول مرة تانية":"Retry"}</Button></div>
       ) : !tournaments || tournaments.length === 0 ? (
         <EmptyState message={t("tournament_empty")} icon={Trophy} />
       ) : (
@@ -202,7 +214,7 @@ export function TournamentsClient({
                       </Badge>
                     </div>
                   </div>
-                  {canCreate && (academy === null || academy?.id === tournament.academy_id) && (
+                  {canCreate && (platformAdmin || academy?.id === tournament.academy_id) && (
                     <div className="flex shrink-0 items-center gap-1 rounded-lg bg-background/95 text-foreground">
                       <Button
                         variant="ghost"
@@ -277,7 +289,7 @@ export function TournamentsClient({
                     )}
                   </div>
                   <div className={cn("grid gap-2", canCreate ? "grid-cols-2" : "grid-cols-1")}>
-                    {canCreate && (academy === null || academy?.id === tournament.academy_id) && (
+                    {canCreate && (platformAdmin || academy?.id === tournament.academy_id) && (
                       <Button
                         variant="default"
                         size="sm"
@@ -338,7 +350,7 @@ export function TournamentsClient({
                   {t("match_empty")}
                 </p>
               ) : (
-                details.tournament_matches
+                [...details.tournament_matches]
                   .sort((a, b) => (a.match_date ?? "").localeCompare(b.match_date ?? ""))
                   .map((match) => (
                     <div
@@ -362,7 +374,7 @@ export function TournamentsClient({
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
-                        {canCreate && (academy === null || academy?.id === details.academy_id) && (
+                        {canCreate && (platformAdmin || academy?.id === details.academy_id) && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -380,7 +392,7 @@ export function TournamentsClient({
                     </div>
                   ))
               )}
-              {canCreate && (academy === null || academy?.id === details.academy_id) && (
+              {canCreate && (platformAdmin || academy?.id === details.academy_id) && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -402,7 +414,7 @@ export function TournamentsClient({
         onOpenChange={setMatchFormOpen}
         match={editingMatch}
         tournamentId={matchTournamentId}
-        teams={teams ?? []}
+        teams={matchTeams}
         venues={venues ?? []}
       />
 
@@ -450,7 +462,7 @@ export function TournamentFormDialog({
   venues?: { id: string; name: string }[];
   onSaved?: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const save = useSaveTournament();
 
   const [name, setName] = useState("");
@@ -526,7 +538,7 @@ export function TournamentFormDialog({
       onOpenChange(false);
       onSaved?.();
     } catch (err) {
-      toast.error(errorMessage(err, t("common_error")));
+      toast.error(tournamentErrorMessage(err,lang,t("common_error")));
     } finally {
       setSaving(false);
     }
@@ -721,7 +733,7 @@ function MatchFormDialog({
   teams: { id: string; name: string }[];
   venues: { id: string; name: string }[];
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const save = useSaveMatch();
 
   const [roundName, setRoundName] = useState("");
@@ -785,7 +797,7 @@ function MatchFormDialog({
       toast.success(t("match_saved"));
       onOpenChange(false);
     } catch (err) {
-      toast.error(errorMessage(err, t("common_error")));
+      toast.error(tournamentErrorMessage(err,lang,t("common_error")));
     } finally {
       setSaving(false);
     }

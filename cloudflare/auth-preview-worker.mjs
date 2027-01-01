@@ -1,3 +1,4 @@
+import {platformSubscriptions,uploadPlatformSubscriptionReceipt} from './runtime/platform-subscriptions.mjs';
 import {platformRecords} from './runtime/platform-records.mjs';
 import {adminManagement,contactMessage} from './runtime/admin-management.mjs';
 import {dispatchTransactionEmails} from './runtime/transaction-email.mjs';
@@ -5,6 +6,7 @@ import {sendNativePasswordReset} from './runtime/native-email.mjs';
 import {dispatchPush,queueBroadcast} from './runtime/push-dispatch.mjs';
 import {generateReminders} from './runtime/reminders.mjs';
 import {pushRegistration} from './runtime/push-registration.mjs';
+import {registerAcademy} from './runtime/academy-registration.mjs';
 import {registerOwner} from './runtime/owner-registration.mjs';
 import {venueManager} from './runtime/venue-manager.mjs';
 import {draftVenuePhoto,uploadVenuePhoto} from './runtime/venue-media.mjs';
@@ -39,8 +41,10 @@ import { walletAccount,bookWithWallet,requestCancellation,adminRefundCandidates,
 import { adminOrders } from './runtime/admin-orders.mjs';
 import { adminStats } from './runtime/admin-stats.mjs';
 import { accountVenues } from './runtime/account-venues.mjs';
+import {accountFamily} from './runtime/account-family.mjs';
 import {accountEvaluations} from './runtime/account-evaluations.mjs';
 import {requestAccountDeletion} from './runtime/account-deletion-request.mjs';
+import { tournamentAdmin } from './runtime/tournament-admin.mjs';
 import { accountMyTournaments,accountUpcomingTournaments } from './runtime/account-tournaments.mjs';
 import { accountMyGames } from './runtime/account-my-games.mjs';
 import { accountGames } from './runtime/account-games.mjs';
@@ -70,7 +74,7 @@ export default {
       if(path==='/public/venue-draft-photo'&&request.method==='PUT')return json(await uploadVenuePhoto(db,env.PLAYZA_FILES,request),201);
       if(path==='/public/venue-draft-photo'&&request.method==='POST')return await draftVenuePhoto(db,env.PLAYZA_FILES,await readJson(request));
       if(path==='/public/username'&&request.method==='POST'){const input=await readJson(request),name=input.username,ip=input.ipHash;if(typeof name!=='string'||!/^[a-z0-9_]{3,20}$/.test(name)||typeof ip!=='string'||!/^[0-9a-f]{64}$/.test(ip))throw new ApiError(400,'INVALID_USERNAME');const window=Math.floor(Date.now()/900000),r=await db.prepare('INSERT INTO playza_runtime_login_limits(bucket_key,bucket_start,attempts) VALUES(?,?,1) ON CONFLICT(bucket_key,bucket_start) DO UPDATE SET attempts=attempts+1 RETURNING attempts').bind('username:'+ip,window).first();if(r.attempts>60)throw new ApiError(429,'TOO_MANY_ATTEMPTS');const taken=await db.prepare('SELECT 1 FROM profiles WHERE lower(username)=? LIMIT 1').bind(name).first();return json({taken:!!taken});}
-      if(path==='/public/venue-pool'&&request.method==='GET'){const {results}=await db.prepare("SELECT id,name,address,country,governorate,area,rental_hours FROM venues WHERE owner_profile_id IS NULL AND academy_id IS NULL AND approval_status='approved' ORDER BY name,id LIMIT 500").all();return json({venues:results});}
+      if(path==='/public/venue-pool'&&request.method==='GET'){const {results}=await db.prepare("SELECT v.id,v.name,v.address,v.country,v.governorate,v.area,v.capacity,v.school_name,v.rental_hours,v.rental_cost,s.name sport_name FROM venues v LEFT JOIN sports s ON s.id=v.sport_id WHERE v.owner_profile_id IS NULL AND v.academy_id IS NULL AND v.approval_status='approved' ORDER BY v.name,v.id LIMIT 500").all();return json({venues:results});}
       if(path==='/public/details'&&request.method==='POST')return json(await publicDetails(db,env.PLAYZA_FILES,await readJson(request)));
       if(path==='/catalog/shop'&&request.method==='GET')return json(await shopCatalog(db,env.PLAYZA_FILES));
       if(path==='/public/games'&&request.method==='POST')return json(await publicGamesQuery(db,await readJson(request),env.RUNTIME_SERVICE_KEY,env.PLAYZA_FILES));
@@ -81,7 +85,7 @@ export default {
       if (path==='/internal/auth/reset-send' && request.method==='POST') return json(await sendNativePasswordReset(db,env,await readJson(request)));
       if (path==='/internal/auth/reset-request' && request.method==='POST') return json(await requestPasswordReset(db,await readJson(request)));
       if (path==='/internal/auth/reset-confirm' && request.method==='POST') return json(await confirmPasswordReset(db,await readJson(request)));
-      if (path==='/internal/auth/register' && request.method==='POST'){const input=await readJson(request);return json(input.ownerMode===true?await registerOwner(db,env.PLAYZA_FILES,input):await registerMember(db,input));}
+      if (path==='/internal/auth/register' && request.method==='POST'){const input=await readJson(request,256*1024);return json(input.ownerMode===true&&input.academyMode===true?(()=>{throw new ApiError(400,'INVALID_SIGNUP')})():input.ownerMode===true?await registerOwner(db,env.PLAYZA_FILES,input):input.academyMode===true?await registerAcademy(db,env.PLAYZA_FILES,input):await registerMember(db,input));}
       if (path==='/internal/auth/password-account' && request.method==='POST') return json(await passwordAccount(db,await readJson(request)));
       if (path==='/internal/auth/session' && request.method==='POST') return json(await issueSession(db,await readJson(request)));
       if (path==='/internal/auth/google-session' && request.method==='POST') return json(await migratedGoogleSession(db,await readJson(request),env.GOOGLE_RECOVERY_USER_ID,env.PLAYZA_NATIVE_GOOGLE_SIGNUP_ENABLED==='true'));
@@ -122,6 +126,8 @@ export default {
         const result=await gameChat(db,env.PLAYZA_FILES,session,request);
         return result instanceof Response?result:json(result);
       }
+      if(path==='/account/tournaments-admin'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await tournamentAdmin(db,session,await readJson(request)));}
+      if(path==='/account/platform-subscriptions'&&['POST','PUT'].includes(request.method)){const session=await requireSession(db,request.headers.get('x-playza-session'));if(request.method==='PUT')return json(await uploadPlatformSubscriptionReceipt(db,env.PLAYZA_FILES,session,request),201);const result=await platformSubscriptions(db,env.PLAYZA_FILES,session,await readJson(request));return result instanceof Response?result:json(result);}
       if(path==='/account/owner-rentals'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await ownerRentals(db,session,await readJson(request)));}
       if(path==='/account/owner-payouts'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await ownerPayouts(db,session,await readJson(request)));}
       if(path==='/account/venue-manager'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));const r=await venueManager(db,env.PLAYZA_FILES,session,await readJson(request),readVerifiedRawMedia);return r instanceof Response?r:json(r);}
@@ -130,10 +136,10 @@ export default {
       if(path==='/account/shop'&&request.method==='POST'){const session=await requireSession(db,request.headers.get('x-playza-session'));const input=await readJson(request);if(input.action==='receipt')return await readShopReceipt(db,env.PLAYZA_FILES,session,input);const result=await shopOrders(db,env.PLAYZA_FILES,session,input);return result instanceof Response?result:json(result);}
       if(path==='/account/shop-receipt'&&request.method==='PUT'){const session=await requireSession(db,request.headers.get('x-playza-session'));return json(await submitShopReceipt(db,env.PLAYZA_FILES,session,request));}
       if(path==='/account/training-media'&&['POST','PUT'].includes(request.method)){const session=await requireSession(db,request.headers.get('x-playza-session'));return request.method==='PUT'?json(await uploadTrainingMedia(db,env.PLAYZA_FILES,session,request),201):await readTrainingMedia(db,env.PLAYZA_FILES,await readJson(request),session);}
-      if (!['POST /account/platform-records','POST /account/admin-management','POST /account/push-broadcast','POST /account/push-registration','POST /account/academy-member','POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','GET /account/my-tournaments','POST /account/evaluations','POST /account/deletion-request','GET /account/upcoming-tournaments','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/game-alerts','PATCH /account/game-alerts','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
+      if (!['POST /account/platform-records','POST /account/admin-management','POST /account/push-broadcast','POST /account/push-registration','POST /account/academy-member','POST /account/moderation','GET /account/community','POST /account/community-avatar','POST /account/roster','POST /account/avatar-read','PUT /account/avatar','GET /session','POST /logout','POST /account/complete','GET /account/context','GET /account/games','GET /account/my-games','GET /account/my-tournaments','POST /account/family','POST /account/evaluations','POST /account/deletion-request','GET /account/upcoming-tournaments','PATCH /account/profile','POST /account/username','POST /account/notifications','POST /account/notifications-read','GET /account/game-alerts','PATCH /account/game-alerts','GET /account/academy','GET /account/member-roster','GET /account/member-session-costs','GET /account/history','GET /account/venues','GET /account/admin-stats','GET /account/admin-orders','POST /account/games/join','POST /account/games/leave','POST /account/checkout'].includes(request.method+' '+path)) return json({error:'NOT_FOUND'},404);
       const session=await requireSession(db,request.headers.get('x-playza-session'));
       if(path==='/account/platform-records'){const r=await platformRecords(db,env.PLAYZA_FILES,session,await readJson(request));return r instanceof Response?r:json(r);}
-      if(path==='/account/admin-management')return json(await adminManagement(db,env.PLAYZA_FILES,session,await readJson(request)));
+      if(path==='/account/admin-management')return json(await adminManagement(db,env.PLAYZA_FILES,session,await readJson(request,256*1024)));
       if(path==='/account/push-broadcast')return json(await queueBroadcast(db,session,await readJson(request),env));
       if(path==='/account/push-registration')return json(await pushRegistration(db,session,await readJson(request),env));
       if(path==='/account/academy-member'){const result=await academyMember(db,env.PLAYZA_FILES,session,await readJson(request,512*1024));return result instanceof Response?result:json(result);}
@@ -162,6 +168,7 @@ export default {
       if (path==='/account/admin-stats') return json(await adminStats(db,session));
       if (path==='/account/venues') return json(await accountVenues(db,session,env.PLAYZA_FILES));
       if (path==='/account/history') return json(await accountHistory(db,session));
+      if(path==='/account/family')return json(await accountFamily(db,session,await readJson(request)));
       if(path==='/account/evaluations')return json(await accountEvaluations(db,session,await readJson(request)));
       if(path==='/account/deletion-request')return json(await requestAccountDeletion(db,session,await readJson(request)));
       if (path==='/account/my-tournaments') return json(await accountMyTournaments(db,session));

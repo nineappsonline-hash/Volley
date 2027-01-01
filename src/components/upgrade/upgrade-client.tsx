@@ -3,9 +3,12 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 import { Crown } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { useI18n } from "@/lib/i18n";
+import {useAcademy} from "@/lib/queries";
 import type { Profile, Role } from "@/lib/types";
 import { PlanComparison } from "./plan-comparison";
 import { MemberPlanComparison } from "./member-plan-comparison";
@@ -21,9 +24,11 @@ export function UpgradeClient({
 }) {
   const { t, lang } = useI18n();
   const router = useRouter();
+  const cloudflare=useCloudflareApplication();
 
   const isPremium = profile.member_plan === "premium";
-  const current: Tier = isPremium ? "plus" : "starter";
+  const {data:academy}=useAcademy();
+  const current: Tier = academy?.plan==="plus"||academy?.plan==="elite"?academy.plan:"starter";
   const expiresAt = profile.premium_expires_at
     ? format(new Date(profile.premium_expires_at), "MMM d, yyyy", {
         locale: lang === "ar" ? undefined : undefined,
@@ -96,8 +101,9 @@ export function UpgradeClient({
         </>
       )}
 
+      {cloudflare&&<Link className="block text-center text-sm font-semibold text-primary underline" href="/checkout">{lang==="ar"?"عرض تاريخ الاشتراكات والدفع":"View subscription history and payment"}</Link>}
       <p className="text-center text-xs text-muted-foreground">
-        {t("premium_payment_note")}
+        {cloudflare?(lang==="ar"?"الاشتراكات تتفعل بعد مراجعة التحويل اليدوي. مفيش خصم تلقائي.":"Subscriptions activate after manual payment verification. No automatic recurring charges."):t("premium_payment_note")}
       </p>
       <p className="text-center text-[10px] text-muted-foreground/60">
         {t("premium_gateway_soon")}

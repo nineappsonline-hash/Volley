@@ -1,5 +1,5 @@
 "use client";
-import { NativePhaseNotice } from "@/components/shared/native-phase-notice";
+import { TournamentsClient } from "@/components/tournaments/tournaments-client";
 import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 
 
@@ -87,7 +87,7 @@ export function SuperAdminDashboard() {
   const ar=lang==="ar";
   if (tab === "Approvals") return <ApprovalsPage />;
   if (tab === "Messages") return <MessagesPage />;
-  if(cloudflare&&tab==="Tournaments")return <NativePhaseNotice feature="tournaments"/>;
+  if(cloudflare&&tab==="Tournaments")return <TournamentsClient platformAdmin/>;
   if (!tab || ["Plans","Broadcast","Reports"].includes(tab)) return <Management tab={tab} />;
   const current=destinations.find(item=>item.id===tab);
   return <div className="sa-stack">

@@ -17,6 +17,7 @@ import type { PublicGame, PublicTournament } from "@/lib/public-games";
 import type { PublicCourt } from "@/lib/public-playgrounds";
 import type { PublicTeamDirectoryEntry } from "@/lib/types";
 import styles from "./directory-experience.module.css";
+import { OrganizeTournamentButton } from "./organize-tournament-button";
 
 type Kind = "games" | "courts" | "academies" | "tournaments";
 type Props =
@@ -82,6 +83,7 @@ export function DirectoryExperience(props: Props) {
           <p className={styles.eyebrow}>{words[0]}</p>
           <h1 className={styles.title} id="directory-title">{words[1]}</h1>
           <p className={styles.subtitle}>{words[2]}</p>
+          {kind==="tournaments"&&<OrganizeTournamentButton/>}
         </div>
         <div className={styles.heroArt} aria-hidden="true">{kind === "games" ? <Volleyball/> : kind === "courts" ? <LandPlot/> : kind === "academies" ? <GraduationCap/> : <Trophy/>}</div>
       </section>
@@ -123,7 +125,7 @@ export function DirectoryExperience(props: Props) {
             <div className={styles.cardPhoto} aria-hidden="true"><img src={`/images/match-cards/${["volleyball","basketball","tennis","padel","beach-volleyball"].includes(sportToSlug(t.sport ?? "Volleyball")) ? sportToSlug(t.sport ?? "Volleyball") : "volleyball"}.webp`} alt="" loading="lazy" decoding="async" className="block h-full w-full object-cover" /></div><div className={styles.cardTop}><span className={styles.badge}>{sportLabel(t.sport ?? "Sports",ar)}</span><span className={styles.status}>{t.status === "upcoming" ? copy("Upcoming", "قادمة") : t.status === "in_progress" ? copy("In progress", "جارية") : t.status === "completed" ? copy("Completed", "انتهت") : copy("Canceled", "ملغاة")}</span></div>
             <h2>{t.name}</h2><p className={styles.meta}><MapPin size={14} style={{display:"inline",verticalAlign:"middle"}}/> {shortenPlace([t.venue?.name,t.academy?.area,t.academy?.governorate])}</p>
             <div className={styles.details}><span><CalendarDays size={14}/>{dateLabel(t.start_date,ar)}</span>{t.max_participants != null && <span><UsersRound size={14}/>{t.participant_count}/{t.max_participants}</span>}</div>
-            <div className={styles.cardBottom}><strong className={styles.price}>{t.participant_fee == null ? copy("See entry fee", "استفسر عن الرسوم") : Number(t.participant_fee) > 0 ? copy(`EGP ${t.participant_fee} / player`,`${t.participant_fee} جنيه / لاعب`) : copy("Free entry", "دخول مجاني")}</strong><Link href={t.academy?.slug ? `/a/${t.academy.slug}` : "/academies"} className={styles.action}>{copy("Details", "التفاصيل")}<ArrowUpRight size={16}/></Link></div>
+            <div className={styles.cardBottom}><strong className={styles.price}>{t.participant_fee == null ? copy("See entry fee", "استفسر عن الرسوم") : Number(t.participant_fee) > 0 ? copy(`EGP ${t.participant_fee} / player`,`${t.participant_fee} جنيه / لاعب`) : copy("Free entry", "دخول مجاني")}</strong><Link href={t.academy?.slug ? `/a/${t.academy.slug}` : `/dashboard/tournaments?focus=${encodeURIComponent(t.id)}`} className={styles.action}>{copy("Details", "التفاصيل")}<ArrowUpRight size={16}/></Link></div>
           </article>)}
         </div>}
       </section>

@@ -1,7 +1,7 @@
 "use client";
 const MAX=5*1024*1024;
 const types=new Set(['image/jpeg','image/png','image/webp']);
-export async function uploadNativeMatchReceipt(file:File):Promise<string>{
+export async function uploadNativeMatchReceipt(file:File,endpoint:"/api/cloudflare/account/match-receipt"|"/api/cloudflare/subscriptions"="/api/cloudflare/account/match-receipt"):Promise<string>{
  let blob:Blob=file;
  // Preserve ordinary images as supplied. For oversized or browser-decodable
  // other formats, convert locally; never upload a large opaque unsupported file.
@@ -16,7 +16,9 @@ export async function uploadNativeMatchReceipt(file:File):Promise<string>{
   }finally{bitmap.close();}
  }
  if(blob.size>MAX||!types.has(blob.type))throw new Error('Receipt must be a supported image under 5 MB.');
- const response=await fetch('/api/cloudflare/account/match-receipt',{method:'PUT',credentials:'same-origin',headers:{'content-type':blob.type},body:blob,cache:'no-store'});
+ const response=await fetch(endpoint,{method:'PUT',credentials:'same-origin',headers:{'content-type':blob.type},body:blob,cache:'no-store'});
  const result=await response.json().catch(()=>({}));if(!response.ok||typeof result.key!=='string')throw new Error(result.error??'Receipt upload failed. Retry without making another transfer.');
  return result.key;
 }
+
+export const uploadNativeSubscriptionReceipt=(file:File)=>uploadNativeMatchReceipt(file,"/api/cloudflare/subscriptions");

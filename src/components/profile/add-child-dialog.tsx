@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {useCloudflareApplication} from "@/lib/cloudflare/application-client";
 import { toast } from "sonner";
 import { Save, UserRoundPlus } from "lucide-react";
 import {
@@ -32,7 +33,10 @@ interface AddChildDialogProps {
 }
 
 export function AddChildDialog({ open, onOpenChange, child }: AddChildDialogProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const native=useCloudflareApplication();
+  const [confirmed,setConfirmed]=useState(false);
+  const [requestId,setRequestId]=useState("");
   const isEdit = Boolean(child);
   const addChild = useAddFamilyMember();
   const updateChild = useUpdateFamilyMember();
@@ -46,6 +50,8 @@ export function AddChildDialog({ open, onOpenChange, child }: AddChildDialogProp
 
   useEffect(() => {
     if (open) {
+      setConfirmed(false);
+      setRequestId(crypto.randomUUID());
       setName(child?.name ?? "");
       setNickname(child?.nickname ?? "");
       setGender(child?.gender ?? null);
@@ -63,11 +69,13 @@ export function AddChildDialog({ open, onOpenChange, child }: AddChildDialogProp
       toast.error(t("field_required"));
       return;
     }
+    if(native&&!isEdit&&!confirmed)return;
     setSaving(true);
     try {
       if (isEdit && child) {
         await updateChild.mutateAsync({
           childId: child.id,
+          requestId,
           name: name.trim(),
           nickname: nickname.trim(),
           gender,
@@ -76,6 +84,8 @@ export function AddChildDialog({ open, onOpenChange, child }: AddChildDialogProp
         });
       } else {
         await addChild.mutateAsync({
+          requestId,
+          confirmed,
           name: name.trim(),
           nickname: nickname.trim() || null,
           gender,
@@ -111,7 +121,7 @@ export function AddChildDialog({ open, onOpenChange, child }: AddChildDialogProp
             <Label>{t("signup_name")}</Label>
             <Input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {setName(e.target.value);setRequestId(crypto.randomUUID());}}
             />
           </div>
 
@@ -119,7 +129,7 @@ export function AddChildDialog({ open, onOpenChange, child }: AddChildDialogProp
             <Label>{t("profile_nickname")}</Label>
             <Input
               value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
+              onChange={(e) => {setNickname(e.target.value);setRequestId(crypto.randomUUID());}}
               placeholder={t("profile_nickname_hint")}
             />
           </div>
@@ -129,7 +139,7 @@ export function AddChildDialog({ open, onOpenChange, child }: AddChildDialogProp
               <Label>{t("profile_gender")}</Label>
               <Select
                 value={gender ?? undefined}
-                onValueChange={(v) => setGender(v as "male" | "female")}
+                onValueChange={(v) => {setGender(v as "male" | "female");setRequestId(crypto.randomUUID());}}
               >
                 <SelectTrigger aria-label={t("profile_gender")}>
                   <SelectValue placeholder={t("profile_gender")} />
@@ -147,7 +157,7 @@ export function AddChildDialog({ open, onOpenChange, child }: AddChildDialogProp
                 dir="ltr"
                 max={new Date().toISOString().slice(0, 10)}
                 value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
+                onChange={(e) => {setBirthDate(e.target.value);setRequestId(crypto.randomUUID());}}
               />
             </div>
           </div>
@@ -156,12 +166,13 @@ export function AddChildDialog({ open, onOpenChange, child }: AddChildDialogProp
             <Label>{t("signup_phone")}</Label>
             <Input
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => {setPhone(e.target.value);setRequestId(crypto.randomUUID());}}
               dir="ltr"
             />
           </div>
 
-          <Button onClick={handleSubmit} disabled={saving} className="w-full">
+          {native&&!isEdit&&<label className="flex items-start gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} />{lang==="ar"?"أقر بأني ولي الأمر أو مفوض قانونيًا بإدارة بيانات العضو، وأنه ليس لديه حساب دخول مستقل.":"I confirm I am the guardian or have legal permission to manage this member’s data and that they do not have a separate login."}</label>}
+          <Button onClick={handleSubmit} disabled={saving||(native&&!isEdit&&!confirmed)} className="w-full">
             <Save className="h-4 w-4" />
             {saving ? t("common_saving") : t("family_save")}
           </Button>

@@ -1,4 +1,5 @@
 "use client";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { academyRegistrationClick } from "@/lib/analytics/registrations";
 import { Building2, Sparkles } from "lucide-react";
 import { AcademyLogo } from "@/components/academies/academy-logo";
@@ -70,7 +71,7 @@ function Stars({
 
 export function AcademiesDirectory() {
   const pathname = usePathname();
-  const { t, lang } = useI18n();
+  const { t, lang } = useI18n();const native=useCloudflareApplication();
   const router = useRouter();
 
   const { data: academies, isLoading } = usePublicAcademies();
@@ -89,6 +90,7 @@ export function AcademiesDirectory() {
   useEffect(() => {
     let alive = true;
     (async () => {
+      if(native){try{const data=await applicationRequest<{user:{id:string};profile:{academy_id:string|null;lat:number|null;lng:number|null}|null}>("/api/cloudflare/migrated-auth");if(alive){setMyId(data.user.id);setMyAcademyId(data.profile?.academy_id??null);if(data.profile?.lat!=null&&data.profile?.lng!=null){setMyLoc({lat:data.profile.lat,lng:data.profile.lng});setSortMode("nearest");}}}catch{if(alive){setMyId(null);setMyAcademyId(undefined);}}return;}
       const supabase = createClient();
       const {
         data: { user },
@@ -117,7 +119,7 @@ export function AcademiesDirectory() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [native]);
 
   const statsByAcademy = useMemo(() => {
     const map = new Map<
@@ -312,7 +314,7 @@ export function AcademiesDirectory() {
     }
     setJoining(academyId);
     try {
-      const { data: ok, error } = await joinPublicAcademy(academyId);
+      const {data:ok,error}=native?{data:(await applicationRequest<{joined:boolean}>("/api/cloudflare/account/academy-member",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"join-public-academy",academyId})})).joined,error:null}:await joinPublicAcademy(academyId);
       if (error) throw error;
       if (ok) {
         toast.success(t("directory_joined"));

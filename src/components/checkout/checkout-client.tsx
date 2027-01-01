@@ -33,6 +33,9 @@ import { PageHeader } from "@/components/shared/page-header";
 import { useI18n, type Dict } from "@/lib/i18n";
 import { E_WALLET_NUMBER, INSTAPAY_LINK } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
+import {useQuery} from "@tanstack/react-query";
+import { uploadNativeSubscriptionReceipt } from "@/lib/cloudflare/match-receipt-client";
 import {
   useAcademy,
   useMySubscriptions,
@@ -78,7 +81,8 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
   const { t, lang } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const supabase = createClient();
+  const cloudflare=useCloudflareApplication();
+  const supabase = cloudflare?null:createClient();
 
   const { data: academy } = useAcademy();
   const mySubs = useMySubscriptions();
@@ -121,10 +125,17 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
   const amount = amountFor(kind, plan, cycle);
   const cycles = kind === "academy" ? ACADEMY_CYCLES : MEMBER_CYCLES;
   const needReceipt = RECEIPT_METHODS.includes(method);
+  const availability=useQuery({queryKey:["platform-subscription-availability",profile.id],enabled:cloudflare,queryFn:()=>applicationRequest<{allowed:Record<Kind,boolean>;pending:Record<Kind,boolean>}>("/api/cloudflare/subscriptions?availability=1")});
+  const pendingSubscription=cloudflare&&(!!availability.data?.pending[kind]||!!mySubs.data?.some(s=>s.kind===kind&&s.receipt_status==="pending"));
+  const eligible=!!availability.data?.allowed[kind];
+  const availabilityReady=!availability.isLoading&&!availability.isError&&!!availability.data;
+  const nativeReady=!mySubs.isLoading&&!mySubs.isError&&availabilityReady&&eligible&&!pendingSubscription;
 
   const handleUpload = async (file: File) => {
     setUploading(true);
     try {
+      if(cloudflare){setReceiptUrl(await uploadNativeSubscriptionReceipt(file));toast.success(t("checkout_screenshot_ok"));return;}
+      if(!supabase)throw new Error("not signed in");
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -155,10 +166,10 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
   };
 
   const canPay =
-    amount !== null && !uploading && !(kind === "academy" && academyTier === "starter");
+    amount !== null && !uploading && !(kind === "academy" && academyTier === "starter") && (!cloudflare||nativeReady);
 
   const handlePay = async () => {
-    if (!amount) return;
+    if (!amount||!canPay) return;
     if (needReceipt && !receiptUrl) {
       toast.error(t("checkout_screenshot_required"));
       return;
@@ -170,12 +181,15 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
         billingCycle: cycle,
         method,
         receiptUrl: needReceipt ? receiptUrl : null,
+        expectedAmountPiastres: Math.round(amount*100),
       });
-      toast.success(t("checkout_success"));
-      router.push("/dashboard");
+      toast.success(cloudflare?(lang==="ar"?"تم إرسال إيصال الاشتراك للمراجعة. سيتم التفعيل بعد التأكد من استلام المبلغ.":"Subscription submitted. It activates after payment is verified."):t("checkout_success"));
+      if(cloudflare){setReceiptUrl(null);await Promise.all([mySubs.refetch(),availability.refetch()]);}else router.push("/dashboard");
       router.refresh();
-    } catch {
-      toast.error(t("common_error"));
+    } catch(error) {
+      const code=(error as Error).message;
+      if(cloudflare)void availability.refetch();
+      toast.error(cloudflare&&code==="SUBSCRIPTION_CONFLICT_OR_EXISTING_PENDING"?(lang==="ar"?"في طلب أو إيصال سابق يحتاج مراجعة. ما تعملش تحويل جديد.":"A previous request or receipt needs review. Do not transfer again."):t("common_error"));
     }
   };
 
@@ -187,7 +201,7 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
       <button
         key={tier}
         type="button"
-        disabled={isCurrent}
+        disabled={isCurrent&&!cloudflare}
         aria-pressed={selected}
         onClick={() => setAcademyTier(tier)}
         className={cn(
@@ -351,7 +365,10 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
             </section>
           )}
 
-          {amount !== null && (
+          {cloudflare&&pendingSubscription&&<p role="status" className="rounded-xl border border-attention-300 p-3 text-sm text-warning-ink">{lang==="ar"?"في اشتراك قيد المراجعة. ما تعملش تحويل تاني لحد ما حالة الطلب تتحدث.":"A subscription is awaiting review. Please do not make another transfer until it is resolved."}</p>}
+          {cloudflare&&(mySubs.isError||availability.isError)&&<p role="alert" className="text-sm text-destructive">{lang==="ar"?"تعذر تحميل تاريخ الاشتراك. برجاء المحاولة تاني قبل التحويل.":"Subscription history could not be loaded. Please retry before transferring."} <Button variant="outline" onClick={()=>void Promise.all([mySubs.refetch(),availability.refetch()])}>{lang==="ar"?"حاول تاني":"Retry"}</Button></p>}
+          {cloudflare&&availabilityReady&&!eligible&&<p className="rounded-xl border p-3 text-sm text-muted-foreground">{lang==="ar"?"الاشتراك ده مش متاح لحسابك حاليًا. ما تعملش تحويل.":"This subscription is unavailable to your account right now. Do not transfer."}</p>}
+          {amount !== null && (!cloudflare||nativeReady) && (
             <section className="space-y-3">
               <h2 className="text-sm font-semibold text-foreground">{t("checkout_method")}</h2>
               <div className="grid gap-3">
@@ -433,13 +450,14 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
                   disabled={!canPay || purchase.isPending || (needReceipt && !receiptUrl)}
                   onClick={handlePay}
                 >
-                  {purchase.isPending ? "…" : t("checkout_pay_now")}
+                  {purchase.isPending ? "…" : cloudflare?(lang==="ar"?"إرسال إيصال الدفع للمراجعة":"Submit payment receipt for review"):t("checkout_pay_now")}
                 </Button>
                 <div className="flex items-start gap-2 rounded-lg border border-attention-300/60 bg-attention-50 p-3 text-xs ">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning-ink" />
                   <p className="text-warning-ink ">
-                    <span className="font-semibold">{t("checkout_warning_title")}: </span>
-                    {t("checkout_warning_body")}
+                    <span className="font-semibold">{cloudflare?(lang==="ar"?"التفعيل بعد مراجعة الدفع":"Activation after verification"):t("checkout_warning_title")}: </span>
+                    {cloudflare?(lang==="ar"?"الاشتراك بيتفعّل بعد التأكد من استلام المبلغ. ما تكررش التحويل أثناء المراجعة.":"Your subscription activates after payment verification. Do not send a second transfer while awaiting review."):t("checkout_warning_body")}
+                    {cloudflare&&kind==="academy"&&<span className="mt-2 block">{lang==="ar"?"الدفع يدوي، ومفيش خصم أو تجديد تلقائي. إدارة انتهاء باقات الأكاديمية يدويًا.":"Payment is manual; there are no automatic recurring charges. Academy plan expiry is managed manually."}</span>}
                   </p>
                 </div>
               </CardContent>
@@ -457,7 +475,7 @@ export function CheckoutClient({ profile }: { profile: Profile }) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {!mySubs.data || mySubs.data.length === 0 ? (
+          {mySubs.isLoading ? <p className="text-sm text-muted-foreground">{t("common_loading")}</p> : mySubs.isError ? <p role="alert" className="text-sm text-destructive">{t("common_error")}</p> : !mySubs.data || mySubs.data.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("checkout_history_empty")}</p>
           ) : (
             <ul className="divide-y">

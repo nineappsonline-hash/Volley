@@ -1,7 +1,7 @@
 "use client";
 
-import { NativePhaseNotice } from "@/components/shared/native-phase-notice";
 import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
+import {useFamilyOverview} from "@/lib/cloudflare/family-client";
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -18,10 +18,13 @@ import { errorMessage } from "@/lib/utils";
 import { useChildren, useRemoveFamilyMember } from "@/lib/queries";
 import type { Profile } from "@/lib/types";
 
-export function FamilyCard(){const native=useCloudflareApplication();return native?<NativePhaseNotice feature="family"/>:<LegacyFamilyCard/>;}
-function LegacyFamilyCard() {
-  const { t } = useI18n();
-  const { data: children, isLoading } = useChildren();
+export function FamilyCard() {
+  const native=useCloudflareApplication();
+  const { t, lang } = useI18n();
+  const legacy=useChildren(!native);
+  const overview=useFamilyOverview(native);
+  const children=native?overview.data?.children:legacy.data;
+  const {isLoading,isError,refetch}=native?overview:legacy;
   const removeChild = useRemoveFamilyMember();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Profile | null>(null);
@@ -57,6 +60,8 @@ function LegacyFamilyCard() {
 
         {isLoading ? (
           <Skeleton className="h-20 w-full" />
+        ) : isError ? (
+          <div role="alert" className="rounded-lg border p-3"><p>{t("common_error")}</p><Button variant="outline" onClick={()=>refetch()}>{t("common_retry")}</Button></div>
         ) : !children || children.length === 0 ? (
           <EmptyState message={t("family_none")} icon={UsersRound} />
         ) : (
@@ -115,7 +120,7 @@ function LegacyFamilyCard() {
                       variant="destructive"
                       size="sm"
                       className="h-8 px-2 text-xs"
-                      onClick={() => handleRemove(child)}
+                      onClick={() => {if(!native||window.confirm(lang==="ar"?"هيتم فصل الملف من حسابك مع الاحتفاظ بسجل الأكاديمية والمدفوعات. متأكد؟":"Unlink this member from your account? Academy and payment history will be retained."))void handleRemove(child);}}
                     >
                       {t("family_remove_confirm")}
                     </Button>
@@ -136,9 +141,11 @@ function LegacyFamilyCard() {
           </div>
         )}
 
+        {native&&overview.data&&!overview.data.canAdd&&<p className="text-xs text-muted-foreground">{overview.data.eligible?(lang==="ar"?"لازم تكون عضو نشط في أكاديمية لإضافة أفراد العائلة.":"Active academy membership is required to add family members."):(lang==="ar"?"إضافة أفراد العائلة متاحة لحساب عضو بالغ ببريد موثّق.":"Adding family members requires a verified adult member account.")}</p>}
         <Button
           variant="outline"
           className="w-full"
+          disabled={native&&!overview.data?.canAdd}
           onClick={() => {
             setEditing(null);
             setDialogOpen(true);

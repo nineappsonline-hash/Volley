@@ -37,15 +37,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
+import { tournamentErrorMessage } from "@/lib/tournament-errors";
 import { computeLeagueStandings, computeRemainingGames } from "@/lib/tournament-results";
-import { cn, errorMessage } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import {
   useAddTournamentParticipants,
   useAddTournamentTeamMembers,
   useCreateTournamentTeam,
   useDeleteTournamentTeam,
   useGenerateTournamentFixtures,
-  useProfiles,
+  useTournamentRosterProfiles,
   useRemoveTournamentParticipant,
   useRemoveTournamentTeamMember,
   useRenameTournamentTeam,
@@ -69,7 +70,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
   const { t, lang } = useI18n();
   const { data: participants } = useTournamentParticipants(tournament.id);
   const { data: teams } = useTournamentTeams(tournament.id);
-  const { data: profiles } = useProfiles();
+  const { data: profiles } = useTournamentRosterProfiles(tournament.id);
 
   const addParticipants = useAddTournamentParticipants();
   const removeParticipant = useRemoveTournamentParticipant();
@@ -141,7 +142,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
         t("tr_generated").replace("{count}", String(created))
       );
     } catch (err) {
-      toast.error(errorMessage(err, t("common_error")));
+      toast.error(tournamentErrorMessage(err,lang,t("common_error")));
     }
   };
 
@@ -155,7 +156,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
       setNewTeamName("");
       setTeamOpen(false);
     } catch (err) {
-      toast.error(errorMessage(err, t("common_error")));
+      toast.error(tournamentErrorMessage(err,lang,t("common_error")));
     }
   };
 
@@ -173,7 +174,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
       toast.success(t("match_saved"));
       setScoreMatch(null);
     } catch (err) {
-      toast.error(errorMessage(err, t("common_error")));
+      toast.error(tournamentErrorMessage(err,lang,t("common_error")));
     }
   };
 
@@ -247,7 +248,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
           <Select value={tournament.format ?? ""} disabled={saveTournament.isPending || tournament.tournament_matches.length > 0}
             onValueChange={async (value: "league" | "knockout") => {
               try { await saveTournament.mutateAsync({ ...tournament, format: value }); }
-              catch (error) { toast.error(errorMessage(error, t("common_error"))); }
+              catch (error) { toast.error(tournamentErrorMessage(error,lang,t("common_error"))); }
             }}>
             <SelectTrigger className="max-w-xs" aria-label={lang === "ar" ? "نظام البطولة" : "Tournament format"}>
               <SelectValue placeholder={lang === "ar" ? "اختار نظام البطولة" : "Choose tournament format"} />
@@ -317,7 +318,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
                           });
                           setEditingTeamName(null);
                         } catch (err) {
-                          toast.error(errorMessage(err, t("common_error")));
+                          toast.error(tournamentErrorMessage(err,lang,t("common_error")));
                         }
                       }}
                     >
@@ -358,7 +359,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
                           try {
                             await deleteTeam.mutateAsync(tm.id);
                           } catch (err) {
-                            toast.error(errorMessage(err, t("common_error")));
+                            toast.error(tournamentErrorMessage(err,lang,t("common_error")));
                           }
                         }}
                       >
@@ -386,7 +387,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
                           try {
                             await removeTeamMember.mutateAsync(mem.id);
                           } catch (err) {
-                            toast.error(errorMessage(err, t("common_error")));
+                            toast.error(tournamentErrorMessage(err,lang,t("common_error")));
                           }
                         }}
                       >
@@ -591,7 +592,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
                       try {
                         await removeParticipant.mutateAsync(p.id);
                       } catch (err) {
-                        toast.error(errorMessage(err, t("common_error")));
+                        toast.error(tournamentErrorMessage(err,lang,t("common_error")));
                       }
                     }}
                   >
@@ -617,7 +618,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
                         memberIds: [p.id],
                       });
                     } catch (err) {
-                      toast.error(errorMessage(err, t("common_error")));
+                      toast.error(tournamentErrorMessage(err,lang,t("common_error")));
                     }
                   }}
                 >
@@ -688,7 +689,7 @@ export function TournamentRunner({ tournament }: { tournament: TournamentWithMat
                           participantIds: [p.id],
                         });
                       } catch (err) {
-                        toast.error(errorMessage(err, t("common_error")));
+                        toast.error(tournamentErrorMessage(err,lang,t("common_error")));
                       }
                     }}
                   >

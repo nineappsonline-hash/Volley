@@ -56,17 +56,17 @@ export async function publicGamesQuery(db,input,signingKey,bucket){
  if(input.action==='tournaments'||input.action==='tournament-sports'){
   const sport=input.sport===undefined?null:sportFilter(input.sport);
   if(input.sport!==undefined&&!sport)return {tournaments:[]};
-  const where="a.is_public=1 AND lower(s.name) IN ('volleyball','beach volleyball','basketball','tennis','padel')"+(sport?' AND lower(s.name)=?':'');
-  const from=' FROM tournaments t JOIN academies a ON a.id=t.academy_id JOIN sports s ON s.id=t.sport_id LEFT JOIN venues v ON v.id=t.venue_id WHERE '+where;
+  const where="(t.academy_id IS NULL OR a.is_public=1) AND lower(s.name) IN ('volleyball','beach volleyball','basketball','tennis','padel')"+(sport?' AND lower(s.name)=?':'');
+  const from=' FROM tournaments t LEFT JOIN academies a ON a.id=t.academy_id JOIN sports s ON s.id=t.sport_id LEFT JOIN venues v ON v.id=t.venue_id WHERE '+where;
   if(input.action==='tournament-sports'){
    const rows=await db.prepare('SELECT DISTINCT s.name sport'+from+' ORDER BY s.name LIMIT 1000').bind(...(sport?[sport]:[])).all();
    return {sports:rows.results.map(r=>r.sport)};
   }
   const rows=await db.prepare(`SELECT t.id,t.name,t.description,t.prize,t.start_date,t.end_date,t.start_time,t.end_time,t.participant_fee,t.max_participants,
    t.status,s.name sport,(SELECT count(*) FROM tournament_participants p WHERE p.tournament_id=t.id) participant_count,
-   json_object('name',a.name,'slug',a.slug,'area',a.area,'governorate',a.governorate) academy_json,
+   CASE WHEN a.id IS NULL THEN NULL ELSE json_object('name',a.name,'slug',a.slug,'area',a.area,'governorate',a.governorate) END academy_json,
    CASE WHEN v.id IS NULL THEN NULL ELSE json_object('name',v.name,'area',v.area,'governorate',v.governorate) END venue_json`+from+' ORDER BY t.start_date DESC,t.id LIMIT 100').bind(...(sport?[sport]:[])).all();
-  return {tournaments:rows.results.map(({academy_json,venue_json,...row})=>({...row,academy:JSON.parse(academy_json),venue:venue_json?JSON.parse(venue_json):null}))};
+  return {tournaments:rows.results.map(({academy_json,venue_json,...row})=>({...row,academy:academy_json?JSON.parse(academy_json):null,venue:venue_json?JSON.parse(venue_json):null}))};
  }
  if(input.action==='list'||input.action==='recent'){
   const sport=input.sport===undefined?null:sportFilter(input.sport);

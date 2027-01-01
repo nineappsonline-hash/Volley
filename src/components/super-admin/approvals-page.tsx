@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { CourtPayouts } from "@/components/playgrounds/court-payouts";
 import type { Venue } from "@/lib/types";
 import { PaymentApprovals } from "./payment-approvals";
+import {NativeSubscriptionApprovals} from "./native-subscription-approvals";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,7 +28,7 @@ export function ApprovalsPage() {
     ? ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
     : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const cloudflare=useCloudflareApplication();
-  const [section, setSection] = useState<"payments" | "playgrounds" | "owners" | "payouts">("payments");
+  const [section, setSection] = useState<"payments" | "subscriptions" | "playgrounds" | "owners" | "payouts">("payments");
   const [rejecting, setRejecting] = useState<Venue | null>(null);
   const [missingFields, setMissingFields] = useState<CourtReviewField[]>([]);
   const [reviewNote, setReviewNote] = useState("");
@@ -69,10 +70,11 @@ export function ApprovalsPage() {
     <nav aria-label={t("nav_approvals")} className="flex gap-4 overflow-x-auto border-b sm:gap-6">
       {([
         ["payments", t("approvals_payments"), undefined],
+        ["subscriptions", ar?"اشتراكات Playza":"Playza subscriptions", undefined],
         ["playgrounds", t("nav_playgrounds"), venues?.length],
         ["owners", t("approvals_owners"), ownerApplications?.length],
         ["payouts", ar ? "مستحقات الملاعب" : "Court payouts", undefined],
-      ] as const).map(([key,label,count]) => (
+      ] as const).filter(([key])=>cloudflare||key!=="subscriptions").map(([key,label,count]) => (
         <button key={key} type="button" aria-pressed={section === key} onClick={() => setSection(key)}
           className="flex min-h-12 shrink-0 items-center justify-center gap-2 border-b-2 border-transparent py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground">
           {label}{!!count && <span className="text-xs tabular-nums">{count}</span>}
@@ -81,7 +83,7 @@ export function ApprovalsPage() {
     </nav>
     {section === "payouts" ? <CourtPayouts admin /> : section === "owners" ? (
       <OwnerApprovals />
-    ) : section === "payments" ? <PaymentApprovals /> : <div className="space-y-4">
+    ) : section === "subscriptions" ? <NativeSubscriptionApprovals/> : section === "payments" ? <PaymentApprovals /> : <div className="space-y-4">
       <Button variant="outline" onClick={() => refetch()}>{t("sa_records_refresh")}</Button>
       {isLoading && <p>{t("common_loading")}</p>}
       {error && <p role="alert" className="text-destructive">{errorMessage(error, t("common_error"))}</p>}

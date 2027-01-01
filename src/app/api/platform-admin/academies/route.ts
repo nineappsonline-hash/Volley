@@ -1,4 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse,NextRequest } from "next/server";
+import bcrypt from "bcryptjs";
+import {applicationPreviewEnabled} from "@/lib/cloudflare/application-mode";
+import {migratedAuthFetch,MIGRATED_AUTH_COOKIE} from "@/lib/cloudflare/migrated-auth";
+import {requireSameOrigin,runtimeFailure,RuntimeError} from "@/lib/cloudflare/server";
+import {courtDraft} from "@/lib/cloudflare/court-draft";
+import {readJson} from "../../../../../cloudflare/runtime/security.mjs";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -94,7 +100,18 @@ const bodySchema = z.object({
     }),
 });
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  if(applicationPreviewEnabled()){
+   try {
+    requireSameOrigin(request);
+    const token=request.cookies.get(MIGRATED_AUTH_COOKIE)?.value;if(!token)throw new RuntimeError(401,'NOT_AUTHENTICATED');
+    const data=await readJson(request,256*1024),admin=data.admin;
+    if(!admin||admin.invite!==false||typeof admin.password!=='string'||admin.password.length<8||Buffer.byteLength(admin.password)>72)throw new RuntimeError(400,'FOUNDER_PASSWORD_REQUIRED');
+    const passwordHash=await bcrypt.hash(admin.password,12);
+    const response=await migratedAuthFetch('/account/admin-management',{method:'POST',token,body:{...data,admin:undefined,action:'create-academy',draftHash:courtDraft(request).hash,founder:{name:admin.name,username:admin.username,email:admin.email,phone:admin.phone,passwordHash}}});
+    return NextResponse.json(await response.json(),{status:response.status,headers:{'cache-control':'no-store'}});
+   } catch(error){return runtimeFailure(error)}
+  }
   const supabase = createClient();
   const {
     data: { user },

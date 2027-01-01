@@ -1,5 +1,7 @@
 "use client";
 
+import { useQuery } from '@tanstack/react-query';
+import { useCloudflareApplication,applicationRequest } from '@/lib/cloudflare/application-client';
 import { parseAcademyPrices } from "@/lib/academy-pricing";
 import { QueryState } from "@/components/shared/query-state";
 import { useEffect, useRef, useState } from "react";
@@ -58,10 +60,12 @@ interface SlotDraft {
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
 export function OnboardingWizard() {
-  const { t } = useI18n();
+  const { t,lang } = useI18n();const ar=lang==='ar',native=useCloudflareApplication();
   const router = useRouter();
   const academyQuery = useAcademy();
   const { data: academy } = academyQuery;
+  const setupAttempt=useRef<{key:string;requestId:string}|null>(null);
+  const registration=useQuery({queryKey:['academy-setup-status',academy?.id],enabled:native&&!!academy?.id,queryFn:()=>applicationRequest<{registration:{status:string;review_note:string|null}|null}>('/api/cloudflare/account/academy-member',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'academy-setup-status',academyId:academy!.id})})});
   const updateAcademy = useUpdateAcademy();
   const saveCoach = useSaveCoach();
   const saveTemplate = useSaveTemplate();
@@ -125,6 +129,12 @@ export function OnboardingWizard() {
       let prices;
       try { prices = parseAcademyPrices(monthlySessions, monthlyPrice, tryoutPrice); }
       catch { throw new Error(t("field_required")); }
+      if(native){
+        const payload={academyId:academy.id,prices,coaches:coaches.filter(c=>c.name.trim()).map(c=>({name:c.name.trim(),phone:c.phone.trim()||null,specialty:c.specialty.trim()||null})),slots:slots.map(s=>({...s,name:t(`avail_day_${s.weekday}` as keyof Dict)}))};
+        const key=JSON.stringify(payload);if(setupAttempt.current?.key!==key)setupAttempt.current={key,requestId:crypto.randomUUID()};
+        await applicationRequest('/api/cloudflare/account/academy-member',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...payload,action:'complete-academy-setup',requestId:setupAttempt.current.requestId})});
+        setDone(true);toast.success(t('onboarding_done'));setTimeout(()=>router.push('/academy'),900);return;
+      }
       await updateAcademy.mutateAsync({ id: academy.id, ...prices });
 
       for (const c of coaches) {
@@ -149,7 +159,7 @@ export function OnboardingWizard() {
 
       setDone(true);
       toast.success(t("onboarding_done"));
-      setTimeout(() => router.push("/dashboard"), 900);
+      setTimeout(() => router.push(native?"/academy":"/dashboard"), 900);
     } catch (err) {
       toast.error(errorMessage(err, t("common_error")));
     } finally {
@@ -169,7 +179,7 @@ export function OnboardingWizard() {
           </div>
           <h2 className="text-xl font-bold">{t("onboarding_welcome")}</h2>
           <p className="max-w-sm text-sm text-muted-foreground">
-            {t("onboarding_done_hint")}
+            {native?(ar?'تم حفظ الإعدادات. تقدر تدير أكاديميتك الآن، وصفحتها العامة بتحتاج اعتماد الإدارة.':'Setup saved. You can manage your academy now; public listings require platform approval.'):t("onboarding_done_hint")}
           </p>
         </CardContent>
       </Card>
@@ -183,6 +193,8 @@ export function OnboardingWizard() {
         subtitle={t("onboarding_subtitle")}
       />
 
+      {native&&registration.data?.registration?.status==='pending'&&<p className="rounded-lg border border-primary/40 p-3 text-sm" role="status">{ar?'الأكاديمية خاصة حاليًا لحد مراجعة الإدارة. يمكنك إعدادها بدون نشرها.':'Your academy is private until platform review. You can finish setting it up without publishing.'}</p>}
+      {native&&registration.data?.registration?.status==='rejected'&&<p className="rounded-lg border border-destructive p-3 text-sm" role="status">{ar?'طلب النشر لم يُقبل: ':'Publication was not approved: '}{registration.data.registration.review_note}</p>}
       {/* Step indicator */}
       <div className="flex items-center gap-2">
         {STEPS.map((key, i) => (
@@ -447,7 +459,7 @@ export function OnboardingWizard() {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => router.push("/dashboard")}
+                onClick={() => router.push(native?"/academy":"/dashboard")}
               >
                 {t("onboarding_skip")}
               </Button>

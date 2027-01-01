@@ -1,5 +1,3 @@
-import { applicationPreviewEnabled } from "@/lib/cloudflare/application-mode";
-import { NativePhaseNotice } from "@/components/shared/native-phase-notice";
 import type { Metadata } from "next";
 import { getPublicTournaments } from "@/lib/public-games";
 import { PublicTournamentBrowser } from "@/components/dashboard/public-browse-lists";
@@ -16,13 +14,14 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
   if (!session) return <PublicTournamentBrowser tournaments={await getPublicTournaments()} />;
   const { user, profile } = session;
   const { create } = await searchParams;
-  if(applicationPreviewEnabled()&&profile.role!=="member")return <NativePhaseNotice feature="tournaments"/>;
+  const isOrganizer=user.role==="admin"||user.role==="super_admin";
 
   return (
     <div className="space-y-6">
       {profile.role === "member" && <section id="my-tournaments" className="scroll-mt-24"><MyTournamentsCard memberId={profile.id} /></section>}
-    {profile.role === "member" ? <PublicTournamentBrowser tournaments={await getPublicTournaments()} /> : <TournamentsClient
-      canCreate={user.role === "admin" || user.role === "super_admin"}
+    {!isOrganizer ? <PublicTournamentBrowser tournaments={await getPublicTournaments()} /> : <TournamentsClient
+      canCreate={isOrganizer}
+      platformAdmin={user.role==="super_admin"}
       autoCreate={create === "1"}
     />}
     </div>

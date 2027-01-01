@@ -12,12 +12,13 @@ import { errorMessage } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { QueryState } from "@/components/shared/query-state";
+import { AcademyRegistrationReviews } from "./academy-registration-reviews";
 import { CreateAcademyDialog } from "./create-academy-dialog";
 
 export function CreateAcademyButton(){
- const {lang}=useI18n();const ar=lang==="ar";const refresh=useRefreshTraining();
+ const {lang}=useI18n();const ar=lang==="ar";const refresh=useRefreshTraining();const native=useCloudflareApplication();
  const [open,setOpen]=useState(false);const [created,setCreated]=useState<string|null>(null);
- return <>{created?<div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">{ar?"الأكاديمية جاهزة. أضف مجموعات التدريب الآن.":"Academy is ready. Add training groups now."}</p><Button size="sm" variant="outline" onClick={()=>setCreated(null)}>{ar?"إنشاء أكاديمية أخرى":"Create another academy"}</Button></div><AcademyTrainingManager academyId={created}/></div>:<Button onClick={()=>setOpen(true)}>{ar?"إنشاء أكاديمية":"Create academy"}</Button>}<CreateAcademyDialog open={open} onOpenChange={setOpen} onCreated={async id=>{setCreated(id);await refresh();}}/></>;
+ return <>{native&&<AcademyRegistrationReviews/>}{created?<div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">{ar?"الأكاديمية جاهزة. أضف مجموعات التدريب الآن.":"Academy is ready. Add training groups now."}</p><Button size="sm" variant="outline" onClick={()=>setCreated(null)}>{ar?"إنشاء أكاديمية أخرى":"Create another academy"}</Button></div><AcademyTrainingManager academyId={created}/></div>:<Button onClick={()=>setOpen(true)}>{ar?"إنشاء أكاديمية":"Create academy"}</Button>}<CreateAcademyDialog open={open} onOpenChange={setOpen} onCreated={async id=>{setCreated(id);await refresh();}}/></>;
 }
 export function AcademyTrainingManager({academyId,ownerManaged=false,branchFilter=""}:{academyId:string;ownerManaged?:boolean;branchFilter?:string}){
  const {lang}=useI18n();const ar=lang==="ar";const native=useCloudflareApplication();const query=useTrainingPrograms(academyId,true);const refresh=useRefreshTraining();const [editing,setEditing]=useState<TrainingProgram|"new"|null>(null);const [busy,setBusy]=useState(false);

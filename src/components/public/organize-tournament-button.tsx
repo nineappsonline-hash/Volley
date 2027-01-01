@@ -6,6 +6,7 @@ import { Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { isPlatformAdmin } from "@/lib/platform-admin";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 import { useI18n } from "@/lib/i18n";
 
 /**
@@ -15,10 +16,15 @@ import { useI18n } from "@/lib/i18n";
  */
 export function OrganizeTournamentButton() {
   const { t } = useI18n();
+  const cloudflare=useCloudflareApplication();
   const [canCreate, setCanCreate] = useState(false);
 
   useEffect(() => {
     let alive = true;
+    if(cloudflare){
+      applicationRequest<{canCreate:boolean}>("/api/cloudflare/tournaments-admin",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"permission"})}).then(r=>{if(alive)setCanCreate(r.canCreate)}).catch(()=>{if(alive)setCanCreate(false)});
+      return ()=>{alive=false};
+    }
     createClient()
       .auth.getUser()
       .then(({ data }) => {
@@ -36,7 +42,7 @@ export function OrganizeTournamentButton() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [cloudflare]);
 
   if (!canCreate) return null;
 

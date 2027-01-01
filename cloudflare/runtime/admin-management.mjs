@@ -1,3 +1,4 @@
+import {academyRegistrationAdmin} from './academy-registration.mjs';
 import {ApiError,isPlatformAdmin,uuid} from './security.mjs';
 import {presentAcademyMedia} from './public-media.mjs';
 const fail=(code,status=400)=>{throw new ApiError(status,code)};
@@ -5,6 +6,7 @@ const guard=(db,s)=>db.prepare("INSERT OR REPLACE INTO playza_runtime_assert(id,
 const check=(db,sql,...a)=>db.prepare('INSERT OR REPLACE INTO playza_runtime_assert(id,ok) VALUES(1,('+sql+'))').bind(...a);
 export async function adminManagement(db,bucket,s,input){
  if(!isPlatformAdmin(s.account))fail('ADMIN_REQUIRED',403);
+ if(['academy-registrations','review-academy-registration','academy-venue-pool','create-academy'].includes(input.action))return academyRegistrationAdmin(db,bucket,s,input);
  if(input.action==='academies'){
   const {results}=await db.prepare("SELECT id,name,slug,description,address,country,governorate,area,lat,lng,cover_url,logo_url,is_public,is_trial,trial_ends_at,trial_extended_at,session_booking_enabled,platform_fee_percent,plan,monthly_sessions,monthly_price,tryout_price,created_at FROM academies ORDER BY created_at DESC,id LIMIT 1001").all();if(results.length>1000)fail('ADMIN_PAGINATION_REQUIRED',409);
   const cache=new Map();

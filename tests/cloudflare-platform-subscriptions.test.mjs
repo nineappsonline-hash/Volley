@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import worker from '../cloudflare/auth-preview-worker.mjs';
+import {TestD1,TestR2,TEST_KEY,seedAccount,seedGame} from './helpers/runtime-db.mjs';
+import {issueSession} from '../cloudflare/runtime/auth.mjs';
+import {subscriptionPrice,extendSubscriptionExpiry} from '../cloudflare/runtime/platform-subscriptions.mjs';
+import {sha256} from '../cloudflare/runtime/security.mjs';
+import {profileJson} from '../cloudflare/runtime/account.mjs';
+import {uploadReceipt} from '../cloudflare/runtime/uploads.mjs';
+import {nativeMatchBook,nativeReviewPayment} from '../cloudflare/runtime/manual-match-payments.mjs';
+import {resolveRefund,walletAccount} from '../cloudflare/runtime/wallet.mjs';
+
+const id=()=>crypto.randomUUID();
+const img=(n)=>new Uint8Array([255,216,255,224,n,1,2,3,4,255,217]);
+const fixture=async()=>{
+ const db=new TestD1(),bucket=new TestR2(),env={PLAYZA_DB:db,PLAYZA_FILES:bucket,RUNTIME_SERVICE_KEY:TEST_KEY,PLAYZA_NATIVE_MATCH_ENABLED:'true',PLAYZA_WALLET_PREVIEW_ENABLED:'true'};
+ for(const f of readdirSync(new URL('../cloudflare/migrations/',import.meta.url)).filter(f=>f>='0011'&&f<='0033').sort())db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+f,import.meta.url),'utf8'));
+ db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0038_native_platform_subscriptions.sql',import.meta.url),'utf8'));
+ const [member,other,owner,owner2,reviewer]=await Promise.all([seedAccount(db),seedAccount(db),seedAccount(db,{raw_app_meta_data:{role:'admin'}}),seedAccount(db,{raw_app_meta_data:{role:'admin'}}),seedAccount(db,{email:'mo.dowaik@gmail.com'})]);
+ const academy=id(),academy2=id();
+ await db.prepare("INSERT INTO academies(id,name,plan,is_trial,trial_ends_at) VALUES(?,'Synthetic Academy','starter',1,'2099-01-01'),(?,'Other Academy','starter',1,'2099-01-01')").bind(academy,academy2).run();
+ for(const [u,role,aid] of [[member,'member',null],[other,'member',academy2],[owner,'admin',academy],[owner2,'admin',academy],[reviewer,'member',null]])await db.prepare("UPDATE profiles SET member_plan='free',role=?,academy_id=?,is_active=1 WHERE id=?").bind(role,aid,u.id).run();
+ const sessions={};for(const u of [member,other,owner,owner2,reviewer])sessions[u.id]=await issueSession(db,{userId:u.id,verifiedHash:u.encrypted_password});
+ const req=(u,input)=>worker.fetch(new Request('https://test.invalid/account/platform-subscriptions',{method:'POST',headers:{'x-playza-service-key':TEST_KEY,...(u?{'x-playza-session':sessions[u.id].token}:{}),'content-type':'application/json'},body:JSON.stringify(input)}),env);
+ const read=async(r,status=200)=>{assert.equal(r.status,status,await r.clone().text());return r.json()};
+ const upload=async(u,n)=>{const r=await worker.fetch(new Request('https://test.invalid/account/platform-subscriptions',{method:'PUT',headers:{'x-playza-service-key':TEST_KEY,'x-playza-session':sessions[u.id].token,'content-type':'image/jpeg'},body:img(n)}),env);return (await read(r,201)).key;};
+ const purchase=(u,key,extra={})=>req(u,{action:'purchase',kind:'member',plan:'pro',billingCycle:'monthly',method:'instapay',receiptKey:key,expectedAmountPiastres:10000,...extra});
+ const approve=(subscriptionId,ref,amount=10000)=>req(reviewer,{action:'review',subscriptionId,decision:'approved',confirmedPayment:true,confirmedAmountPiastres:amount,paymentReference:ref});
+ const reject=(subscriptionId)=>req(reviewer,{action:'review',subscriptionId,decision:'rejected',confirmedNoPayment:true,reason:'No incoming funds in fixture'});
+ return {db,bucket,member,other,owner,owner2,reviewer,academy,academy2,req,read,upload,purchase,approve,reject};
+};
+test('exact published plan prices, invalid pairs and month-end clamping',()=>{
+ assert.equal(subscriptionPrice('member','pro','monthly'),10000);
+ assert.equal(subscriptionPrice('member','pro','semi'),50000);
+ assert.equal(subscriptionPrice('member','pro','yearly'),100000);
+ assert.equal(subscriptionPrice('academy','plus','monthly'),150000);
+ assert.equal(subscriptionPrice('academy','plus','yearly'),1500000);
+ assert.equal(subscriptionPrice('academy','elite','monthly'),190000);
+ assert.equal(subscriptionPrice('academy','elite','yearly'),1900000);
+ for(const pair of [['academy','elite','semi'],['member','elite','yearly'],['academy','pro','monthly'],['__proto__','x','x'],['member','constructor','monthly']])assert.equal(subscriptionPrice(...pair),null);
+ assert.equal(extendSubscriptionExpiry(null,'monthly',Date.parse('2027-01-31T12:30:15Z')),'2027-02-28T12:30:15.000Z');
+ assert.equal(extendSubscriptionExpiry('2028-01-31T12:30:15Z','monthly',Date.parse('2027-01-31T12:30:15Z')),'2028-02-29T12:30:15.000Z');
+ assert.equal(profileJson({member_plan:'premium',premium_expires_at:'2020-01-01'},{}).member_plan,'free');
+ assert.equal(profileJson({member_plan:'premium',premium_expires_at:null},{}).member_plan,'premium');
+});
+test('receipt-scoped purchase, approval, replay, duplicate proof and no premature credit',async()=>{
+ const f=await fixture(),{db,bucket,member,other,reviewer,read,req,upload,purchase,approve,reject}=f;
+ try{
+ await read(await req(null,{action:'list'}),401);
+ const key=await upload(member,1),secondKey=await upload(member,2);
+ assert.ok(key.startsWith('runtime/subscription-receipts/'+member.id+'/'));
+ await assert.rejects(()=>db.prepare('INSERT INTO playza_runtime_receipt_claims(object_key,participant_id,user_id) VALUES(?,?,?)').bind(key,id(),member.id).run(),/SUBSCRIPTION_RECEIPT_PURPOSE_REQUIRED/);
+ await read(await purchase(other,key),409);
+ await read(await purchase(member,key,{expectedAmountPiastres:1}),409);
+ await read(await purchase(member,key,{method:'kashier'}),400);
+ assert.equal((await read(await req(member,{action:'availability'}))).allowed.member,true);
+ const p=await read(await purchase(member,key));
+ assert.equal((await read(await req(member,{action:'availability'}))).pending.member,true);
+ assert.equal(p.status,'pending');assert.equal((await read(await purchase(member,key))).replayed,true);
+ assert.equal((await db.prepare('SELECT member_plan FROM profiles WHERE id=?').bind(member.id).first()).member_plan,'free');
+ assert.equal((await db.prepare("SELECT count(*) n FROM playza_native_email_events WHERE kind='receipt'").first()).n,0);
+ await read(await purchase(member,secondKey),409);
+ assert.equal((await read(await req(other,{action:'list'}))).rows.length,0);
+ await read(await req(other,{action:'admin-list'}),403);
+ const mine=(await read(await req(member,{action:'list'}))).rows;assert.equal(mine.length,1);assert.equal(mine[0].receipt_url,null);
+ const list=(await read(await req(reviewer,{action:'admin-list'}))).rows;assert.equal(list[0].reviewable,true);assert.equal(list[0].buyer_name,'Validation player');
+ await read(await req(other,{action:'receipt',subscriptionId:p.id}),404);
+ const image=await req(reviewer,{action:'receipt',subscriptionId:p.id});assert.equal(image.status,200);assert.deepEqual(new Uint8Array(await image.arrayBuffer()),img(1));assert.equal(image.headers.get('cache-control'),'private, no-store');
+ await read(await req(member,{action:'review',subscriptionId:p.id,decision:'approved',confirmedPayment:true,confirmedAmountPiastres:10000,paymentReference:'TX-1'}),403);
+ await read(await approve(p.id,'TX-1',1),409);
+ await read(await req(reviewer,{action:'review',subscriptionId:p.id,decision:'approved',paymentReference:'TX-1',confirmedAmountPiastres:10000}),400);
+ const original=bucket.objects.get(key).bytes;bucket.objects.get(key).bytes=img(9);await read(await approve(p.id,'TX-1'),409);bucket.objects.get(key).bytes=original;
+ assert.equal((await read(await approve(p.id,'TX-1'))).status,'verified');
+ assert.equal((await read(await approve(p.id,'TX-1'))).replayed,true);
+ assert.equal((await db.prepare('SELECT member_plan FROM profiles WHERE id=?').bind(member.id).first()).member_plan,'premium');
+ const expiry=(await db.prepare('SELECT premium_expires_at FROM profiles WHERE id=?').bind(member.id).first()).premium_expires_at;
+ assert.ok(Date.parse(expiry)>Date.now());
+ assert.equal((await db.prepare("SELECT count(*) n FROM playza_native_email_events WHERE kind='receipt'").first()).n,1);
+ assert.equal((await db.prepare('SELECT count(*) n FROM payments').first()).n,0);
+ assert.equal((await db.prepare('SELECT count(*) n FROM playza_wallet_entries').first()).n,0);
+ const duplicateKey=await upload(other,1);await read(await purchase(other,duplicateKey),409);
+ const second=await read(await purchase(member,secondKey));await read(await approve(second.id,'TX-1'),409);
+ await read(await reject(second.id));assert.equal((await read(await reject(second.id))).replayed,true);
+ assert.equal((await db.prepare('SELECT premium_expires_at FROM profiles WHERE id=?').bind(member.id).first()).premium_expires_at,expiry);
+ const thirdKey=await upload(member,3),third=await read(await purchase(member,thirdKey));await read(await approve(third.id,'TX-2'));
+ assert.ok(Date.parse((await db.prepare('SELECT premium_expires_at FROM profiles WHERE id=?').bind(member.id).first()).premium_expires_at)>Date.parse(expiry));
+ await assert.rejects(()=>db.prepare("INSERT INTO playza_manual_match_payments(participant_id,game_id,user_id,method,receipt_key,receipt_sha256,amount_piastres,status,created_at,reviewed_at,reviewed_by,payment_reference) VALUES(?,?,?,?,?,?,100,'approved',?,?,?,'TX-1')").bind(id(),id(),member.id,'instapay',key,'a'.repeat(64),new Date().toISOString(),new Date().toISOString(),reviewer.id).run(),/PAYMENT_REFERENCE_ALREADY_USED/);
+ await assert.rejects(()=>db.prepare('DELETE FROM plan_subscriptions WHERE id=?').bind(p.id).run());
+ await assert.rejects(()=>db.prepare("UPDATE playza_native_subscription_payments SET amount_piastres=1 WHERE subscription_id=?").bind(p.id).run());
+ await assert.rejects(()=>db.prepare("INSERT INTO playza_native_academy_adjustments(request_id,academy_id,member_id,input_hash,ledger_id,refund_reference,created_at) VALUES(?,?,?,?,?,?,?)").bind(id(),id(),member.id,'a'.repeat(64),id(),'TX-1',new Date().toISOString()).run());
+ }finally{db.close()}
+});
+test('academy plan scope, one pending across owners, verified activation and legacy preservation',async()=>{
+ const {db,bucket,member,owner,owner2,reviewer,academy,academy2,read,req,upload,purchase,approve,reject}=await fixture();
+ try{
+ const selection={kind:'academy',plan:'plus',billingCycle:'monthly',expectedAmountPiastres:150000};
+ await read(await purchase(member,await upload(member,4),selection),403);
+ const key=await upload(owner,5),p=await read(await purchase(owner,key,selection));
+ assert.equal((await db.prepare('SELECT plan FROM academies WHERE id=?').bind(academy).first()).plan,'starter');
+ assert.equal((await read(await req(owner2,{action:'availability'}))).pending.academy,true);
+ assert.equal((await read(await req(member,{action:'availability'}))).allowed.academy,false);
+ await read(await purchase(owner2,await upload(owner2,6),selection),409);
+ await read(await approve(p.id,'ACTUAL-ACADEMY',150000));
+ assert.equal((await read(await req(owner2,{action:'availability'}))).pending.academy,false);
+ let a=await db.prepare('SELECT plan,is_trial,trial_ends_at FROM academies WHERE id=?').bind(academy).first();
+ assert.deepEqual({...a},{plan:'plus',is_trial:0,trial_ends_at:null});
+ assert.equal((await db.prepare('SELECT plan FROM academies WHERE id=?').bind(academy2).first()).plan,'starter');
+ const rejected=await read(await purchase(owner,await upload(owner,7),{...selection,plan:'elite',expectedAmountPiastres:190000}));await read(await reject(rejected.id));
+ assert.equal((await db.prepare('SELECT plan FROM academies WHERE id=?').bind(academy).first()).plan,'plus');
+ const legacy=id(),name=member.id+'/old.jpg',bytes=img(8),digest=await sha256(bytes),preexistingKey=await upload(member,9);
+ await bucket.put('subscription-receipts/'+name,bytes);
+ await db.prepare("INSERT INTO _playza_migration_storage_objects(id,bucket_id,object_name,owner_id,source_record_json,source_sha256,verified_bytes,verified_content_type,verified_at) VALUES(?,'subscription-receipts',?,?,'{}',?,?,'image/jpeg','2026-01-01')").bind(id(),name,member.id,digest,bytes.length).run();
+ await db.prepare("INSERT INTO plan_subscriptions(id,user_id,kind,plan,billing_cycle,amount,method,receipt_url,receipt_status,created_at) VALUES(?,?,'member','pro','monthly',100,'instapay',?,'pending','2026-01-01')").bind(legacy,member.id,name).run();
+ const list=(await read(await req(reviewer,{action:'admin-list'}))).rows;
+ assert.equal(list.find(r=>r.id===legacy).historical,true);assert.equal(list.find(r=>r.id===legacy).reviewable,false);
+ const image=await req(reviewer,{action:'receipt',subscriptionId:legacy});assert.equal(image.status,200);assert.deepEqual(new Uint8Array(await image.arrayBuffer()),bytes);
+ await read(await approve(legacy,'HISTORICAL'),409);
+ await read(await purchase(member,preexistingKey),409);
+ assert.equal((await db.prepare('SELECT receipt_status FROM plan_subscriptions WHERE id=?').bind(legacy).first()).receipt_status,'pending');
+ await db.prepare("UPDATE profiles SET member_plan='premium',premium_expires_at=NULL WHERE id=?").bind(member.id).run();
+ assert.equal((await read(await req(member,{action:'availability'}))).allowed.member,false);
+ }finally{db.close()}
+});
+
+test('migration preserves real native match approval/refund fixture while blocking cross-domain reference reuse both directions',async()=>{
+ const {db,bucket,member,other,reviewer,read,upload,purchase,approve}=await fixture();
+ try{
+ const subscription=await read(await purchase(member,await upload(member,10)));
+ await read(await approve(subscription.id,'SUBSCRIPTION-REFERENCE'));
+ const session=async(account)=>{const token=(await issueSession(db,{userId:account.id,verifiedHash:account.encrypted_password})).token;return {account,hash:await sha256(token),token}};
+ const player=await session(other),admin=await session(reviewer);
+ const game=await seedGame(db,{host_pays:0,share_price:100,max_players:2});
+ const key=(await uploadReceipt(db,bucket,other,new Request('https://test.invalid',{method:'PUT',body:img(11)}))).key;
+ const pending=await nativeMatchBook(db,bucket,player,{gameId:game.id,requestId:id(),paymentMethod:'instapay',receiptKey:key,expectedAmountPiastres:10000});
+ assert.equal(pending.paymentStatus,'pending');
+ const decision={participantId:pending.participantId,decision:'approved',confirmedPayment:true,confirmedAmountPiastres:10000,paymentReference:'SUBSCRIPTION-REFERENCE'};
+ await assert.rejects(()=>nativeReviewPayment(db,bucket,admin,decision));
+ assert.equal((await db.prepare('SELECT pay_status FROM friendly_game_participants WHERE id=?').bind(pending.participantId).first()).pay_status,'pending');
+ assert.equal((await nativeReviewPayment(db,bucket,admin,{...decision,paymentReference:'MATCH-REFERENCE'})).status,'approved');
+ await resolveRefund(db,admin,{participantId:pending.participantId,resolution:'wallet',confirmedPayment:true,confirmedAmountPiastres:10000,originalPaymentReference:'MATCH-REFERENCE',reason:'synthetic refund test'});
+ assert.equal((await walletAccount(db,player)).balancePiastres,10000);
+ const second=await read(await purchase(member,await upload(member,12)));
+ await read(await approve(second.id,'MATCH-REFERENCE'),409);
+ await read(await approve(second.id,'SUBSCRIPTION-REFERENCE-2'));
+ assert.equal((await walletAccount(db,player)).balancePiastres,10000);
+ }finally{db.close()}
+});

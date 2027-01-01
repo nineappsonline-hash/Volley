@@ -44,6 +44,7 @@ export async function academySettings(db,s,input){
    else if(k==='platform_fee_percent'){if(!Number.isFinite(v)||v<0||v>100||Math.round(v*100)!==v*100&&Math.abs(Math.round(v*100)-v*100)>1e-6)fail('INVALID_PLATFORM_FEE',400);out[k]=v}
    else {if(v!==null&&(piastres(v)>=10000000000))fail('INVALID_TRAINING_PRICE',400);out[k]=v}
   }
+  if(out.is_public===1){const registration=await db.prepare('SELECT status FROM playza_native_academy_registrations WHERE academy_id=?').bind(a.id).first();if(registration&&registration.status!=='approved')fail('ACADEMY_REVIEW_REQUIRED',403);}
   const effective={...a,...out};if((effective.monthly_sessions===null)!==(effective.monthly_price===null))fail('MONTHLY_PRICE_AND_SESSIONS_REQUIRED',400);
   const keys=Object.keys(out).filter(k=>out[k]!==a[k]);if(!keys.length)return {ok:true};
   const steps=[guard(),check(db,'SELECT count(*) FROM academies WHERE id=? AND '+keys.map(k=>k+' IS ?').join(' AND '),a.id,...keys.map(k=>a[k]))];

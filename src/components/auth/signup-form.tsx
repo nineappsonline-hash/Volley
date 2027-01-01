@@ -62,7 +62,7 @@ import { useI18n } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { GoogleSignInButton, OrDivider } from "@/components/auth/google-signin-button";
 import { useAuth, type SignupVenue } from "@/lib/auth";
-import { useCloudflareApplication } from "@/lib/cloudflare/application-client";
+import { useCloudflareApplication,applicationRequest } from "@/lib/cloudflare/application-client";
 
 const joinSchema = (t: (k: any) => string) =>
   z
@@ -162,7 +162,7 @@ export function SignupForm() {
   const [pushPromptOpen, setPushPromptOpen] = useState(false);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const pendingNav = useRef<(() => void) | null>(null);
-  const initialMode: Role = !cloudflarePreview && searchParams.get("mode") === "tenant" ? "tenant" : "member";
+  const initialMode: Role = searchParams.get("mode") === "tenant" ? "tenant" : "member";
   const [mode, setMode] = useState<Role>(initialMode);
   const [location, setLocation] = useState({
     country: "",
@@ -196,9 +196,11 @@ export function SignupForm() {
   const joiningAcademyId = searchParams.get("academy");
 
   useEffect(() => {
+    if(mode!=='tenant')return;
     let stale = false;
     (async () => {
       try {
+        if(cloudflarePreview){const data=await applicationRequest<{venues:PoolVenue[]}>("/api/cloudflare/venue-manager?action=pool");if(!stale){setPoolVenues(data.venues);setPoolLoaded(true);}return;}
         const { data } = await createClient()
           .from("venues")
           .select(
@@ -229,7 +231,7 @@ export function SignupForm() {
     return () => {
       stale = true;
     };
-  }, []);
+  }, [mode,cloudflarePreview]);
 
   const isTenant = mode === "tenant";
 
@@ -262,10 +264,9 @@ export function SignupForm() {
       const destination = academy?.newName ? "/onboarding" : registrationDestination(searchParams.get("redirectedFrom"), gameInvite);
       let session: unknown;
       if (cloudflarePreview) {
-        if (academy?.newName || academy?.code) throw new Error(lang==="ar"?"إعداد الأكاديمية متوقف مؤقتًا أثناء التحديث. يمكنك إنشاء حساب لاعب.":"Academy setup is temporarily unavailable. You can create a player account.");
         const response = await fetch("/api/cloudflare/register",{
           method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},
-          body:JSON.stringify({email,password,name,username,phone,gender:academy?.gender,birth_date:academy?.birth_date,country:academy?.country}),
+          body:JSON.stringify({email,password,name,username,phone,gender:academy?.gender,birth_date:academy?.birth_date,country:academy?.country,academyCode:academy?.code,...(academy?.newName?{academyMode:true,academy:{name:academy.newName,sports:academy.sports?.split(','),country:academy.country,governorate:academy.governorate,area:academy.city,venues:academy.venues}}:{})}),
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error ?? "SIGNUP_UNAVAILABLE");
@@ -280,7 +281,9 @@ export function SignupForm() {
           router.push(`/auth/continue?next=${encodeURIComponent(destination)}`);
           router.refresh();
         };
-        if (destination !== "/dashboard" && !academy?.newName) {
+        if ((destination !== "/dashboard" || (cloudflarePreview && academy?.code)) && !academy?.newName) {
+          navigate();
+        } else if (academy?.newName && cloudflarePreview) {
           navigate();
         } else if (academy?.newName) {
           // Someone opening an academy has no use for an academy suggestion,
@@ -309,8 +312,9 @@ export function SignupForm() {
         setConfirming(true);
         toast.info(t("signup_check_email"));
       }
-    } catch {
-      toast.error(t("signup_error"));
+    } catch (error) {
+      const code=error instanceof Error?error.message:'';
+      toast.error(cloudflarePreview&&code==='INVALID_ACADEMY_CODE'?(lang==='ar'?'كود الأكاديمية غير صالح أو لم يتم اعتماد الأكاديمية بعد.':'Academy code is invalid or the academy has not been approved.'):cloudflarePreview&&code==='ACADEMY_SIGNUP_CONFLICT'?(lang==='ar'?'البريد أو اسم المستخدم مستخدم بالفعل، أو بيانات الملعب تحتاج مراجعة.':'Email or username is already in use, or court details need review.'):t("signup_error"));
     } finally {
       setLoading(false);
     }
@@ -481,7 +485,7 @@ export function SignupForm() {
             <button
               key={r}
               type="button"
-              onClick={() => {if(cloudflarePreview&&r==="tenant"){toast.info(lang==="ar"?"تسجيل الأكاديميات متوقف مؤقتًا أثناء التحديث.":"Academy registration is temporarily unavailable.");return;} r==="owner"?router.push("/signup/owner"):setMode(r);}}
+              onClick={() => {r==="owner"?router.push("/signup/owner"):setMode(r);}}
               aria-pressed={r === "owner" ? false : mode === r}
               className={cn(
                 "rounded-lg px-3 py-2 text-sm font-semibold transition-all",
@@ -1083,6 +1087,7 @@ export function SignupForm() {
                       </FormItem>
                     )}
                   />
+                  <FormField control={joinForm.control} name="academy_code" render={({field})=><FormItem><FormLabel>{t("signup_academy_code")} ({lang==='ar'?'اختياري':'optional'})</FormLabel><FormControl><Input dir="ltr" maxLength={100} placeholder={t("signup_academy_code_hint")} {...field}/></FormControl><FormMessage/></FormItem>}/><p className="text-xs text-muted-foreground">{t("signup_academy_code_optional")}</p>
                     </>
                   )}
                   </div>

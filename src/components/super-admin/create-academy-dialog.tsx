@@ -1,4 +1,5 @@
 "use client";
+import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -145,6 +146,7 @@ export function CreateAcademyDialog({
 }: CreateAcademyDialogProps) {
   const { t, lang } = useI18n();
   const ar = lang === "ar";
+  const native=useCloudflareApplication();const submitAttempt=useRef<{key:string;id:string}|null>(null);
   const copy = (en: string, arText: string) => (ar ? arText : en);
   const queryClient = useQueryClient();
 
@@ -158,7 +160,7 @@ export function CreateAcademyDialog({
     plan: "elite" as Plan,
     is_trial: true,
     trial_ends_at: "",
-    is_public: true,
+    is_public: !native,
   });
   const [sports, setSports] = useState<string[]>([]);
   const [monthlySessions, setMonthlySessions] = useState("");
@@ -170,7 +172,7 @@ export function CreateAcademyDialog({
     username: "",
     email: "",
     phone: "",
-    invite: true,
+    invite: !native,
     password: "",
   });
   const [venues, setVenues] = useState<VenueDraft[]>([]);
@@ -183,6 +185,7 @@ export function CreateAcademyDialog({
     queryKey: ["platform-pool-venues"],
     enabled: open,
     queryFn: async () => {
+      if(native)return (await applicationRequest<{venues:PoolVenue[]}>("/api/cloudflare/account/admin-management",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"academy-venue-pool"})})).venues;
       const supabase = createClient();
       const [
         { data, error },
@@ -234,14 +237,14 @@ export function CreateAcademyDialog({
       plan: "elite",
       is_trial: true,
       trial_ends_at: "",
-      is_public: true,
+      is_public: !native,
     });
     setSports([]);
     setMonthlySessions("");
     setMonthlyPrice("");
     setTryoutPrice("");
     setPlans(DEFAULT_PLANS);
-    setAdmin({ name: "", username: "", email: "", phone: "", invite: true, password: "" });
+    setAdmin({ name: "", username: "", email: "", phone: "", invite: !native, password: "" });
     setVenues([]);
     setPoolPickerOpen(false);
     setPoolSearch("");
@@ -345,11 +348,11 @@ export function CreateAcademyDialog({
       toast.error(copy("Founder name, email and phone are required", "اسم المؤسس والبريد والهاتف مطلوبة"));
       return;
     }
-    if (admin.username.trim() && !/^[a-z0-9_]{3,20}$/.test(admin.username.trim())) {
+    if ((native||admin.username.trim()) && !/^[a-z0-9_]{3,20}$/.test(admin.username.trim())) {
       toast.error(t("field_username_invalid"));
       return;
     }
-    if (!admin.invite && admin.password.length < 6) {
+    if ((!admin.invite||native) && admin.password.length < (native?8:6)) {
       toast.error(t("field_min_password"));
       return;
     }
@@ -413,10 +416,7 @@ export function CreateAcademyDialog({
 
     setBusy(true);
     try {
-      const response = await fetch("/api/platform-admin/academies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const payload={
           name: details.name.trim(),
           description: details.description.trim(),
           country: details.country.trim(),
@@ -464,13 +464,15 @@ export function CreateAcademyDialog({
             username: admin.username.trim() || undefined,
             email: admin.email.trim(),
             phone: admin.phone.trim(),
-            invite: admin.invite,
-            ...(admin.invite ? {} : { password: admin.password }),
+            invite: native?false:admin.invite,
+            ...(admin.invite&&!native ? {} : { password: admin.password }),
           },
-        }),
-      });
+      };
+      const key=JSON.stringify({...payload,admin:{...payload.admin,password:undefined}});if(submitAttempt.current?.key!==key)submitAttempt.current={key,id:crypto.randomUUID()};
+      const response=await fetch("/api/platform-admin/academies",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,requestId:submitAttempt.current.id})});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || copy("Could not create academy", "تعذر إنشاء الأكاديمية"));
+      submitAttempt.current=null;
       toast.success(copy("Academy created", "تم إنشاء الأكاديمية"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["all-academies"] }),
@@ -679,10 +681,10 @@ export function CreateAcademyDialog({
                   />
                 </Label>
                 <Label className="block space-y-1 text-sm">
-                  <span>{copy("Username (optional)", "اسم المستخدم (اختياري)")}</span>
+                  <span>{native?copy("Username *","اسم المستخدم *"):copy("Username (optional)", "اسم المستخدم (اختياري)")}</span>
                   <Input
                     dir="ltr"
-                    placeholder="auto-generated"
+                    placeholder={native?"academy_owner":"auto-generated"}
                     value={admin.username}
                     onChange={(event) => setAdminField("username", event.target.value)}
                   />
@@ -707,7 +709,7 @@ export function CreateAcademyDialog({
                 </Label>
               </div>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="flex flex-1 items-center justify-between rounded-lg border p-3">
+                {!native&&<div className="flex flex-1 items-center justify-between rounded-lg border p-3">
                   <div>
                     <p className="text-sm font-medium">{copy("Send email invitation", "إرسال دعوة بالبريد")}</p>
                     <p className="text-xs text-muted-foreground">
@@ -718,8 +720,9 @@ export function CreateAcademyDialog({
                     checked={admin.invite}
                     onCheckedChange={(value) => setAdminField("invite", value)}
                   />
-                </div>
-                {!admin.invite && (
+                </div>}
+                {native&&<p className="text-sm text-muted-foreground">{copy("Set a founder password; no invitation email is sent. The founder can sign in directly.","حدد كلمة مرور للمؤسس. لن يُرسل بريد دعوة، ويمكنه تسجيل الدخول مباشرة.")}</p>}
+                {(!admin.invite||native) && (
                   <Label className="block flex-1 space-y-1 text-sm">
                     <span>{copy("Password", "كلمة المرور")} *</span>
                     <Input
