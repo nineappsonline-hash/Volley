@@ -6,12 +6,13 @@ export async function accountGames(db,session,signingKey,bucket){
  const userId=session.account.id,today=new Date().toISOString().slice(0,10);
  const results=await db.batch([
  db.prepare(`SELECT ${FIELDS.split(',').map(f=>'g.'+f).join(',')},
+  CASE WHEN g.creator_id=? AND g.is_public=0 AND g.creation_payment_approved=1 AND g.status IN ('open','full') THEN g.invite_code ELSE NULL END invite_code,
   json_object('id',v.id,'name',v.name,'country',v.country,'area',v.area,'governorate',v.governorate,'address',v.address,'lat',v.lat,'lng',v.lng,'location_link',v.location_link,'photos',v.photos,'cover_url',v.cover_url,'_public_media',CASE WHEN v.approval_status='approved' AND (v.academy_id IS NULL OR EXISTS(SELECT 1 FROM academies a WHERE a.id=v.academy_id AND a.is_public=1)) THEN 1 ELSE 0 END) venue_json
   FROM friendly_games g LEFT JOIN venues v ON v.id=g.playground_id
   WHERE g.status IN ('open','full') AND g.game_date>=? AND
   ((g.is_public=1 AND g.creation_payment_approved=1) OR g.creator_id=? OR EXISTS(SELECT 1 FROM friendly_game_participants p WHERE p.game_id=g.id AND (p.member_id=? OR p.sponsor_participant_id IN (SELECT id FROM friendly_game_participants WHERE member_id=?))))
   AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id=? AND b.blocked_id=g.creator_id)
-  ORDER BY g.game_date,g.start_time,g.id LIMIT 200`).bind(today,userId,userId,userId,userId),
+  ORDER BY g.game_date,g.start_time,g.id LIMIT 200`).bind(userId,today,userId,userId,userId,userId),
  db.prepare(`SELECT id,game_id,member_id,sponsor_participant_id,role,player_name,is_waitlisted,share_amount,pay_status,joined_at,kickoff_remind_opt_in FROM friendly_game_participants WHERE member_id=? OR sponsor_participant_id IN (SELECT id FROM friendly_game_participants WHERE member_id=?)`).bind(userId,userId),
  db.prepare(`SELECT game_id,sum(CASE WHEN is_waitlisted=0 AND pay_status='approved' THEN 1 ELSE 0 END) participants_count,sum(CASE WHEN is_waitlisted=1 THEN 1 ELSE 0 END) waitlist_count FROM friendly_game_participants GROUP BY game_id`),
  ]);
@@ -22,8 +23,8 @@ export async function accountGames(db,session,signingKey,bucket){
  }
  const sanitizedRosters=new Map(await Promise.all(gameIds.map(async id=>[id,await formatConfirmedRoster(rosterRows.get(id)??[],signingKey)])));
  const counts=new Map(results[2].results.map(r=>[r.game_id,r]));
- const games=await Promise.all(results[0].results.map(async row=>{const {venue_json,...game}=row;const venue=JSON.parse(venue_json);try{venue.photos=typeof venue.photos==='string'?JSON.parse(venue.photos):venue.photos;}catch{venue.photos=[];}
+ const games=await Promise.all(results[0].results.map(async row=>{const {venue_json,invite_code,...game}=row;const venue=JSON.parse(venue_json);try{venue.photos=typeof venue.photos==='string'?JSON.parse(venue.photos):venue.photos;}catch{venue.photos=[];}
   const count=counts.get(game.id),participants=results[1].results.filter(p=>p.game_id===game.id).map(p=>({...p,is_waitlisted:!!p.is_waitlisted,kickoff_remind_opt_in:!!p.kickoff_remind_opt_in}));
-  return {...game,is_public:!!game.is_public,host_pays:!!game.host_pays,creation_payment_approved:!!game.creation_payment_approved,playground:game.playground_id?await presentVenueMedia(venue,db,bucket,mediaCache):null,participants,confirmed_roster:sanitizedRosters.get(game.id)??[],participants_count:count?.participants_count??0,waitlist_count:count?.waitlist_count??0,rent_payments:[]};}));
+  return {...game,...(typeof invite_code==='string'&&invite_code?{invite_code}:{}),is_public:!!game.is_public,host_pays:!!game.host_pays,creation_payment_approved:!!game.creation_payment_approved,playground:game.playground_id?await presentVenueMedia(venue,db,bucket,mediaCache):null,participants,confirmed_roster:sanitizedRosters.get(game.id)??[],participants_count:count?.participants_count??0,waitlist_count:count?.waitlist_count??0,rent_payments:[]};}));
  return {games,upcoming:games.flatMap(game=>game.participants.filter(p=>p.member_id===userId&&p.pay_status==='approved').map(p=>({id:p.id,is_waitlisted:p.is_waitlisted,pay_status:p.pay_status,game})))};
 }

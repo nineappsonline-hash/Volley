@@ -9,7 +9,7 @@ import { publicGamePath } from "@/lib/game-discovery";
 import { LOCAL_GAME_GUIDES, localGamePath } from "@/lib/local-games";
 import { guidePath, playerGuidesForSport } from "@/lib/guides";
 import { PlayerJoiningGuide } from "@/components/games/player-joining-guide";
-import { gameSharePrice } from "@/lib/game-share";
+import { gameSharePrice, gameOgImageUrl } from "@/lib/game-share";
 import { SignedInGameParticipantNames } from "@/components/games/game-participant-names";
 import { SharedGamePage } from "@/components/games/shared-game-page";
 import { PublicGameJoin } from "@/components/games/public-game-join";
@@ -51,7 +51,7 @@ export const revalidate = 300; // refresh listing every 5 minutes
 
 type SP = Promise<{ sport?: string; join?: string; focus?: string }>;
 
-const GAME_OG_IMAGE = (code: string) => `${SITE_URL}/og/game?code=${encodeURIComponent(code)}&v=8`;
+const GAME_OG_IMAGE = (code: string) => gameOgImageUrl(SITE_URL, code);
 
 function gameMeta(game: Awaited<ReturnType<typeof getGameByInviteCode>>) {
   if (!game) return null;

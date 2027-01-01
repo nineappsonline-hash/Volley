@@ -528,7 +528,7 @@ function LegacyCreateGameDialog({
     <CourtRentInfoDialog
       open={showRentInfo}
       onOpenChange={setShowRentInfo}
-      shareLink={createdGame?.inviteCode ? `${window.location.origin}/games?join=${createdGame.inviteCode}` : null}
+      pendingApproval
     />
     </>
   );

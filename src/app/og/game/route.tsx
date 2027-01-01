@@ -27,7 +27,14 @@ export async function GET(request: Request): Promise<Response> {
     const response = await createSocialImage(previewGame);
     response.headers.set("Cache-Control", "public, max-age=300, s-maxage=300");
     const bytes = await response.arrayBuffer();
-    if (!response.ok || !bytes.byteLength) return Response.redirect(fallbackUrl, 307);
+    // Do not label a renderer error body or unexpected image as the game PNG.
+    const png = new Uint8Array(bytes);
+    if (!response.ok || png.length < 24 || ![137,80,78,71,13,10,26,10].every((byte,i)=>png[i]===byte)) return Response.redirect(fallbackUrl, 307);
+    const size = new DataView(bytes);
+    if (size.getUint32(16) !== 1200 || size.getUint32(20) !== 630) return Response.redirect(fallbackUrl, 307);
+    response.headers.set("Content-Type", "image/png");
+    response.headers.set("Content-Length", String(bytes.byteLength));
+    response.headers.set("X-Content-Type-Options", "nosniff");
     return new Response(bytes, { headers: response.headers });
   } catch (error) {
     // Meta, WhatsApp and other unfurlers must not receive a 500 response:

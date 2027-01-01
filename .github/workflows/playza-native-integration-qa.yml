@@ -29,6 +29,8 @@ jobs:
         run: node tests/game-participant-avatar.cjs && node tests/shared-game-participants.cjs
       - name: Compact payment and receipt upload regression
         run: node tests/game-payment-compact.cjs
+      - name: Public short-link and 1200x630 game OG image regression
+        run: node tests/game-short-share-meta.cjs && node tests/game-share-image.cjs
       - name: TypeScript
         if: always()
         run: npx tsc --noEmit

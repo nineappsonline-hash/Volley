@@ -82,6 +82,7 @@ export function DesktopNextGame({ memberId }: { memberId: string }) {
                 id:game.id,title:game.title,sport:game.sport,game_date:game.game_date,start_time:game.start_time,
                 status:game.status,max_players:game.max_players,joined:count ?? 0,share_price:game.share_price,
                 host_pays:game.host_pays,is_public:game.is_public,invite_code:game.invite_code,
+                creation_payment_approved:game.creation_payment_approved,
                 duration_hours:game.duration_hours,place:place || "",
               }}/></div>
             </div>

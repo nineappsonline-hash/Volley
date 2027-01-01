@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicGame, getPublicGames, getPublicGameParticipantNames } from "@/lib/public-games";
 import { gamePlace, publicGamePath, publicGameMetadata, publicGameEvent } from "@/lib/game-discovery";
+import { gameOgImageUrl } from "@/lib/game-share";
 import { gameLifecycle } from "@/lib/seo-eligibility";
 import { SITE_URL, breadcrumbsJsonLd, jsonLdStringify } from "@/lib/seo";
 import { LOCAL_GAME_GUIDES, isNewCairo, localGamePath } from "@/lib/local-games";
@@ -18,10 +19,10 @@ export async function generateMetadata({ params }: Props) {
   const game = await getPublicGame((await params).id);
   if (!game) notFound();
   const metadata = publicGameMetadata(game);
-  const preview = `${SITE_URL}/og/game?code=${game.id}&v=8`;
+  const preview = gameOgImageUrl(SITE_URL, game.id);
   return {
     ...metadata,
-    openGraph: { ...metadata.openGraph, siteName: "Playza", locale: "en_US", images: [{ url: preview, width: 1200, height: 630, alt: game.title }] },
+    openGraph: { ...metadata.openGraph, siteName: "Playza", locale: "en_US", images: [{ url: preview, secureUrl: preview, type: "image/png", width: 1200, height: 630, alt: game.title }] },
     twitter: { ...metadata.twitter, images: [{ url: preview, alt: game.title }] },
   };
 }

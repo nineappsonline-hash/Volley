@@ -19,6 +19,14 @@ export function GameShareActions({ game, compact = false }: { game: ShareableGam
   const { lang } = useI18n();
   const ar = lang === "ar";
 
+  if (game.creation_payment_approved === false || game.creation_payment_approved === 0) {
+    return <p role="status" className="max-w-64 rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+      {ar ? "المشاركة هتتاح بعد اعتماد الماتش." : "Sharing is available after game approval."}
+    </p>;
+  }
+
+  if (!game.is_public && !game.invite_code) return null;
+
   if (activated) {
     return (
       <GameShareActionsMenu

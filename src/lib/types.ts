@@ -1062,6 +1062,8 @@ export interface CommunityMember {
 
 export interface FriendlyGame {
   id: string;
+  /** Native account queries report whether the organizer has been approved. */
+  creation_payment_approved?: boolean;
   creator_id: string;
   creator_name: string;
   creator_username: string | null;

@@ -13,12 +13,13 @@ export async function accountMyGames(db,session){
  g.booking_total,g.pricing_version,g.skill_level,g.is_public,g.status,g.created_at,g.lat,g.lng,
  g.recurrence,g.source_game_id,g.result_a,g.result_b,g.completed_by,g.completed_at,g.playground_id,
  g.court_number,g.gender,g.min_age,g.max_age,
+ CASE WHEN g.creator_id=? AND g.is_public=0 AND g.creation_payment_approved=1 AND g.status IN ('open','full') THEN g.invite_code ELSE NULL END invite_code,
  json_object('name',v.name,'country',v.country,'area',v.area,'governorate',v.governorate,
  'address',v.address,'lat',v.lat,'lng',v.lng,'location_link',v.location_link,'photos',v.photos,
  'cover_url',v.cover_url) venue_json
  FROM friendly_games g LEFT JOIN venues v ON v.id=g.playground_id
  WHERE (g.creator_id=? OR EXISTS(SELECT 1 FROM friendly_game_participants p WHERE p.game_id=g.id AND p.member_id=?))
- AND (? IS NULL OR g.id>?) ORDER BY g.id ASC LIMIT ?`).bind(uid,uid,after,after,PAGE_SIZE).all();
+ AND (? IS NULL OR g.id>?) ORDER BY g.id ASC LIMIT ?`).bind(uid,uid,uid,after,after,PAGE_SIZE).all();
  if(!page.results.length)break;
  games.push(...page.results);
  const ids=page.results.map(g=>g.id);
@@ -42,11 +43,11 @@ export async function accountMyGames(db,session){
  // Preserve the historical descending date/time/id order after keyset paging.
  const textDesc=(a,b)=>a===b?0:a==null?1:b==null?-1:a>b?-1:1;
  games.sort((a,b)=>textDesc(a.game_date,b.game_date)||textDesc(a.start_time,b.start_time)||textDesc(a.id,b.id));
- return {games:games.map(({venue_json,...row})=>{
+ return {games:games.map(({venue_json,invite_code,...row})=>{
   let venue=JSON.parse(venue_json);
   if(typeof venue.photos==='string'){try{venue.photos=JSON.parse(venue.photos);}catch{venue.photos=[];}}
   const people=grouped.get(row.id)??[];
-  return {...row,host_pays:!!row.host_pays,is_public:!!row.is_public,
+  return {...row,...(typeof invite_code==='string'&&invite_code?{invite_code}:{}),host_pays:!!row.host_pays,is_public:!!row.is_public,
    creation_payment_approved:!!row.creation_payment_approved,
    playground:row.playground_id?venue:null,participants:people,
    participants_count:people.filter(p=>!p.is_waitlisted&&p.pay_status==='approved').length,

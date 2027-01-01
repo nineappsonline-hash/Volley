@@ -23,8 +23,9 @@ const GET = () => modules['@/lib/social-image'].createSocialImage(game);
   const website = fs.readFileSync('public/og-playza-v2.png');
   assert.equal(website.readUInt32BE(16), 1200);
   assert.equal(website.readUInt32BE(20), 630);
-  assert.ok(fs.readFileSync('src/lib/seo.ts', 'utf8').includes('/og-playza-v2.png'));
-  for (const file of ['src/app/games/page.tsx', 'src/app/games/[id]/page.tsx']) assert.ok(fs.readFileSync(file, 'utf8').includes('&v=8'));
+  assert.ok(fs.readFileSync('src/app/og/game/route.tsx', 'utf8').includes('/og-playza-v2.png'));
+  for (const file of ['src/app/games/page.tsx', 'src/app/games/[id]/page.tsx']) assert.ok(fs.readFileSync(file, 'utf8').includes('gameOgImageUrl'));
+  assert.equal(modules['@/lib/game-share'].gameOgImageUrl('https://playza.life/', 'A&B'), 'https://playza.life/og/game?code=A%26B&v=9');
   const sports = Object.values(modules['@/lib/sport-slugs'].SPORT_SLUGS);
   const images = new Map();
   for (const sport of [null, ...sports, 'Unknown Sport']) {
