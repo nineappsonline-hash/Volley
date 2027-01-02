@@ -77,9 +77,9 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: jsonLdStringify({ "@graph": jsonLd }) }}
       />
       <div className="arena-player min-h-screen bg-background pb-0">
+        <SportGallery />
         <Topbar role="member" name="" username="" guest />
-        <div className="mx-auto w-full max-w-[1600px] p-4 pb-0 sm:p-6 sm:pb-0 lg:p-8 lg:pb-0">
-          <SportGallery />
+        <div id="playza-home-content" className="mx-auto w-full max-w-[1600px] scroll-mt-16 p-4 pb-0 sm:p-6 sm:pb-0 lg:p-8 lg:pb-0">
           <GuestDashboard games={publicGames.map(guestGameCard)} />
         </div>
         <MemberBottomNavigation guest />
