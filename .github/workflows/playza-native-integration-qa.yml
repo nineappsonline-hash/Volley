@@ -39,6 +39,8 @@ jobs:
         run: node tests/trusted-publication-ui.cjs
       - name: Bilingual city and playground matching
         run: node --test tests/venue-location-sync.test.mjs && node tests/court-location-pages.cjs
+      - name: Venue and academy founder onboarding
+        run: node tests/owner-onboarding.cjs && node --test tests/academy-founder-onboarding.test.mjs
       - name: TypeScript
         if: always()
         run: npx tsc --noEmit

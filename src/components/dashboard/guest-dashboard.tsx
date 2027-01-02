@@ -39,7 +39,7 @@ export function GuestDashboard({ games, profile, discovery = false }: { games: F
         </section>
       </div>
     </MemberHomeHeader>
-    {!discovery && <><MonthlyHallOfFame /><AcademiesHomeBanner /><VenueOwnerHomeBanner /><ShopTeaser /></>}
+    {!discovery && <><MonthlyHallOfFame /><AcademiesHomeBanner showOwnerRegistration /><VenueOwnerHomeBanner /><ShopTeaser /></>}
     <div className="mt-auto pt-10"><PlayzaFooter fullBleed /></div>
   </div>;
 }
