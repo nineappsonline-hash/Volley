@@ -113,3 +113,16 @@
 @media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr);max-width:640px!important;padding-top:62px!important;gap:18px}.intro{position:static}.hero{min-height:190px;padding:22px;background-position:center 30%}.heroTitle{font-size:29px;max-width:100%}.heroText{font-size:12px;max-width:44ch;margin-top:6px}.benefits,.overview{display:none}.heading h1{font-size:25px}.formColumn{width:100%}}
 @media(max-width:530px){.hero{min-height:150px;padding:17px}.heroTitle{font-size:25px;margin-top:6px}.heroText{font-size:12px}.heading img,.heading svg{max-width:90px}.heading{margin-block:15px!important}.heading h1{font-size:21px}.heading p{font-size:11px}.trial{font-size:10px;margin-bottom:10px}.surfaceInner{padding:17px!important}.formPanel{gap:18px}.formGrid,.choiceGrid{grid-template-columns:1fr}.choice{min-height:96px}.sportsGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.sport{min-height:48px;padding:9px;gap:7px;font-size:11px}.venueCard{flex-wrap:wrap;padding:11px}.venueActions{width:100%;justify-content:flex-start}.actions{gap:8px}.actions button{font-size:12px;min-height:46px;padding:10px 13px}.stepper button{font-size:9px}.setupProgress button{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.root *,.setup *{animation:none!important;transition:none!important}}
+
+/* The authenticated academy dashboard can be light even though signup uses dark
+   surfaces. Keep the review status and numbered steps legible in either theme. */
+.setup .review{background:#004b40;border-color:#246d5e;color:#fff}
+.setup .review strong{color:#f4f771}
+.setup .review p{color:#dfefe8}
+.setupProgress button{color:hsl(var(--foreground));font-weight:700;opacity:1}
+.setupProgress button:disabled{opacity:.85}
+.setupProgress button[aria-current=step]{color:hsl(var(--foreground));font-weight:850;opacity:1}
+.setupProgress button[data-active=true] .bar{background:#0a705b}
+.setupProgress button[aria-current=step] .bar{background:#0a705b;box-shadow:0 2px 0 #e4e526}
+:global(html.dark) .setupProgress button[data-active=true] .bar{background:#e4e526}
+:global(html.dark) .setupProgress button[aria-current=step] .bar{box-shadow:none}
