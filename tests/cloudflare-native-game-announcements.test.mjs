@@ -58,7 +58,7 @@ test('only bound, opted-in devices receive current public alerts; revocation pre
  for(let i=0;i<25;i++)await db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,created_at) VALUES(?,?,'game_alert','QA','QA','/games',?)").bind(crypto.randomUUID(),host.id,new Date(Date.now()-2000).toISOString()).run();
  const stale=await seedGame(db,{creator_id:host.id});await db.prepare('UPDATE friendly_games SET is_public=0 WHERE id=?').bind(stale.id).run();
  const live=await seedGame(db,{creator_id:host.id});
- const now=Date.now()+1000,env={PLAYZA_PUSH_DISPATCH_ENABLED:'true',PLAYZA_PUSH_ENABLED_AT:new Date(now-60000).toISOString(),PLAYZA_FCM_PROJECT_ID:'playza-qa-test',PLAYZA_FCM_SERVICE_ACCOUNT:JSON.stringify({project_id:'playza-qa-test'})};
+ const now=Date.now()+1000,env={PLAYZA_PUSH_DISPATCH_ENABLED:'true',PLAYZA_PUSH_ENABLED_AT:new Date(now-60000).toISOString(),PLAYZA_FCM_PROJECT_ID:'playza-qa-test',PLAYZA_FCM_SERVICE_ACCOUNT:JSON.stringify({project_id:'playza-qa-test',client_email:'qa@playza-qa-test.iam.gserviceaccount.com',private_key:'-----BEGIN PRIVATE KEY-----synthetic-----END PRIVATE KEY-----'})};
  const sent=[],sender=async(kind,device,event)=>{sent.push([device.user_id,event.link]);return 'sent'};
  assert.equal((await dispatchPush(db,env,now,sender)).sent,1);
  assert.deepEqual(sent,[[a.id,'/games/'+live.id]]);

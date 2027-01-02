@@ -33,11 +33,12 @@ test('dispatch sends only recent events to still-bound active sessions, preferen
   await db.prepare('INSERT INTO mobile_push_tokens(token,user_id,platform,updated_at,firebase_project) VALUES(?,?,?,?,?)').bind(token,a.id,'android',oldAt,project).run();
   await db.prepare("INSERT INTO playza_native_push_sessions(kind,device_key,user_id,session_hash,updated_at,firebase_project) VALUES('mobile',?,?,?,?,?)").bind(await sha256(token),a.id,as.hash,oldAt,project).run();
  }
- const now=Date.now()+1000,ts=new Date(now).toISOString(),env={PLAYZA_PUSH_DISPATCH_ENABLED:'true',PLAYZA_PUSH_ENABLED_AT:new Date(now-60000).toISOString(),PLAYZA_FCM_PROJECT_ID:'playza-qa-test',PLAYZA_FCM_SERVICE_ACCOUNT:JSON.stringify({project_id:'playza-qa-test'})};
+ const now=Date.now()+1000,ts=new Date(now).toISOString(),env={PLAYZA_PUSH_DISPATCH_ENABLED:'true',PLAYZA_PUSH_ENABLED_AT:new Date(now-60000).toISOString(),PLAYZA_FCM_PROJECT_ID:'playza-qa-test',PLAYZA_FCM_SERVICE_ACCOUNT:JSON.stringify({project_id:'playza-qa-test',client_email:'qa@playza-qa-test.iam.gserviceaccount.com',private_key:'-----BEGIN PRIVATE KEY-----synthetic-----END PRIVATE KEY-----'})};
  await db.prepare('INSERT INTO notification_preferences(user_id,push_enabled,games,training,payments,timezone) VALUES(?,0,1,1,1,\'Africa/Cairo\')').bind(b.id).run();
  for(const [u,t] of [[a,ts],[b,ts],[a,new Date(now-24*3600000).toISOString()]])await db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,created_at) VALUES(?,?,'game_alert','QA','QA','/games',?)").bind(id(),u.id,t).run();
  const sent=[];const sender=async(k,device,event)=>{sent.push({k,id:event.id,user:device.user_id,project:device.firebase_project});return 'sent'};
  assert.equal((await dispatchPush(db,{},now,sender)).disabled,true);
+ assert.equal((await dispatchPush(db,{...env,PLAYZA_FCM_SERVICE_ACCOUNT:JSON.stringify({project_id:'playza-qa-test'})},now,sender)).disabled,true);
  assert.equal((await dispatchPush(db,{...env,PLAYZA_FCM_PROJECT_ID:undefined},now,sender)).disabled,true);
  assert.equal((await dispatchPush(db,{...env,PLAYZA_FCM_SERVICE_ACCOUNT:JSON.stringify({project_id:'wrong-project'})},now,sender)).disabled,true);
  const r=await dispatchPush(db,env,now,sender);assert.equal(r.sent,1);assert.equal(sent[0].user,a.id);assert.equal(sent[0].project,'playza-qa-test');assert.equal((await dispatchPush(db,env,now,sender)).sent,0);
