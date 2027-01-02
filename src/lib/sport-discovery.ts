@@ -38,7 +38,7 @@ const guides: Record<string, [string, string, string]> = {
 };
 
 // Featured editorial guides can exist before bookable sessions are published.
-export const DISCOVERY_SPORTS = [...new Set<string>([...ACTIVE_SPORTS, "Archery"])].map(name => {
+export const DISCOVERY_SPORTS = [...new Set<string>([...ACTIVE_SPORTS, "Archery", "Badminton"])].map(name => {
   const slug = sportToSlug(name);
   return { slug, name, arabic: guides[slug][0], advice: { en: guides[slug][1], ar: guides[slug][2] } };
 });

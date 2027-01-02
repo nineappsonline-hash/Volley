@@ -2,6 +2,7 @@ import { LANDING_TITLE, LANDING_DESCRIPTION, LANDING_KEYWORDS, landingPageJsonLd
 import { getPublicGames } from "@/lib/public-games";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { SportGallery } from "@/components/dashboard/sport-gallery";
 import { GuestDashboard } from "@/components/dashboard/guest-dashboard";
 import { guestGameCard } from "@/lib/guest-games";
 import { Topbar } from "@/components/layout/topbar";
@@ -78,6 +79,7 @@ export default async function HomePage() {
       <div className="arena-player min-h-screen bg-background pb-0">
         <Topbar role="member" name="" username="" guest />
         <div className="mx-auto w-full max-w-[1600px] p-4 pb-0 sm:p-6 sm:pb-0 lg:p-8 lg:pb-0">
+          <SportGallery />
           <GuestDashboard games={publicGames.map(guestGameCard)} />
         </div>
         <MemberBottomNavigation guest />
