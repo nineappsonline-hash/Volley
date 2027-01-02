@@ -5,7 +5,10 @@ import { COURT_REVIEW_FIELDS } from "@/lib/court-review";
 import type { Venue } from "@/lib/types";
 import { RegistrationStart } from "@/components/analytics/business-analytics";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
+import styles from "./academy-founder.module.css";
+import { validateFounderAccount, type FounderErrors, type FounderField } from "@/lib/academy-signup-validation";
+import { matchesVenueSearch, venueLocationNames } from "@/lib/locations";
 import Link from "next/link";
 import { registrationDestination, authLink } from "@/lib/auth-redirect";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,8 +17,15 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
+  CalendarDays,
+  Eye,
+  EyeOff,
+  Search,
+  ShieldCheck,
+  UsersRound,
   Building2,
   Check,
   LandPlot,
@@ -176,6 +186,13 @@ export function SignupForm() {
   const [poolSearch, setPoolSearch] = useState("");
 
   const [academyName, setAcademyName] = useState("");
+  const [sportSearch, setSportSearch] = useState("");
+  const [accountErrors, setAccountErrors] = useState<FounderErrors>({});
+  const [submitError, setSubmitError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const tenantSubmit = useRef(false);
   const [sports, setSports] = useState<string[]>([]);
   const [account, setAccount] = useState({
     name: "",
@@ -234,6 +251,10 @@ export function SignupForm() {
   }, [mode,cloudflarePreview]);
 
   const isTenant = mode === "tenant";
+  const ar = lang === "ar";
+  const tr = (arabic: string, english: string) => ar ? arabic : english;
+  const gotoTenantStep = (next: number) => { setStep(next); setSubmitError(""); };
+  useEffect(() => { if (isTenant && step > 0) stepHeading.current?.focus({ preventScroll: true }); }, [isTenant, step]);
 
   const joinForm = useForm<JoinValues>({
     resolver: zodResolver(joinSchema(t)),
@@ -259,6 +280,7 @@ export function SignupForm() {
     }
   ) => {
     setLoading(true);
+    if (academy?.newName) setSubmitError("");
     try {
       const gameInvite = searchParams.get("gameInvite");
       const destination = academy?.newName ? "/onboarding" : registrationDestination(searchParams.get("redirectedFrom"), gameInvite);
@@ -316,6 +338,20 @@ export function SignupForm() {
       }
     } catch (error) {
       const code=error instanceof Error?error.message:'';
+      if (academy?.newName) {
+        const errorCopy: Record<string, string> = {
+          ACADEMY_SIGNUP_CONFLICT: tr("الإيميل أو اسم المستخدم مستخدم، أو بيانات الملعب محتاجة تعديل. راجع البيانات وحاول تاني.", "The email or username is already in use, or a court needs review. Check your details and try again."),
+          COURT_CLAIM_UNAVAILABLE: tr("الملعب اللي اخترته مبقاش متاح للربط. ارجع لخطوة الملاعب وعدّل الاختيار.", "A selected court is no longer available. Go back to the courts step and update your selection."),
+          INVALID_SIGNUP: tr("راجع بيانات حسابك وكلمة السر.", "Check your account details and password."),
+          INVALID_PHONE: tr("راجع رقم الموبايل.", "Check your phone number."),
+          INVALID_ACADEMY_FIELDS: tr("راجع اسم الأكاديمية والرياضات والموقع.", "Check the academy name, sports and location."),
+          INVALID_VENUES: tr("تقدر تضيف لحد 8 ملاعب وقت التسجيل.", "You can add up to 8 courts during registration."),
+          ACADEMY_SETUP_TOO_LARGE: tr("الطلب كبير. قلّل عدد الملاعب أو الصور وأضف الباقي بعد التسجيل.", "Your request is too large. Reduce the number of courts or photos and add the rest later."),
+          TOO_MANY_ATTEMPTS: tr("محاولات كتير في وقت قصير. استنى شوية وحاول تاني.", "Too many attempts. Wait a little before trying again."),
+        };
+        setSubmitError(errorCopy[code] || tr("مقدرناش ننشئ الأكاديمية دلوقتي. بياناتك لسه موجودة، حاول تاني.", "We couldn't create the academy right now. Your details are still here; please try again."));
+        return;
+      }
       toast.error(cloudflarePreview&&code==='INVALID_ACADEMY_CODE'?(lang==='ar'?'كود الأكاديمية غير صالح أو لم يتم اعتماد الأكاديمية بعد.':'Academy code is invalid or the academy has not been approved.'):cloudflarePreview&&code==='ACADEMY_SIGNUP_CONFLICT'?(lang==='ar'?'البريد أو اسم المستخدم مستخدم بالفعل، أو بيانات الملعب تحتاج مراجعة.':'Email or username is already in use, or court details need review.'):t("signup_error"));
     } finally {
       setLoading(false);
@@ -361,25 +397,30 @@ export function SignupForm() {
       toast.error(t("field_required"));
       return;
     }
-    if (!account.gender || !account.birth_date.trim()) {
-      toast.error(t("field_required"));
-      return;
-    }
+
     if (signupVenues.some((v) => !v.name.trim())) {
       toast.error(t("signup_playground_name_required"));
       return;
     }
+    if (tenantSubmit.current) return;
+    const errors = validateFounderAccount(account, ar, cloudflarePreview);
+    setAccountErrors(errors);
+    const firstError = Object.keys(errors)[0] as FounderField | undefined;
+    if (firstError) {
+      document.getElementById(firstError === "username" ? "username" : `founder-${firstError}`)?.focus();
+      return;
+    }
     const parsed = createSchema(t).safeParse({
-      name: account.name,
-      email: account.email,
-      phone: account.phone,
+      name: account.name.trim(),
+      email: account.email.trim(),
+      phone: account.phone.trim(),
       password: account.password,
       password_confirm: account.password_confirm,
       academy_name: academyName,
       sports,
     });
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? t("common_error"));
+      setSubmitError(parsed.error.issues[0]?.message ?? t("common_error"));
       return;
     }
     const venues: SignupVenue[] = signupVenues.map((v) => ({
@@ -400,7 +441,8 @@ export function SignupForm() {
       const missing = missingCourtSubmissionFields({ ...signupVenues[index].submission, ...venue, sport: undefined });
       if (missing.length) { toast.error(`${lang === "ar" ? "الملعب" : "Court"} ${index + 1}: ${missing.map(field => COURT_REVIEW_FIELDS[field][lang === "ar" ? "ar" : "en"]).join(" · ")}`); setVenueEditor(index); return; }
     }
-    await finishSignup(account.email, account.password, account.name, account.username, account.phone, {
+    tenantSubmit.current = true;
+    try { await finishSignup(account.email.trim(), account.password, account.name.trim(), account.username, account.phone.trim(), {
       newName: academyName.trim(),
       sports: sports.join(","),
       country: location.country.trim(),
@@ -409,16 +451,16 @@ export function SignupForm() {
       gender: account.gender,
       birth_date: account.birth_date,
       venues,
-    });
+    }); } finally { tenantSubmit.current = false; }
   };
 
-  const addNewVenueDraft = () =>
-    setSignupVenues((vs) => [
-      ...vs,
-      { id: undefined, name: "", address: "", capacity: "", school_name: "", rental_cost: "", rental_hours: "1" },
-    ]);
+  const addNewVenueDraft = () => {
+    if (signupVenues.length >= 8) return;
+    setVenueEditor(signupVenues.length);
+    setSignupVenues((vs) => [...vs, { id: undefined, name: "", address: "", capacity: "", school_name: "", rental_cost: "", rental_hours: "1" }]);
+  };
   const addPoolVenueDraft = (v: PoolVenue) =>
-    setSignupVenues((vs) => [
+    setSignupVenues((vs) => vs.length >= 8 || vs.some(row => row.id === v.id) ? vs : [
       ...vs,
       {
         id: v.id,
@@ -442,21 +484,41 @@ export function SignupForm() {
   const availablePoolVenues = matchingPoolVenues.filter(
     (v) =>
       !takenPoolIds.has(v.id) &&
-      [v.name, v.address, v.country, v.governorate, v.area].join(" ").toLowerCase().includes(poolSearch.toLowerCase())
+      matchesVenueSearch(v, poolSearch)
   );
 
-  const setAccountField = (k: keyof typeof account, v: string) =>
+  const setAccountField = (k: FounderField, v: string) => {
     setAccount((a) => ({ ...a, [k]: v }));
+    setAccountErrors((errors) => ({ ...errors, [k]: undefined, ...(k === "password" ? {password_confirm: undefined} : {}) }));
+    setSubmitError("");
+  };
+  const draftReady = (v: NewVenueDraft) => v.fromPool || (!!v.submission?.sport_name && missingCourtSubmissionFields(v.submission).length === 0);
+  const selectedSports = SPORTS.filter(s => sports.includes(s.value));
+  const visibleSports = SPORTS.filter(s => !sportSearch.trim() || [s.value, t(s.key)].some(label => label.toLocaleLowerCase().includes(sportSearch.trim().toLocaleLowerCase())));
 
+  const founderTextField = (field: "name"|"email"|"phone"|"birth_date", label: string, props: ComponentProps<typeof Input>) => <div className={styles.field}>
+    <label htmlFor={`founder-${field}`}>{label}</label>
+    <Input {...props} id={`founder-${field}`} value={account[field]} onChange={e=>setAccountField(field,e.target.value)}
+      aria-invalid={!!accountErrors[field]} aria-describedby={accountErrors[field]?`founder-${field}-error`:undefined}/>
+    {accountErrors[field] && <p id={`founder-${field}-error`} className={styles.error} role="alert">{accountErrors[field]}</p>}
+  </div>;
+  const founderPasswordField = (field:"password"|"password_confirm",label:string,shown:boolean,toggle:()=>void) => <div className={styles.field}>
+    <label htmlFor={`founder-${field}`}>{label}</label>
+    <div className={styles.password}><Input id={`founder-${field}`} type={shown?"text":"password"} dir="ltr" autoComplete="new-password" value={account[field]}
+      onChange={e=>setAccountField(field,e.target.value)} aria-invalid={!!accountErrors[field]} aria-describedby={accountErrors[field]?`founder-${field}-error`:undefined}/>
+      <button type="button" onClick={toggle} aria-label={shown?tr("إخفاء "+label,"Hide "+label):tr("إظهار "+label,"Show "+label)} aria-pressed={shown}>{shown?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</button>
+    </div>
+    {accountErrors[field] && <p id={`founder-${field}-error`} className={styles.error} role="alert">{accountErrors[field]}</p>}
+  </div>;
   const canContinue =
     step === 0
-      ? academyName.trim().length >= 2
+      ? academyName.trim().length >= 2 && academyName.trim().length <= 60
       : step === 1
         ? sports.length > 0
         : step === 2
           ? !!(location.country.trim() && location.governorate.trim() && location.city.trim())
           : step === 3
-            ? signupVenues.every((v) => v.name.trim().length > 0)
+            ? signupVenues.every(draftReady)
             : true;
 
   const stepTitle = (key: string) => {
@@ -475,14 +537,35 @@ export function SignupForm() {
   };
 
   return (
-    <main className="arena-auth pwa-pad-top relative flex min-h-screen overflow-hidden bg-background px-6">
+    <main className={cn("arena-auth pwa-pad-top relative flex min-h-screen overflow-hidden bg-background px-6",isTenant && styles.root)} dir={ar ? "rtl" : "ltr"}>
       {isTenant && <RegistrationStart event="academy_owner_registration_started" />}
       <div className="absolute end-4 top-4">
         <LanguageToggle />
       </div>
 
-      <div className={cn("relative mx-auto my-auto w-full py-16", isTenant ? "max-w-xl" : "max-w-md")}>
-        <div className="mb-6 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+      <div className={cn("relative mx-auto my-auto w-full py-16", isTenant ? styles.shell : "max-w-md")}>
+        {isTenant && <aside className={styles.intro} aria-label={tr("رحلة إنشاء الأكاديمية","Academy registration overview")}>
+          <div className={styles.hero}>
+            <span className={styles.eyebrow}>{tr("مساحة أصحاب الأكاديميات","Built for academy owners")}</span>
+            <p className={styles.heroTitle}>{tr("وقت أكتر للتدريب. وإدارة أسهل.","More time on court. Less time managing.")}</p>
+            <p className={styles.heroText}>{tr("جهّز أكاديميتك في خمس خطوات، وبعدها كل شغلك في مكان واحد.","Five steps to create your academy, then manage everything in one place.")}</p>
+          </div>
+          <div className={styles.benefits}>
+            <div className={styles.benefit}><UsersRound aria-hidden="true"/>{tr("اللاعبين والاشتراكات","Players and subscriptions")}</div>
+            <div className={styles.benefit}><CalendarDays aria-hidden="true"/>{tr("مواعيد التدريب والحضور","Training schedule and attendance")}</div>
+            <div className={styles.benefit}><ShieldCheck aria-hidden="true"/>{tr("الطلبات والمدفوعات في مكان واحد","Requests and payments in one place")}</div>
+          </div>
+          <div className={styles.overview}>
+            <h2>{tr("ملخص أكاديميتك","Your academy at a glance")}</h2>
+            <p className={styles.summaryName}>{academyName.trim() || tr("اسم أكاديميتك","Your academy name")}</p>
+            {!!sports.length && <div className={styles.summaryItem}><Trophy aria-hidden="true"/><span>{selectedSports.map(s=>t(s.key)).join(" · ")}</span></div>}
+            {!!location.country && <div className={styles.summaryItem}><MapPin aria-hidden="true"/><span>{venueLocationNames({country:location.country,governorate:location.governorate,area:location.city},lang).join(" · ")}</span></div>}
+            <div className={styles.summaryItem}><LandPlot aria-hidden="true"/><span>{signupVenues.length ? tr(`${signupVenues.length} ملعب في الطلب`,`${signupVenues.length} court(s) in your request`) : tr("تقدر تضيف الملاعب بعد التسجيل","Add courts after registration if you like")}</span></div>
+            <p className={styles.summaryText}>{tr("أكاديميتك بتفضل خاصة لحد ما إدارة Playza تراجع طلب النشر.","Your academy stays private until Playza reviews your listing.")}</p>
+          </div>
+        </aside>}
+        <div className={isTenant ? styles.formColumn : undefined}>
+        <div className={cn("mb-6 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1",isTenant && styles.roles)}>
           {(["member", "tenant", "owner"] as const).map((r) => (
             <button
               key={r}
@@ -501,391 +584,117 @@ export function SignupForm() {
           ))}
         </div>
 
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <AppLogo className="w-36" />
-          <h1 className="text-2xl font-extrabold">
-            {isTenant ? t("signup_tenant_title") : t("signup_title")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isTenant ? t("signup_tenant_subtitle") : t("signup_subtitle")}
-          </p>
-          {isTenant && (
-            <p className="rounded-full border bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary">
-              {t("signup_trial_info")}
-            </p>
-          )}
-        </div>
-
-        {isTenant && (
-          <div className="mb-4 flex items-center">
-            {WIZARD_STEPS.map((s, i) => (
-              <div
-                key={s.key}
-                className={cn(
-                  "flex items-center",
-                  i < WIZARD_STEPS.length - 1 && "flex-1"
-                )}
-              >
-                <div className="flex flex-col items-center gap-1">
-                  <div
-                    className={cn(
-                      "flex h-9 w-9 items-center justify-center rounded-full border-2 transition-all",
-                      i < step
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : i === step
-                          ? "border-primary bg-background text-primary"
-                          : "border-muted bg-background text-muted-foreground"
-                    )}
-                  >
-                    {i < step ? (
-                      <Check className="h-4 w-4" />
-                    ) : (
-                      <s.icon className="h-4 w-4" />
-                    )}
-                  </div>
-                  <p
-                    className={cn(
-                      "text-[10px] font-medium",
-                      i <= step ? "text-foreground" : "text-muted-foreground"
-                    )}
-                  >
-                    {t(s.key)}
-                  </p>
-                </div>
-                {i < WIZARD_STEPS.length - 1 && (
-                  <div
-                    className={cn(
-                      "mx-2 h-0.5 flex-1 rounded-full",
-                      i < step ? "bg-primary" : "bg-muted"
-                    )}
-                  />
-                )}
-              </div>
-            ))}
+        {isTenant ? <>
+          <div className={styles.heading}>
+            <div><h1>{t("signup_tenant_title")}</h1><p>{tr("أنشئ حساب إدارتك وابدأ إعداد الأكاديمية.","Create your owner account and start setting up.")}</p></div>
+            <AppLogo className="w-32 shrink-0"/>
           </div>
-        )}
+          <p className={styles.trial}><ShieldCheck aria-hidden="true"/>{t("signup_trial_info")}</p>
+          <nav className={styles.stepper} aria-label={tr("خطوات التسجيل","Registration progress")}>
+            {WIZARD_STEPS.map((item,i) => <button key={item.key} type="button"
+              data-state={i < step ? "done" : i === step ? "current" : "future"}
+              aria-current={i===step ? "step" : undefined} disabled={i>=step || loading}
+              onClick={()=>gotoTenantStep(i)}>
+              <span className={styles.bar}/><span className={i===step?styles.current:undefined}>{i+1}. {t(item.key)}</span>
+            </button>)}
+          </nav>
+        </> : <div className="mb-6 flex flex-col items-center gap-3 text-center">
+          <AppLogo className="w-36" />
+          <h1 className="text-2xl font-extrabold">{t("signup_title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("signup_subtitle")}</p>
+        </div>}
 
-        <Card className="rounded-lg border-[#367568] shadow-none">
-          <CardContent className="p-6">
+        <Card className={cn("rounded-lg border-[#367568] shadow-none",isTenant && styles.surface)}>
+          <CardContent className={cn("p-6",isTenant && styles.surfaceInner)}>
             {isTenant ? (
-              <div key={step} className="animate-fade-in-up space-y-4">
-                <div>
-                  <h2 className="text-lg font-bold">{stepTitle(WIZARD_STEPS[step].key)}</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {step === 0 && t("signup_ws_basics_hint")}
-                    {step === 1 && t("signup_ws_sports_hint")}
-                    {step === 2 && t("signup_ws_location_hint")}
-                    {step === 3 && t("signup_ws_playgrounds_hint")}
-                    {step === 4 && t("signup_ws_account_hint")}
-                  </p>
-                </div>
-
-                {step === 0 && (
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">
-                      {t("signup_new_academy_name")}
-                    </label>
-                    <Input
-                      autoComplete="organization"
-                      value={academyName}
-                      onChange={(e) => setAcademyName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          if (canContinue) setStep(1);
-                        }
-                      }}
-                      autoFocus
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t("signup_create_hint")}
-                    </p>
+              <section key={step} className={cn(styles.formPanel,"animate-fade-in-up")} aria-labelledby="academy-step-heading">
+                <header className={styles.panelHeader}>
+                  <span className={styles.stepLabel}>{tr(`الخطوة ${step+1} من 5`,`STEP ${step+1} OF 5`)} · {step === 3 ? tr("اختياري","Optional") : t(WIZARD_STEPS[step].key)}</span>
+                  <h2 ref={stepHeading} tabIndex={-1} id="academy-step-heading">{stepTitle(WIZARD_STEPS[step].key)}</h2>
+                  <p>{step === 0 ? t("signup_ws_basics_hint") : step === 1 ? t("signup_ws_sports_hint") : step === 2 ? t("signup_ws_location_hint") : step === 3 ? tr("اختار ملعب موجود واطلب ربطه، أو جهّز ملعب جديد للمراجعة. تقدر تكمل من غير ملاعب.","Request a link to an existing court, or prepare a new one for review. You can also continue without a court.") : tr("الحساب ده هو اللي هتدير منه الأكاديمية. بياناتك الشخصية مش جزء من صفحة الأكاديمية العامة.","This is the account you'll use to manage your academy. Your personal details aren't part of its public listing.")}</p>
+                </header>
+                {step === 0 && <div className={styles.field}>
+                  <label htmlFor="academy-name">{t("signup_new_academy_name")}</label>
+                  <Input id="academy-name" autoComplete="organization" maxLength={60} value={academyName}
+                    placeholder={tr("مثال: أكاديمية الأبطال","e.g. Champions Academy")}
+                    onChange={e=>setAcademyName(e.target.value)}
+                    onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();if(canContinue)gotoTenantStep(1);}}}/>
+                  <p className={styles.hint}>{tr("هتقدر تعدّل الاسم من الإعدادات بعد التسجيل.","You can edit the name from Settings after registration.")} · {academyName.length}/60</p>
+                </div>}
+                {step === 1 && <>
+                  <div className={styles.sportSearch}><Search aria-hidden="true"/><Input aria-label={tr("ابحث عن رياضة","Search sports")} placeholder={tr("ابحث عن رياضة…","Find a sport…")} value={sportSearch} onChange={e=>setSportSearch(e.target.value)}/></div>
+                  <div className={styles.sportMeta}><strong role="status">{tr(`تم اختيار ${sports.length} رياضة`,`${sports.length} selected`)}</strong><span>{tr("تقدر تختار أكتر من رياضة","Choose as many as you offer")}</span></div>
+                  <div className={styles.sportsGrid}>
+                    {visibleSports.map(s=>{ const active=sports.includes(s.value); return <button key={s.value} type="button" aria-pressed={active} data-selected={active} className={styles.sport}
+                      onClick={()=>setSports(prev=>active?prev.filter(v=>v!==s.value):[...prev,s.value])}>
+                      {active ? <Check aria-hidden="true"/> : <Trophy aria-hidden="true"/>}<span>{t(s.key)}</span>
+                    </button>; })}
+                    {!visibleSports.length && <p className={styles.hint}>{tr("مفيش رياضات مطابقة.","No matching sports.")}</p>}
                   </div>
-                )}
-
-                {step === 1 && (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {SPORTS.map((s) => {
-                        const active = sports.includes(s.value);
-                        return (
-                          <button
-                            key={s.value}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() =>
-                              setSports((prev) =>
-                                active ? prev.filter((v) => v !== s.value) : [...prev, s.value]
-                              )
-                            }
-                            className={cn(
-                              "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm transition-colors",
-                              active
-                                ? "border-primary bg-primary/10 font-medium text-primary"
-                                : "border-input bg-background text-muted-foreground hover:text-foreground"
-                            )}
-                          >
-                            <span className="truncate">{t(s.key)}</span>
-                            {active && <Check className="h-4 w-4 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t("signup_sports_hint")}
-                    </p>
+                  <p className={styles.hint}>{t("signup_sports_hint")}</p>
+                </>}
+                {step === 2 && <LocationFields country={location.country} governorate={location.governorate} city={location.city}
+                  onCountryChange={v=>setLocation(l=>({...l,country:v}))}
+                  onGovernorateChange={v=>setLocation(l=>({...l,governorate:v}))}
+                  onCityChange={v=>setLocation(l=>({...l,city:v}))}/>}
+                {step === 3 && <>
+                  <div className={styles.choiceGrid}>
+                    <button type="button" className={styles.choice} disabled={signupVenues.length>=8 || (poolLoaded&&availablePoolVenues.length===0 && !poolSearch)} onClick={()=>{setPoolSearch("");setPoolPickerOpen(true);}}>
+                      <List aria-hidden="true"/><strong>{tr("اختار ملعب موجود","Choose an existing court")}</strong><small>{poolLoaded ? tr(`${matchingPoolVenues.length} ملعب مناسب للرياضات المختارة. الربط بعد المراجعة.`,`${matchingPoolVenues.length} court(s) match your sports. Linking requires review.`) : tr("جاري تحميل الملاعب…","Loading courts…")}</small>
+                    </button>
+                    <button type="button" className={styles.choice} disabled={signupVenues.length>=8} onClick={addNewVenueDraft}>
+                      <Plus aria-hidden="true"/><strong>{tr("ضيف ملعب جديد","Add a new court")}</strong><small>{tr("بيانات الملعب وصوره وساعات العمل في نموذج واحد.","Enter court details, photos and working hours in one form.")}</small>
+                    </button>
                   </div>
-                )}
-
-                {step === 2 && (
-                  <LocationFields
-                    country={location.country}
-                    governorate={location.governorate}
-                    city={location.city}
-                    onCountryChange={(v) =>
-                      setLocation((l) => ({ ...l, country: v }))
-                    }
-                    onGovernorateChange={(v) =>
-                      setLocation((l) => ({ ...l, governorate: v }))
-                    }
-                    onCityChange={(v) =>
-                      setLocation((l) => ({ ...l, city: v }))
-                    }
-                  />
-                )}
-
-                {step === 3 && (
-                  <div className="space-y-3">
-                    {poolLoaded && matchingPoolVenues.length > 0 && (
-                      <p className="text-xs text-muted-foreground">
-                        {t("signup_playgrounds_available").replace(
-                          "{count}",
-                          String(matchingPoolVenues.length)
-                        )}
-                      </p>
-                    )}
-                    <div className="space-y-3">
-                      {signupVenues.map((v, i) => (
-                        <div
-                          key={v.id ?? `new-${i}`}
-                          className="space-y-3 rounded-lg border p-3"
-                        >
-                          {!v.fromPool && <div className="space-y-2"><p className="text-xs text-muted-foreground">{lang === "ar" ? "رقم التواصل والموقع والرياضة والصور ومواعيد العمل مطلوبة لكل ملعب جديد." : "Contact phone, location, sport, photos and working hours are required for each new court."}</p><Button type="button" variant="outline" onClick={() => setVenueEditor(i)}>{lang === "ar" ? "استكمال بيانات الملعب المطلوبة" : "Complete required court details"}</Button></div>}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span className="truncate text-sm font-medium">
-                                {v.name || `Playground #${i + 1}`}
-                              </span>
-                              {v.fromPool && (
-                                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                                  {t("signup_playground_from_pool")}
-                                </span>
-                              )}
-                            </div>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => removeSignupVenue(i)}
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </div>
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <Input
-                              type="text"
-                              placeholder={t("signup_playground_name")}
-                              value={v.name}
-                              onChange={(e) => setSignupVenue(i, { name: e.target.value })}
-                            />
-                            <Input
-                              type="text"
-                              placeholder={t("signup_playground_address")}
-                              value={v.address}
-                              onChange={(e) => setSignupVenue(i, { address: e.target.value })}
-                            />
-                            <Input
-                              type="number"
-                              min="0"
-                              placeholder={t("signup_playground_capacity")}
-                              value={v.capacity}
-                              onChange={(e) => setSignupVenue(i, { capacity: e.target.value })}
-                            />
-                            <Input
-                              type="text"
-                              placeholder={t("signup_playground_school")}
-                              value={v.school_name}
-                              onChange={(e) => setSignupVenue(i, { school_name: e.target.value })}
-                            />
-                            <Input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              placeholder={t("signup_playground_cost")}
-                              value={v.rental_cost}
-                              onChange={(e) => setSignupVenue(i, { rental_cost: e.target.value })}
-                            />
-                            <Input
-                              type="number"
-                              min="0"
-                              step="0.5"
-                              placeholder={t("signup_playground_hours")}
-                              value={v.rental_hours}
-                              onChange={(e) => setSignupVenue(i, { rental_hours: e.target.value })}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={poolLoaded && matchingPoolVenues.length === 0}
-                          onClick={() => { setPoolSearch(""); setPoolPickerOpen(true); }}
-                        >
-                          <List className="h-4 w-4" />
-                          {t("signup_playground_add_existing")}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={addNewVenueDraft}
-                        >
-                          <Plus className="h-4 w-4" />
-                          {t("signup_playground_add_new")}
-                        </Button>
+                  <div className="grid gap-2">
+                    {signupVenues.map((v,i)=> <article className={styles.venueCard} key={v.id??`new-${i}`}>
+                      <LandPlot aria-hidden="true"/><div className="min-w-0 flex-1"><strong>{v.name || tr("ملعب جديد","New court")}</strong><p>{v.fromPool?tr("طلب ربط · في انتظار المراجعة","Link request · approval required"):draftReady(v)?tr("بيانات مكتملة · للمراجعة","Details complete · for review"):tr("بيانات ناقصة · كمّل النموذج","Incomplete · finish court details")}</p>{v.address && <p>{v.address}</p>}</div>
+                      <div className={styles.venueActions}>
+                        {!v.fromPool && <Button type="button" variant="outline" size="sm" onClick={()=>setVenueEditor(i)}>{draftReady(v)?tr("تعديل","Edit"):tr("استكمال","Complete")}</Button>}
+                        <Button type="button" variant="ghost" size="icon" aria-label={tr(`إزالة ${v.name||"الملعب"}`,`Remove ${v.name||"court"}`)} onClick={()=>removeSignupVenue(i)}><Trash2 aria-hidden="true" className="text-destructive"/></Button>
                       </div>
-                    </div>
+                    </article>)}
                   </div>
-                )}
-
-                {step === 4 && (
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">{t("signup_name")}</label>
-                      <Input
-                        autoComplete="name"
-                        value={account.name}
-                        onChange={(e) => setAccountField("name", e.target.value)}
-                      />
-                    </div>
-                    <UsernameField
-                      value={account.username}
-                      onChange={(v) => setAccountField("username", v)}
-                    />
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">{t("login_email")}</label>
-                      <Input
-                        type="email"
-                        dir="ltr"
-                        autoComplete="email"
-                        value={account.email}
-                        onChange={(e) => setAccountField("email", e.target.value)}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium">{t("profile_gender")}</label>
-                        <Select
-                          value={account.gender}
-                          onValueChange={(v) => setAccountField("gender", v)}
-                        >
-                          <SelectTrigger aria-label={t("profile_gender")}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="male">{t("games_gender_male")}</SelectItem>
-                            <SelectItem value="female">{t("games_gender_female")}</SelectItem>
-                          </SelectContent>
+                  {signupVenues.some(v=>!draftReady(v))&&<p role="status" className={styles.error}>{tr("كمّل بيانات كل ملعب جديد أو شيله عشان تقدر تتابع.","Complete or remove each incomplete court to continue.")}</p>}
+                  <p className={styles.hint}>{t("signup_ws_playgrounds_optional")} · {signupVenues.length}/8</p>
+                </>}
+                {step === 4 && <>
+                  <div className={styles.review}>
+                    <strong>{academyName.trim()}</strong>
+                    <p>{selectedSports.map(s=>t(s.key)).join(" · ")} · {venueLocationNames({country:location.country,governorate:location.governorate,area:location.city},lang).join(" · ")}</p>
+                    {!!signupVenues.length && <p>{tr("الملاعب في الطلب:","Courts in this request:")} {signupVenues.map(v=>v.name).join(" · ")}</p>}
+                    <p>{tr("بعد إنشاء الحساب تقدر تضيف الصور والمدربين والأسعار والجدول. النشر العام وربط الملاعب محتاجين موافقة الإدارة.","After signup, set up photos, coaches, pricing and schedule. Publishing and court links require platform approval.")}</p>
+                  </div>
+                  <form id="founder-account-form" noValidate onSubmit={e=>{e.preventDefault();void onCreate();}} className="grid gap-4">
+                    {founderTextField("name",t("signup_name"),{autoComplete:"name",maxLength:100})}
+                    <div><UsernameField value={account.username} onChange={v=>setAccountField("username",v)}/>{accountErrors.username&&<p className={styles.error} role="alert">{accountErrors.username}</p>}</div>
+                    <div className={styles.formGrid}>
+                      {founderTextField("email",t("login_email"),{type:"email",dir:"ltr",autoComplete:"email",maxLength:254})}
+                      {founderTextField("phone",t("signup_phone"),{type:"tel",dir:"ltr",autoComplete:"tel",maxLength:40})}
+                      <div className={styles.field}>
+                        <label htmlFor="founder-gender">{t("profile_gender")}</label>
+                        <Select value={account.gender} onValueChange={v=>setAccountField("gender",v)}>
+                          <SelectTrigger id="founder-gender" aria-invalid={!!accountErrors.gender} aria-describedby={accountErrors.gender?"founder-gender-error":undefined}><SelectValue placeholder={tr("اختار النوع","Select gender")}/></SelectTrigger>
+                          <SelectContent><SelectItem value="male">{t("games_gender_male")}</SelectItem><SelectItem value="female">{t("games_gender_female")}</SelectItem></SelectContent>
                         </Select>
+                        {accountErrors.gender&&<p className={styles.error} id="founder-gender-error" role="alert">{accountErrors.gender}</p>}
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium">{t("profile_birth_date")}</label>
-                        <Input
-                          type="date"
-                          dir="ltr"
-                          max={new Date().toISOString().slice(0, 10)}
-                          value={account.birth_date}
-                          onChange={(e) => setAccountField("birth_date", e.target.value)}
-                        />
-                      </div>
+                      {founderTextField("birth_date",t("profile_birth_date"),{type:"date",dir:"ltr",autoComplete:"bday",min:"1900-01-01",max:new Date().toISOString().slice(0,10)})}
+                      {founderPasswordField("password",t("login_password"),showPassword,()=>setShowPassword(v=>!v))}
+                      {founderPasswordField("password_confirm",t("signup_confirm_password"),showConfirmation,()=>setShowConfirmation(v=>!v))}
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium">{t("signup_phone")}</label>
-                        <Input
-                          dir="ltr"
-                          value={account.phone}
-                          onChange={(e) => setAccountField("phone", e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium">{t("login_password")}</label>
-                        <Input
-                          type="password"
-                          dir="ltr"
-                          autoComplete="new-password"
-                          value={account.password}
-                          onChange={(e) => setAccountField("password", e.target.value)}
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">{t("signup_confirm_password")}</label>
-                      <Input
-                        type="password"
-                        dir="ltr"
-                        autoComplete="new-password"
-                        value={account.password_confirm}
-                        onChange={(e) => setAccountField("password_confirm", e.target.value)}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {step < WIZARD_STEPS.length - 1 ? (
-                  <div className="flex items-center justify-between gap-3 pt-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={step === 0}
-                      onClick={() => setStep((s) => Math.max(0, s - 1))}
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                      {t("common_back")}
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={!canContinue}
-                      onClick={() => setStep((s) => s + 1)}
-                    >
-                      {step === 3 && signupVenues.length === 0
-                        ? t("signup_ws_skip_playgrounds")
-                        : t("signup_ws_continue")}
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    className="w-full"
-                    disabled={loading}
-                    onClick={onCreate}
-                  >
-                    {loading && <Loader2 className="animate-spin" />}
-                    <Rocket className="h-4 w-4" />
-                    {loading ? t("signup_loading") : t("signup_ws_create")}
-                  </Button>
-                )}
-                {step === 3 && (
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <LandPlot className="h-3.5 w-3.5" />
-                    {t("signup_ws_playgrounds_optional")}
-                  </p>
-                )}
-              </div>
+                    <p className={styles.hint}>{cloudflarePreview ? tr("كلمة السر 8 حروف على الأقل.","Use at least 8 password characters.") : t("field_min_password")}</p>
+                  </form>
+                </>}
+                {submitError && <p role="alert" className={styles.errorBanner}><AlertCircle aria-hidden="true"/>{submitError}</p>}
+                <div className={styles.actions}>
+                  <Button type="button" variant="outline" disabled={step===0||loading} onClick={()=>gotoTenantStep(step-1)}><ArrowLeft aria-hidden="true" className="rtl:rotate-180"/>{t("common_back")}</Button>
+                  {step===4 ? <Button type="submit" form="founder-account-form" disabled={loading}>{loading?<Loader2 aria-hidden="true" className="animate-spin"/>:<Rocket aria-hidden="true"/>}{loading?t("signup_loading"):t("signup_ws_create")}</Button> :
+                    <Button type="button" disabled={!canContinue||loading} onClick={()=>gotoTenantStep(step+1)}>
+                      {step===3&&!signupVenues.length?t("signup_ws_skip_playgrounds"):t("signup_ws_continue")}<ArrowRight aria-hidden="true" className="rtl:rotate-180"/>
+                    </Button>}
+                </div>
+              </section>
             ) : (
               <>
                 <GoogleSignInButton className="w-full" destination={registrationDestination(searchParams.get("redirectedFrom"), searchParams.get("gameInvite"))} />
@@ -1154,13 +963,14 @@ export function SignupForm() {
             </p>
           </CardContent>
         </Card>
+        </div>
 
         <Dialog open={poolPickerOpen} onOpenChange={setPoolPickerOpen}>
           <DialogContent className="max-h-[80vh] max-w-lg overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{t("signup_playground_picker_title")}</DialogTitle>
               <DialogDescription>
-                {t("signup_playground_picker_hint")}
+                {tr("اختار ملعب من الملاعب المتاحة، وطلب الربط هيتراجع قبل تفعيله.","Choose an available court. Your link request will be reviewed before it is activated.")}
               </DialogDescription>
             </DialogHeader>
             <Input
@@ -1183,9 +993,7 @@ export function SignupForm() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{v.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {[v.country, v.governorate, v.area, v.address]
-                        .filter(Boolean)
-                        .join(" · ") || v.name}
+                      {[...venueLocationNames(v,lang), v.address].filter(Boolean).join(" · ") || v.name}
                     </p>
                   </div>
                   <Button
@@ -1225,7 +1033,7 @@ export function SignupForm() {
         venue={{ ...signupVenues[venueEditor].submission, name: signupVenues[venueEditor].name, address: signupVenues[venueEditor].address,
           country: signupVenues[venueEditor].submission?.country || location.country, governorate: signupVenues[venueEditor].submission?.governorate || location.governorate,
           area: signupVenues[venueEditor].submission?.area || location.city, rental_cost: signupVenues[venueEditor].rental_cost === "" ? null : Number(signupVenues[venueEditor].rental_cost),
-          rental_hours: Number(signupVenues[venueEditor].rental_hours) || 1 } as Venue}
+          rental_hours: Number(signupVenues[venueEditor].rental_hours) || 1, capacity: signupVenues[venueEditor].capacity === "" ? null : Number(signupVenues[venueEditor].capacity), school_name: signupVenues[venueEditor].school_name || null } as Venue}
         onOpenChange={open => !open && setVenueEditor(null)}
         onSaveDraft={details => { setSignupVenue(venueEditor, { submission: details, name: details.name, address: details.address ?? "", capacity: details.capacity == null ? "" : String(details.capacity), school_name: details.school_name ?? "", rental_cost: String(details.rental_cost ?? ""), rental_hours: String(details.rental_hours ?? 1) }); }}
       />}
