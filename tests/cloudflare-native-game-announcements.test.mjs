@@ -49,7 +49,7 @@ import {pushRegistration} from '../cloudflare/runtime/push-registration.mjs';
 import {dispatchPush} from '../cloudflare/runtime/push-dispatch.mjs';
 test('only bound, opted-in devices receive current public alerts; revocation prevents stale delivery',async()=>{
  const db=new TestD1();try{
- for(const f of ['0022_native_academy_operations.sql','0028_native_push_registration.sql','0030_native_push_dispatch.sql','0043_native_game_announcements.sql'])db.sqlite.exec(migration(f));
+ for(const f of ['0022_native_academy_operations.sql','0028_native_push_registration.sql','0030_native_push_dispatch.sql','0043_native_game_announcements.sql','0044_native_fcm_project_binding.sql'])db.sqlite.exec(migration(f));
  const [host,a,b]=await Promise.all([seedAccount(db),seedAccount(db),seedAccount(db)]);
  for(const u of [host,a,b])await db.prepare('UPDATE profiles SET is_active=1 WHERE id=?').bind(u.id).run();
  for(const u of [a,b]){const s=await issueSession(db,{userId:u.id,verifiedHash:u.encrypted_password});await pushRegistration(db,await requireSession(db,s.token),{kind:'mobile',action:'register',platform:'android',firebaseProject:'playza-qa-test',token:'QA_'+crypto.randomUUID().replaceAll('-','')},{PLAYZA_FCM_PROJECT_ID:'playza-qa-test'});}
