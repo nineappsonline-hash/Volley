@@ -1,7 +1,7 @@
 name: Playza native integration QA
 on:
   push:
-    branches: [migration/playza-native-integration-20261231]
+    branches: [migration/playza-native-integration-20261231, preview/playza-academy-court-20270102]
 permissions:
   contents: read
 jobs:
@@ -40,7 +40,7 @@ jobs:
       - name: Bilingual city and playground matching
         run: node --test tests/venue-location-sync.test.mjs && node tests/court-location-pages.cjs
       - name: Venue and academy founder onboarding
-        run: node tests/owner-onboarding.cjs && node --test tests/academy-founder-onboarding.test.mjs
+        run: node tests/owner-onboarding.cjs && node --test tests/academy-founder-onboarding.test.mjs tests/academy-court-draft.test.mjs
       - name: TypeScript
         if: always()
         run: npx tsc --noEmit
