@@ -52,7 +52,7 @@ export function PlayzaFooter({ fullBleed = false }: { fullBleed?: boolean } = {}
             <h2 className="mb-2 text-xs font-extrabold text-[#e4e526] sm:mb-4 sm:text-sm">{section[lang]}</h2>
             <div className="grid gap-2 sm:gap-3">
               {section.links.map(link => (
-                <Link key={link.href} href={link.href} className="w-fit max-w-full text-xs font-medium leading-5 text-[#dcece8] transition-colors hover:text-[#e4e526] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e4e526] sm:text-sm">
+                <Link key={link.href} href={ar && (link.href === "/list-your-court" || link.href === "/academy-management") ? `/ar${link.href}` : link.href} className="w-fit max-w-full text-xs font-medium leading-5 text-[#dcece8] transition-colors hover:text-[#e4e526] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e4e526] sm:text-sm">
                   {link[lang]}
                 </Link>
               ))}
