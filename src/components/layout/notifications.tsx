@@ -34,6 +34,9 @@ import type { NotificationType } from "@/lib/types";
 
 export const TYPE_ICONS: Record<NotificationType, typeof Bell> = {
   game_join: UserPlus,
+  game_player_joined: UserPlus,
+  game_published: Bell,
+  tournament_published: Trophy,
   game_left: UserRoundX,
   game_filled: PlusCircle,
   game_alert: Bell,

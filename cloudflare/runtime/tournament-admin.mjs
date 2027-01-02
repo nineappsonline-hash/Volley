@@ -160,7 +160,6 @@ export async function tournamentAdmin(db,s,input){
    mutations.push(q(db,'INSERT INTO tournaments(id,academy_id,created_at,'+fields.join(',')+') VALUES('+Array(fields.length+3).fill('?').join(',')+')',tid,academy,now,...fields.map(k=>p[k])));
    // Source announced every tournament to active platform members. Restrict
    // delivery to live accounts; no contact details or direct external send.
-   if(p.status==='upcoming')mutations.push(q(db,`INSERT INTO notifications(id,recipient_id,type,title,body,link,is_read,created_at) SELECT ${randUuid},p.id,'tournament_announced','New tournament announced / بطولة جديدة',?,'/tournaments',0,? FROM profiles p JOIN _playza_auth_users u ON u.id=p.id WHERE p.is_active=1 AND p.role='member' AND ${active}`,(p.name+(p.prize?' · '+p.prize:'')).slice(0,400),now));
   }
  }else if(action==='delete'){
   // Preserve enrolled players, recorded outcomes and any historic liability.

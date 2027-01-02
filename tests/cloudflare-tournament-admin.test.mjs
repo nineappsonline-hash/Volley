@@ -9,7 +9,7 @@ const uuid=()=>crypto.randomUUID();
 const prepare=(db,sql,...v)=>db.prepare(sql).bind(...v).run();
 const query=(db,sql,...v)=>db.prepare(sql).bind(...v).all().then(x=>x.results);
 const details={name:'QA invitation-only tournament',description:'Synthetic QA',prize:'Synthetic trophy',sport_id:null,start_date:'2099-05-03',end_date:'2099-05-04',start_time:'10:00:00',end_time:'20:00:00',participant_fee:100,max_participants:2,venue_id:null,status:'upcoming',format:'knockout'};
-function migration(db){db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0034_native_tournaments.sql',import.meta.url),'utf8'))}
+function migration(db){for(const f of ['0030_native_push_dispatch.sql','0034_native_tournaments.sql','0043_native_game_announcements.sql'])db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+f,import.meta.url),'utf8'))}
 async function setup(db){
  migration(db);
  const [academy,other,sport]=[uuid(),uuid(),uuid()];
@@ -55,7 +55,7 @@ test('native tournament organizer HTTP: verified authority, exact replay, roster
   assert.deepEqual(await ok(call(host,create)),out);
   assert.equal((await call(host,{...create,data:{...create.data,name:'Changed'}})).status,409);
   assert.equal((await query(db,'SELECT count(*) n FROM tournaments'))[0].n,1);
-  assert.equal((await query(db,"SELECT count(*) n FROM notifications WHERE type='tournament_announced'"))[0].n,5);
+  assert.equal((await query(db,"SELECT count(*) n FROM notifications WHERE type='tournament_published'"))[0].n,8);
   const own=(await ok(call(host,{action:'list'}))).tournaments;
   assert.equal(own[0].academy_id,academy);assert.equal(own[0].participant_fee,100);
   assert.deepEqual((await ok(call(foreign,{action:'list'}))).tournaments,[]);

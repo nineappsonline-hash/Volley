@@ -1182,6 +1182,9 @@ export interface GameChatMessage {
 
 export type NotificationType =
   | "game_join"
+  | "game_player_joined"
+  | "game_published"
+  | "tournament_published"
   | "game_left"
   | "game_filled"
   | "game_alert"
