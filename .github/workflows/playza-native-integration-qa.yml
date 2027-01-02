@@ -1,7 +1,7 @@
 name: Playza native integration QA
 on:
   push:
-    branches: [migration/playza-native-integration-20261231, preview/playza-academy-court-20270102]
+    branches: [migration/playza-native-integration-20261231, preview/playza-academy-court-20270102, feature/playza-native-announcements-20270102]
 permissions:
   contents: read
 jobs:
