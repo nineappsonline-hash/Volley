@@ -138,15 +138,20 @@
   position:relative;align-self:stretch;min-height:310px;overflow:hidden;
 }
 .teaserProducts{
-  position:absolute;inset:-2px -2px -2px -12%;
-  display:block;background-image:url('/images/shop/playza-merch-banner.webp');
-  background-size:cover;background-position:center center;background-repeat:no-repeat;
-  mask-image:linear-gradient(to right,transparent 0%,black 16%,black 100%);
+  position:absolute;inset:0;isolation:isolate;overflow:hidden;
+  display:flex;justify-content:center;align-items:stretch;gap:4px;direction:ltr;
+  background:radial-gradient(ellipse at 52% 55%,#287961 0%,#135449 38%,#052e29 85%);
 }
-:global([dir="rtl"]) .teaserProducts{
-  inset:-2px -12% -2px -2px;
-  mask-image:linear-gradient(to left,transparent 0%,black 16%,black 100%);
+.teaserPhoto{
+  position:relative;z-index:1;flex:0 0 33.333%;height:100%;overflow:hidden;
+  transform:skewX(-10deg);background:#0b322d;box-shadow:0 0 0 1px #7fbd9f45;
 }
+.teaserPhoto img{
+  display:block;width:125%;height:100%;max-width:none;object-fit:cover;
+  object-position:center 59%;transform:skewX(10deg) translateX(-10%);
+}
+.teaserPhoto:nth-child(2){z-index:2;box-shadow:0 0 0 1px #e4e526a0}
+.teaserPhoto:nth-child(1),.teaserPhoto:nth-child(3){filter:brightness(.95)}
 @media(min-width:1440px){
   .teaser{min-height:350px}
   .teaserCopy{min-height:348px}
@@ -158,7 +163,6 @@
   .teaserArtwork{min-height:273px}
   .teaser .teaserCopy h2{font-size:clamp(24px,3.2vw,32px)}
   .teaser .teaserCopy p{font-size:13px}
-  .teaserProducts{background-position:52% 50%}
 }
 @media(max-width:700px){
   .teaser{
@@ -167,13 +171,8 @@
     border-radius:20px;
   }
   .teaserArtwork{order:0;min-height:175px;height:175px;align-self:stretch}
-  .teaserProducts{
-    inset:-1px;mask-image:linear-gradient(to bottom,black 0%,black 78%,transparent 100%);
-    background-size:cover;background-position:center 42%;
-  }
-  :global([dir="rtl"]) .teaserProducts{
-    inset:-1px;mask-image:linear-gradient(to bottom,black 0%,black 78%,transparent 100%);
-  }
+  .teaserProducts{gap:2px}
+  .teaserPhoto{flex-basis:34%}
   .teaserCopy{order:1;min-height:0;padding:12px 18px 22px;align-items:flex-start}
   .teaser .teaserCopy h2{font-size:27px}
   .teaserStroke{width:90px;margin:10px 0 12px}
@@ -231,7 +230,6 @@
 .teaser:before,.teaserStroke{display:none}
 .teaser .teaserCopy h2{font-style:normal;line-height:1.25;margin-bottom:12px}
 .teaser a.teaserCta{border-radius:5px;min-height:44px}
-.teaserProducts{filter:none}
 @media(max-width:1000px){.shop .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.shop{padding:12px 12px 90px}.shop .hero{padding:14px;min-height:160px;gap:10px}.shop .heroTitle{font-size:25px}.shop .grid,.shop .checkout{grid-template-columns:1fr;gap:12px}.shop .photo,.shop .shopUnavailable{height:240px}.shop .filterChips{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.shop .filterChip{flex-shrink:0}.shop .panel{padding:14px}.teaserCopy{min-height:0}.teaserArtwork{min-height:130px;height:130px}}
 .admin{gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
