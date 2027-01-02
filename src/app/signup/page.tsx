@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function SignupPage() {
   return (
     <Suspense>
-      <SignupForm />
+      <SignupForm allowDesignPreview={process.env.PLAYZA_QA_WEB === "true"} />
     </Suspense>
   );
 }

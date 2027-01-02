@@ -1,8 +1,8 @@
 "use client";
-import { PlaygroundFormDialog, type CourtSubmissionDraft } from "@/components/playgrounds/playground-form-dialog";
+import { AcademyCourtEditor } from "@/components/auth/academy-court-editor";
+import { makeAcademyCourtDraft, type AcademyCourtDraft, type CourtSubmissionDraft } from "@/lib/academy-court-draft";
 import { missingCourtSubmissionFields } from "@/lib/court-submission";
 import { COURT_REVIEW_FIELDS } from "@/lib/court-review";
-import type { Venue } from "@/lib/types";
 import { RegistrationStart } from "@/components/analytics/business-analytics";
 
 import { useEffect, useRef, useState, type ComponentProps } from "react";
@@ -149,6 +149,7 @@ interface PoolVenue {
 }
 
 type NewVenueDraft = {
+  editorDraft?: AcademyCourtDraft;
   submission?: CourtSubmissionDraft;
   id?: string;
   name: string;
@@ -160,11 +161,14 @@ type NewVenueDraft = {
   fromPool?: boolean;
 };
 
-export function SignupForm() {
+export function SignupForm({allowDesignPreview=false}:{allowDesignPreview?:boolean}={}) {
   const { t, lang } = useI18n();
-  const [venueEditor, setVenueEditor] = useState<number | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
+  // Server guard is only set by the isolated QA worker; query cannot activate on production.
+  const designPreview=allowDesignPreview && searchParams.get("mode")==="tenant" && ["court","editor"].includes(searchParams.get("preview")??"");
+  const previewEditor=designPreview && searchParams.get("preview")==="editor";
+  const [venueEditor, setVenueEditor] = useState<number | null>(previewEditor?0:null);
   const { signUp } = useAuth();
   const cloudflarePreview = useCloudflareApplication();
   const [loading, setLoading] = useState(false);
@@ -175,17 +179,17 @@ export function SignupForm() {
   const initialMode: Role = searchParams.get("mode") === "tenant" ? "tenant" : "member";
   const [mode, setMode] = useState<Role>(initialMode);
   const [location, setLocation] = useState({
-    country: "",
-    governorate: "",
-    city: "",
+    country: designPreview ? "Egypt" : "",
+    governorate: designPreview ? "Cairo" : "",
+    city: designPreview ? "New Cairo" : "",
   });
   const [poolVenues, setPoolVenues] = useState<PoolVenue[]>([]);
   const [poolLoaded, setPoolLoaded] = useState(false);
-  const [signupVenues, setSignupVenues] = useState<NewVenueDraft[]>([]);
+  const [signupVenues, setSignupVenues] = useState<NewVenueDraft[]>(()=>previewEditor?[{name:"",address:"",capacity:"",school_name:"",rental_cost:"",rental_hours:"1",editorDraft:makeAcademyCourtDraft({country:"Egypt",governorate:"Cairo",area:"New Cairo"})}]:[]);
   const [poolPickerOpen, setPoolPickerOpen] = useState(false);
   const [poolSearch, setPoolSearch] = useState("");
 
-  const [academyName, setAcademyName] = useState("");
+  const [academyName, setAcademyName] = useState(designPreview ? "Playza Academy Preview" : "");
   const [sportSearch, setSportSearch] = useState("");
   const [accountErrors, setAccountErrors] = useState<FounderErrors>({});
   const [submitError, setSubmitError] = useState("");
@@ -193,7 +197,7 @@ export function SignupForm() {
   const [showConfirmation, setShowConfirmation] = useState(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const tenantSubmit = useRef(false);
-  const [sports, setSports] = useState<string[]>([]);
+  const [sports, setSports] = useState<string[]>(designPreview?["Volleyball"]:[]);
   const [account, setAccount] = useState({
     name: "",
     username: "",
@@ -204,7 +208,7 @@ export function SignupForm() {
     password: "",
     password_confirm: "",
   });
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(designPreview?3:0);
   const [memberStep, setMemberStep] = useState(0);
 
   // The academy the visitor picked before being sent here. Signup itself never
@@ -253,7 +257,7 @@ export function SignupForm() {
   const isTenant = mode === "tenant";
   const ar = lang === "ar";
   const tr = (arabic: string, english: string) => ar ? arabic : english;
-  const gotoTenantStep = (next: number) => { setStep(next); setSubmitError(""); };
+  const gotoTenantStep = (next: number) => { if(venueEditor!==null)return; setStep(next); setSubmitError(""); };
   useEffect(() => { if (isTenant && step > 0) stepHeading.current?.focus({ preventScroll: true }); }, [isTenant, step]);
 
   const joinForm = useForm<JoinValues>({
@@ -393,6 +397,7 @@ export function SignupForm() {
   };
 
   const onCreate = async () => {
+    if(designPreview){setSubmitError(tr("دي معاينة للتصميم بس، الطلب مش هيتبعت.","This is a design preview. No application will be submitted."));return;}
     if (!location.country.trim() || !location.governorate.trim() || !location.city.trim()) {
       toast.error(t("field_required"));
       return;
@@ -439,7 +444,7 @@ export function SignupForm() {
     for (const [index, venue] of venues.entries()) {
       if ("id" in venue && venue.id) continue;
       const missing = missingCourtSubmissionFields({ ...signupVenues[index].submission, ...venue, sport: undefined });
-      if (missing.length) { toast.error(`${lang === "ar" ? "الملعب" : "Court"} ${index + 1}: ${missing.map(field => COURT_REVIEW_FIELDS[field][lang === "ar" ? "ar" : "en"]).join(" · ")}`); setVenueEditor(index); return; }
+      if (missing.length) { toast.error(`${lang === "ar" ? "الملعب" : "Court"} ${index + 1}: ${missing.map(field => COURT_REVIEW_FIELDS[field][lang === "ar" ? "ar" : "en"]).join(" · ")}`); setStep(3); setVenueEditor(index); return; }
     }
     tenantSubmit.current = true;
     try { await finishSignup(account.email.trim(), account.password, account.name.trim(), account.username, account.phone.trim(), {
@@ -457,7 +462,7 @@ export function SignupForm() {
   const addNewVenueDraft = () => {
     if (signupVenues.length >= 8) return;
     setVenueEditor(signupVenues.length);
-    setSignupVenues((vs) => [...vs, { id: undefined, name: "", address: "", capacity: "", school_name: "", rental_cost: "", rental_hours: "1" }]);
+    setSignupVenues((vs) => [...vs, { id: undefined, name: "", address: "", capacity: "", school_name: "", rental_cost: "", rental_hours: "1", editorDraft:makeAcademyCourtDraft({country:location.country,governorate:location.governorate,area:location.city}) }]);
   };
   const addPoolVenueDraft = (v: PoolVenue) =>
     setSignupVenues((vs) => vs.length >= 8 || vs.some(row => row.id === v.id) ? vs : [
@@ -481,7 +486,8 @@ export function SignupForm() {
   const matchingPoolVenues = poolVenues.filter(
     (v) => v.sport_name == null || sports.includes(v.sport_name)
   );
-  const availablePoolVenues = matchingPoolVenues.filter(
+  const claimablePoolVenues = matchingPoolVenues.filter(v=>!takenPoolIds.has(v.id));
+  const availablePoolVenues = claimablePoolVenues.filter(
     (v) =>
       !takenPoolIds.has(v.id) &&
       matchesVenueSearch(v, poolSearch)
@@ -493,6 +499,9 @@ export function SignupForm() {
     setSubmitError("");
   };
   const draftReady = (v: NewVenueDraft) => v.fromPool || (!!v.submission?.sport_name && missingCourtSubmissionFields(v.submission).length === 0);
+  const courtDraft = venueEditor!==null ? signupVenues[venueEditor] : undefined;
+  const editorActive = !!(isTenant && step===3 && courtDraft && !courtDraft.fromPool);
+  const draftEditorValue=()=>courtDraft?.editorDraft??makeAcademyCourtDraft({name:courtDraft?.name??"",address:courtDraft?.address??"",country:courtDraft?.submission?.country||location.country,governorate:courtDraft?.submission?.governorate||location.governorate,area:courtDraft?.submission?.area||location.city,phone:courtDraft?.submission?.contact_phone||account.phone,locationLink:courtDraft?.submission?.location_link||"",sportId:courtDraft?.submission?.sport_id||"",sportName:courtDraft?.submission?.sport_name||"",rentalCost:courtDraft?.rental_cost??"",rentalHours:courtDraft?.rental_hours??"1",schoolName:courtDraft?.school_name??"",capacity:courtDraft?.capacity??"",courtCount:String(courtDraft?.submission?.court_count??1),photos:courtDraft?.submission?.photos??[],coverUrl:courtDraft?.submission?.cover_url??null,availability:courtDraft?.submission?.court_availability??[],lat:courtDraft?.submission?.lat??null,lng:courtDraft?.submission?.lng??null});
   const selectedSports = SPORTS.filter(s => sports.includes(s.value));
   const visibleSports = SPORTS.filter(s => !sportSearch.trim() || [s.value, t(s.key)].some(label => label.toLocaleLowerCase().includes(sportSearch.trim().toLocaleLowerCase())));
 
@@ -538,7 +547,7 @@ export function SignupForm() {
 
   return (
     <main className={cn("arena-auth pwa-pad-top relative flex min-h-screen overflow-hidden bg-background px-6",isTenant && styles.root)} dir={ar ? "rtl" : "ltr"}>
-      {isTenant && <RegistrationStart event="academy_owner_registration_started" />}
+      {isTenant && !designPreview && <RegistrationStart event="academy_owner_registration_started" />}
       <div className="absolute end-4 top-4">
         <LanguageToggle />
       </div>
@@ -547,13 +556,12 @@ export function SignupForm() {
         {isTenant && <aside className={styles.intro} aria-label={tr("رحلة إنشاء الأكاديمية","Academy registration overview")}>
           <div className={styles.hero}>
             <span className={styles.eyebrow}>{tr("مساحة أصحاب الأكاديميات","Built for academy owners")}</span>
-            <p className={styles.heroTitle}>{tr("وقت أكتر للتدريب. وإدارة أسهل.","More time on court. Less time managing.")}</p>
-            <p className={styles.heroText}>{tr("جهّز أكاديميتك في خمس خطوات، وبعدها كل شغلك في مكان واحد.","Five steps to create your academy, then manage everything in one place.")}</p>
+            <p className={styles.heroTitle}>{tr("أكاديميتك.\nإدارة أسهل.","Your academy.\nOne workspace.")}</p>
+            <p className={styles.heroText}>{tr("ابدأ من هنا. تابع التدريب والاشتراكات من مساحة واحدة.","Start here. Manage training and subscriptions in one workspace.")}</p>
           </div>
           <div className={styles.benefits}>
             <div className={styles.benefit}><UsersRound aria-hidden="true"/>{tr("اللاعبين والاشتراكات","Players and subscriptions")}</div>
             <div className={styles.benefit}><CalendarDays aria-hidden="true"/>{tr("مواعيد التدريب والحضور","Training schedule and attendance")}</div>
-            <div className={styles.benefit}><ShieldCheck aria-hidden="true"/>{tr("الطلبات والمدفوعات في مكان واحد","Requests and payments in one place")}</div>
           </div>
           <div className={styles.overview}>
             <h2>{tr("ملخص أكاديميتك","Your academy at a glance")}</h2>
@@ -570,6 +578,7 @@ export function SignupForm() {
             <button
               key={r}
               type="button"
+              disabled={editorActive || loading || designPreview}
               onClick={() => {r==="owner"?router.push("/signup/owner"):setMode(r);}}
               aria-pressed={r === "owner" ? false : mode === r}
               className={cn(
@@ -585,6 +594,7 @@ export function SignupForm() {
         </div>
 
         {isTenant ? <>
+          {designPreview&&<p role="status" className={styles.previewNotice}><ShieldCheck aria-hidden="true"/>{tr("معاينة التصميم فقط · مفيش تسجيل أو رفع صور حقيقي","Design preview only · no account or photo uploads")}</p>}
           <div className={styles.heading}>
             <div><h1>{t("signup_tenant_title")}</h1><p>{tr("أنشئ حساب إدارتك وابدأ إعداد الأكاديمية.","Create your owner account and start setting up.")}</p></div>
             <AppLogo className="w-32 shrink-0"/>
@@ -593,9 +603,9 @@ export function SignupForm() {
           <nav className={styles.stepper} aria-label={tr("خطوات التسجيل","Registration progress")}>
             {WIZARD_STEPS.map((item,i) => <button key={item.key} type="button"
               data-state={i < step ? "done" : i === step ? "current" : "future"}
-              aria-current={i===step ? "step" : undefined} disabled={i>=step || loading}
+              aria-current={i===step ? "step" : undefined} disabled={i>=step || loading || editorActive}
               onClick={()=>gotoTenantStep(i)}>
-              <span className={styles.bar}/><span className={i===step?styles.current:undefined}>{i+1}. {t(item.key)}</span>
+              <span className={styles.stepNumber}>{i<step?<Check aria-hidden="true"/>:String(i+1).padStart(2,"0")}</span><span className={i===step?styles.current:undefined}>{t(item.key)}</span>
             </button>)}
           </nav>
         </> : <div className="mb-6 flex flex-col items-center gap-3 text-center">
@@ -607,12 +617,12 @@ export function SignupForm() {
         <Card className={cn("rounded-lg border-[#367568] shadow-none",isTenant && styles.surface)}>
           <CardContent className={cn("p-6",isTenant && styles.surfaceInner)}>
             {isTenant ? (
-              <section key={step} className={cn(styles.formPanel,"animate-fade-in-up")} aria-labelledby="academy-step-heading">
-                <header className={styles.panelHeader}>
+              <section key={step} className={cn(styles.formPanel,"animate-fade-in-up")} aria-labelledby={editorActive?"academy-court-heading":"academy-step-heading"}>
+                {!editorActive && <header className={styles.panelHeader}>
                   <span className={styles.stepLabel}>{tr(`الخطوة ${step+1} من 5`,`STEP ${step+1} OF 5`)} · {step === 3 ? tr("اختياري","Optional") : t(WIZARD_STEPS[step].key)}</span>
                   <h2 ref={stepHeading} tabIndex={-1} id="academy-step-heading">{stepTitle(WIZARD_STEPS[step].key)}</h2>
                   <p>{step === 0 ? t("signup_ws_basics_hint") : step === 1 ? t("signup_ws_sports_hint") : step === 2 ? t("signup_ws_location_hint") : step === 3 ? tr("اختار ملعب موجود واطلب ربطه، أو جهّز ملعب جديد للمراجعة. تقدر تكمل من غير ملاعب.","Request a link to an existing court, or prepare a new one for review. You can also continue without a court.") : tr("الحساب ده هو اللي هتدير منه الأكاديمية. بياناتك الشخصية مش جزء من صفحة الأكاديمية العامة.","This is the account you'll use to manage your academy. Your personal details aren't part of its public listing.")}</p>
-                </header>
+                </header>}
                 {step === 0 && <div className={styles.field}>
                   <label htmlFor="academy-name">{t("signup_new_academy_name")}</label>
                   <Input id="academy-name" autoComplete="organization" maxLength={60} value={academyName}
@@ -637,26 +647,35 @@ export function SignupForm() {
                   onCountryChange={v=>setLocation(l=>({...l,country:v}))}
                   onGovernorateChange={v=>setLocation(l=>({...l,governorate:v}))}
                   onCityChange={v=>setLocation(l=>({...l,city:v}))}/>}
-                {step === 3 && <>
-                  <div className={styles.choiceGrid}>
-                    <button type="button" className={styles.choice} disabled={signupVenues.length>=8 || (poolLoaded&&availablePoolVenues.length===0 && !poolSearch)} onClick={()=>{setPoolSearch("");setPoolPickerOpen(true);}}>
-                      <List aria-hidden="true"/><strong>{tr("اختار ملعب موجود","Choose an existing court")}</strong><small>{poolLoaded ? tr(`${matchingPoolVenues.length} ملعب مناسب للرياضات المختارة. الربط بعد المراجعة.`,`${matchingPoolVenues.length} court(s) match your sports. Linking requires review.`) : tr("جاري تحميل الملاعب…","Loading courts…")}</small>
+                {step===3 && editorActive && courtDraft && venueEditor!==null ? <AcademyCourtEditor
+                  key={`academy-court-${venueEditor}`}
+                  draft={draftEditorValue()}
+                  academySports={sports}
+                  designPreview={designPreview}
+                  onChange={draft=>setSignupVenue(venueEditor,{editorDraft:draft,submission:undefined,name:draft.name,address:draft.address,capacity:draft.capacity,school_name:draft.schoolName,rental_cost:draft.rentalCost,rental_hours:draft.rentalHours})}
+                  onBack={()=>setVenueEditor(null)}
+                  onDone={details=>{setSignupVenue(venueEditor,{submission:details,name:details.name,address:details.address??"",capacity:details.capacity==null?"":String(details.capacity),school_name:details.school_name??"",rental_cost:String(details.rental_cost??""),rental_hours:String(details.rental_hours??1)});setVenueEditor(null);setSubmitError("");}}
+                /> : step === 3 && <>
+                  <div className={styles.courtPaths}>
+                    <button type="button" className={styles.newCourtPath} disabled={signupVenues.length>=8} onClick={addNewVenueDraft}>
+                      <span className={styles.pathIcon}><Plus aria-hidden="true"/></span><span><strong>{tr("ملعب مش موجود على بلايزا؟ ضيفه للمراجعة","Court isn't listed on Playza? Add it for review")}</strong><small>{tr("حتى لو الأكاديمية بتتمرن في ملعب مش ملكها. اكتب بياناته ومواعيده وصوره.","Even if your academy trains there without owning it. Add its details, hours and photos.")}</small></span><ArrowLeft className="ltr:rotate-180" aria-hidden="true"/>
                     </button>
-                    <button type="button" className={styles.choice} disabled={signupVenues.length>=8} onClick={addNewVenueDraft}>
-                      <Plus aria-hidden="true"/><strong>{tr("ضيف ملعب جديد","Add a new court")}</strong><small>{tr("بيانات الملعب وصوره وساعات العمل في نموذج واحد.","Enter court details, photos and working hours in one form.")}</small>
+                    <button type="button" className={styles.existingCourtPath} disabled={signupVenues.length>=8 || (poolLoaded&&claimablePoolVenues.length===0)} onClick={()=>{setPoolSearch("");setPoolPickerOpen(true);}}>
+                      <span className={styles.pathIcon}><List aria-hidden="true"/></span><span><strong>{tr("اختار ملعب موجود","Choose an existing court")}</strong><small>{poolLoaded ? tr(`${claimablePoolVenues.length} ملعب مناسب للرياضات المختارة. الربط بعد المراجعة.`,`${claimablePoolVenues.length} court(s) match your sports. Linking requires review.`) : tr("جاري تحميل الملاعب…","Loading courts…")}</small></span><ArrowLeft className="ltr:rotate-180" aria-hidden="true"/>
                     </button>
                   </div>
-                  <div className="grid gap-2">
+                  {!signupVenues.length&&<div className={styles.courtsEmpty}><LandPlot aria-hidden="true"/><p>{tr("لسه مفيش ملاعب في الطلب. اختيار أو إضافة ملعب اختياري، وتقدر تكمل دلوقتي وتضيفه بعدين.","No courts in your request yet. You can add or link a court now, or continue and add it later.")}</p></div>}
+                  <div className="grid gap-3">
                     {signupVenues.map((v,i)=> <article className={styles.venueCard} key={v.id??`new-${i}`}>
-                      <LandPlot aria-hidden="true"/><div className="min-w-0 flex-1"><strong>{v.name || tr("ملعب جديد","New court")}</strong><p>{v.fromPool?tr("طلب ربط · في انتظار المراجعة","Link request · approval required"):draftReady(v)?tr("بيانات مكتملة · للمراجعة","Details complete · for review"):tr("بيانات ناقصة · كمّل النموذج","Incomplete · finish court details")}</p>{v.address && <p>{v.address}</p>}</div>
+                      <LandPlot aria-hidden="true"/><div className="min-w-0 flex-1"><strong>{v.name || tr("ملعب جديد","New court")}</strong><p>{v.fromPool?tr("طلب ربط · في انتظار المراجعة","Link request · approval required"):draftReady(v)?tr("بيانات مكتملة · للمراجعة","Details complete · for review"):tr("مسودة · كمّل بيانات الملعب","Draft · finish court details")}</p>{v.address && <p>{v.address}</p>}</div>
                       <div className={styles.venueActions}>
                         {!v.fromPool && <Button type="button" variant="outline" size="sm" onClick={()=>setVenueEditor(i)}>{draftReady(v)?tr("تعديل","Edit"):tr("استكمال","Complete")}</Button>}
                         <Button type="button" variant="ghost" size="icon" aria-label={tr(`إزالة ${v.name||"الملعب"}`,`Remove ${v.name||"court"}`)} onClick={()=>removeSignupVenue(i)}><Trash2 aria-hidden="true" className="text-destructive"/></Button>
                       </div>
                     </article>)}
                   </div>
-                  {signupVenues.some(v=>!draftReady(v))&&<p role="status" className={styles.error}>{tr("كمّل بيانات كل ملعب جديد أو شيله عشان تقدر تتابع.","Complete or remove each incomplete court to continue.")}</p>}
-                  <p className={styles.hint}>{t("signup_ws_playgrounds_optional")} · {signupVenues.length}/8</p>
+                  {signupVenues.some(v=>!draftReady(v))&&<p role="status" className={styles.error}>{tr("كمّل المسودة أو شيلها عشان تقدر تتابع.","Complete or remove each unfinished draft to continue.")}</p>}
+                  <p className={styles.hint}>{tr("حتى 8 ملاعب في الطلب. الإضافة أو الربط مش معناهم نشر أو موافقة تلقائية.","Up to 8 courts per application. Adding or linking a court does not imply automatic approval or publication.")} · {signupVenues.length}/8</p>
                 </>}
                 {step === 4 && <>
                   <div className={styles.review}>
@@ -687,13 +706,13 @@ export function SignupForm() {
                   </form>
                 </>}
                 {submitError && <p role="alert" className={styles.errorBanner}><AlertCircle aria-hidden="true"/>{submitError}</p>}
-                <div className={styles.actions}>
+                {!editorActive && <div className={styles.actions}>
                   <Button type="button" variant="outline" disabled={step===0||loading} onClick={()=>gotoTenantStep(step-1)}><ArrowLeft aria-hidden="true" className="rtl:rotate-180"/>{t("common_back")}</Button>
-                  {step===4 ? <Button type="submit" form="founder-account-form" disabled={loading}>{loading?<Loader2 aria-hidden="true" className="animate-spin"/>:<Rocket aria-hidden="true"/>}{loading?t("signup_loading"):t("signup_ws_create")}</Button> :
+                  {step===4 ? <Button type="submit" form="founder-account-form" disabled={loading||designPreview}>{loading?<Loader2 aria-hidden="true" className="animate-spin"/>:<Rocket aria-hidden="true"/>}{designPreview?tr("معاينة فقط","Preview only"):loading?t("signup_loading"):t("signup_ws_create")}</Button> :
                     <Button type="button" disabled={!canContinue||loading} onClick={()=>gotoTenantStep(step+1)}>
                       {step===3&&!signupVenues.length?t("signup_ws_skip_playgrounds"):t("signup_ws_continue")}<ArrowRight aria-hidden="true" className="rtl:rotate-180"/>
                     </Button>}
-                </div>
+                </div>}
               </section>
             ) : (
               <>
@@ -1028,15 +1047,6 @@ export function SignupForm() {
           }
         }}
       />
-      {venueEditor !== null && signupVenues[venueEditor] && <PlaygroundFormDialog
-        key={`signup-court-${venueEditor}`} open draftMode ownerPhone={account.phone}
-        venue={{ ...signupVenues[venueEditor].submission, name: signupVenues[venueEditor].name, address: signupVenues[venueEditor].address,
-          country: signupVenues[venueEditor].submission?.country || location.country, governorate: signupVenues[venueEditor].submission?.governorate || location.governorate,
-          area: signupVenues[venueEditor].submission?.area || location.city, rental_cost: signupVenues[venueEditor].rental_cost === "" ? null : Number(signupVenues[venueEditor].rental_cost),
-          rental_hours: Number(signupVenues[venueEditor].rental_hours) || 1, capacity: signupVenues[venueEditor].capacity === "" ? null : Number(signupVenues[venueEditor].capacity), school_name: signupVenues[venueEditor].school_name || null } as Venue}
-        onOpenChange={open => !open && setVenueEditor(null)}
-        onSaveDraft={details => { setSignupVenue(venueEditor, { submission: details, name: details.name, address: details.address ?? "", capacity: details.capacity == null ? "" : String(details.capacity), school_name: details.school_name ?? "", rental_cost: String(details.rental_cost ?? ""), rental_hours: String(details.rental_hours ?? 1) }); }}
-      />}
       <PushPrompt
         open={pushPromptOpen}
         onOpenChange={(o) => {
