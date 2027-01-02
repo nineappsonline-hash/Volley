@@ -34,6 +34,11 @@ test('announcements are transactional, scoped, public on first publication and c
  assert.deepEqual(await read('tournament_published'),[host,member,joiner,other,blocked].map(x=>x.id).sort());
  await db.prepare("UPDATE tournaments SET status='in_progress' WHERE id=?").bind(tour).run();assert.equal((await read('tournament_published')).length,5);
  assert.ok(!(await read('tournament_published')).includes(inactive.id));
+ const privateAcademy=id();await db.prepare("INSERT INTO academies(id,name,is_public) VALUES(?,'QA private',0)").bind(privateAcademy).run();
+ await db.prepare("INSERT INTO tournaments(id,academy_id,name,sport_id,status,start_date) VALUES(?,?,'QA private',?,'upcoming','2099-01-01')").bind(id(),privateAcademy,sport).run();
+ assert.equal((await read('tournament_published')).length,5);
+ await assert.rejects(()=>db.batch([db.prepare("INSERT INTO tournaments(id,name,sport_id,status,start_date) VALUES(?,'Rollback',?,'upcoming','2099-01-01')").bind(id(),sport),db.prepare("INSERT INTO nonexistent_qa_table VALUES(1)")]));
+ assert.equal((await read('tournament_published')).length,5);
  }finally{db.close()}
 });
 
@@ -49,7 +54,7 @@ test('only bound, opted-in devices receive current public alerts; revocation pre
  for(const u of [a,b]){const s=await issueSession(db,{userId:u.id,verifiedHash:u.encrypted_password});await pushRegistration(db,await requireSession(db,s.token),{kind:'mobile',action:'register',platform:'android',token:'QA_'+crypto.randomUUID().replaceAll('-','')});}
  await db.prepare("INSERT INTO notification_preferences(user_id,push_enabled,games,training,payments,timezone) VALUES(?,1,0,1,1,'Africa/Cairo')").bind(b.id).run();
  // Unbound events cannot starve eligible device deliveries.
- for(let i=0;i<25;i++)await seedGame(db,{creator_id:host.id,is_public:0});
+ for(let i=0;i<25;i++)await db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,created_at) VALUES(?,?,'game_alert','QA','QA','/games',?)").bind(crypto.randomUUID(),host.id,new Date(Date.now()-2000).toISOString()).run();
  const stale=await seedGame(db,{creator_id:host.id});await db.prepare('UPDATE friendly_games SET is_public=0 WHERE id=?').bind(stale.id).run();
  const live=await seedGame(db,{creator_id:host.id});
  const now=Date.now()+1000,env={PLAYZA_PUSH_DISPATCH_ENABLED:'true',PLAYZA_PUSH_ENABLED_AT:new Date(now-60000).toISOString(),PLAYZA_FCM_SERVICE_ACCOUNT:'synthetic'};
