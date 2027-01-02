@@ -58,7 +58,7 @@ import { errorMessage } from "@/lib/utils";
 import {useCloudflareApplication,applicationRequest} from "@/lib/cloudflare/application-client";
 import { useAuth, type SignupVenue } from "@/lib/auth";
 import type { VenueUnavailableSlot } from "@/lib/types";
-import { normalizeCountry, governorateName, cityName } from "@/lib/locations";
+import { matchesVenueSearch, venueLocationNames } from "@/lib/locations";
 
 interface PoolVenue {
   id: string;
@@ -152,6 +152,7 @@ export function OwnerSignupForm() {
     if (!files.length || uploadingPhoto !== null) return;
     const venue = signupVenues.find(v => v.draftKey === draftKey);
     if (!venue) return;
+    if (venue.photos.length + files.length > 20) { setFormError(copy("You can add up to 20 photos per court.", "تقدر تضيف لحد ٢٠ صورة لكل ملعب.")); e.target.value = ""; return; }
     setFormError("");
     setUploadingPhoto(draftKey);
     upload.mutate({ files, draftKey }, {
@@ -283,6 +284,7 @@ export function OwnerSignupForm() {
     if (!validPhone(account.phone.trim())) return copy("Enter a valid phone number (7–15 digits).", "اكتب رقم موبايل صحيح من ٧ لـ١٥ رقم.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.email.trim())) return t("field_invalid_email");
     if (account.password.length < (cloudflare ? 8 : 6)) return copy(`Use at least ${cloudflare ? 8 : 6} characters for your password.`, `كلمة السر لازم تكون ${cloudflare ? 8 : 6} حروف على الأقل.`);
+    if (cloudflare && new TextEncoder().encode(account.password).length > 72) return copy("Use a shorter password (up to 72 UTF-8 bytes).", "استخدم كلمة سر أقصر (حد أقصى ٧٢ بايت).");
     if (account.password !== account.password_confirm) return t("field_password_mismatch");
     if (!location.country.trim()) return copy("Choose your country.", "اختار البلد.");
     return "";
@@ -360,14 +362,7 @@ export function OwnerSignupForm() {
 
   const takenPoolIds = new Set(signupVenues.map((v) => v.id).filter((id): id is string => !!id));
   const claimablePoolVenues = poolVenues.filter(v => !takenPoolIds.has(v.id));
-  const availablePoolVenues = poolVenues.filter(
-    (v) =>
-      !takenPoolIds.has(v.id) &&
-      [v.name, v.address, v.country, v.governorate, v.area]
-        .join(" ")
-        .toLowerCase()
-        .includes(poolSearch.toLowerCase())
-  );
+  const availablePoolVenues = claimablePoolVenues.filter(v => matchesVenueSearch(v, poolSearch));
 
 
   const stepLabels = [
@@ -381,9 +376,7 @@ export function OwnerSignupForm() {
     copy("Make sure everything looks right. We’ll review your application before any new court appears in the directory.", "راجع بياناتك قبل ما تبعت. فريق بلايزا هيراجع طلبك قبل ظهور أي ملعب جديد."),
   ];
   const localizedLocation = (country: string, governorate: string, area: string) =>
-    [normalizeCountry(country) === "Egypt" ? copy("Egypt", "مصر") : country,
-      governorateName(country, governorate, lang).label,
-      cityName(country, governorate, area, lang).label].filter(Boolean).join(" · ");
+    venueLocationNames({ country, governorate, area }, lang).join(" · ");
   const isBusy = loading || uploadingPhoto !== null;
   const backIcon = ar ? <ArrowRight size={17} /> : <ArrowLeft size={17} />;
   const nextIcon = ar ? <ArrowLeft size={17} /> : <ArrowRight size={17} />;
@@ -501,14 +494,14 @@ export function OwnerSignupForm() {
                         </div>
                         <div className={styles.subsection}>
                           <h3>{copy("Court photos", "صور الملعب")} *</h3>
-                          <p className={styles.hint}>{t("owner_playground_photos_hint")}</p>
+                          <p className={styles.hint}>{t("owner_playground_photos_hint")} {copy("Up to 20 photos.","لحد ٢٠ صورة.")}</p>
                           <div className={styles.photoGrid}>
                             {v.photos.map((url, photoIndex) => <div key={url} className={styles.photo}>
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img src={url} alt={copy(`Court photo ${photoIndex + 1}`, `صورة الملعب ${photoIndex + 1}`)} />
                               <button type="button" disabled={isBusy} aria-label={copy(`Remove photo ${photoIndex + 1}`, `احذف صورة ${photoIndex + 1}`)} onClick={() => removeVenuePhoto(i, url)}><X size={16} /></button>
                             </div>)}
-                            <button type="button" className={styles.uploadTile} disabled={isBusy} onClick={() => photoInputs.current[v.draftKey]?.click()} aria-busy={uploadingPhoto === v.draftKey}>
+                            <button type="button" className={styles.uploadTile} disabled={isBusy || v.photos.length >= 20} onClick={() => photoInputs.current[v.draftKey]?.click()} aria-busy={uploadingPhoto === v.draftKey}>
                               {uploadingPhoto === v.draftKey ? <Loader2 className="animate-spin" size={24} /> : <ImagePlus size={24} strokeWidth={1.6} />}
                               <span>{uploadingPhoto === v.draftKey ? copy("Uploading…", "جاري الرفع…") : t("owner_playground_add_photos")}</span>
                             </button>
@@ -582,7 +575,7 @@ export function OwnerSignupForm() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{v.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {[v.country, v.governorate, v.area, v.address].filter(Boolean).join(" · ") || v.name}
+                      {[...venueLocationNames(v, lang), v.address].filter(Boolean).join(" · ") || v.name}
                     </p>
                   </div>
                   <Button

@@ -31,11 +31,19 @@ export function OwnerScheduleEditor({value,onChange,courtCount}:{value:OwnerSche
   const [end,setEnd]=useState("22:00");
   const [court,setCourt]=useState<number|"all">("all");
   const [error,setError]=useState("");
-  const groups=new Map<string,OwnerScheduleWindow[]>();
-  value.forEach(w=>{const key=w.start+"–"+w.end;groups.set(key,[...(groups.get(key)??[]),w]);});
+  // Group only matching day patterns, so distinct court/day combinations are
+  // never presented as if every court were available on every displayed day.
+  const perCourt = new Map<string,OwnerScheduleWindow[]>();
+  value.forEach(w => { const key = w.court_number + "|" + w.start + "|" + w.end; perCourt.set(key,[...(perCourt.get(key) ?? []),w]); });
+  const groups = new Map<string,OwnerScheduleWindow[]>();
+  perCourt.forEach(rows => {
+    const pattern = [...new Set(rows.map(w=>w.weekday))].sort().join(",");
+    const key = rows[0].start + "–" + rows[0].end + "|" + pattern;
+    groups.set(key,[...(groups.get(key) ?? []),...rows]);
+  });
   const time=(v:string)=>{const [h,m]=v.split(":").map(Number);return `${h%12||12}:${String(m).padStart(2,"0")} ${h>=12?copy("PM","م"):copy("AM","ص")}`;};
   const add=()=>{
-    const result=addOwnerScheduleWindows(value,selected,start,end,courtCount,court);
+    const result=addOwnerScheduleWindows(value,selected,start,end,courtCount,courtCount===1?"all":court);
     if("error" in result){
       setError({
         days:copy("Choose at least one day.", "اختار يوم واحد على الأقل."),
@@ -75,7 +83,7 @@ export function OwnerScheduleEditor({value,onChange,courtCount}:{value:OwnerSche
           const selectedDays=[...new Set(rows.map(r=>r.weekday))].sort();
           return <div key={key} className={styles.savedSlot}>
             <div><strong dir="ltr">{time(rows[0].start)} – {time(rows[0].end)}</strong><small>{selectedDays.map(n=>days[n]).join(" · ")} · {copy("Court","ملعب")} {courts.join(", ")}</small></div>
-            <button type="button" aria-label={copy("Remove time block "+key,"احذف الفترة "+key)} onClick={()=>onChange(value.filter(r=>r.start+"–"+r.end!==key))}><Trash2 size={17}/></button>
+            <button type="button" aria-label={copy("Remove time block "+key,"احذف الفترة "+key)} onClick={()=>onChange(value.filter(r=>!rows.includes(r)))}><Trash2 size={17}/></button>
           </div>;
         })}
         <p className={styles.hint}>{copy("To change a saved block, remove it and add the updated times.","لتغيير فترة محفوظة، احذفها وضيف المواعيد الجديدة.")}</p>

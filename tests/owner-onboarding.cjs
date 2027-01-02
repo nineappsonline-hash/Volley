@@ -21,6 +21,8 @@ const owner=fs.readFileSync('src/components/auth/owner-signup-form.tsx','utf8');
 assert.match(owner,/step === 0 && <form/);assert.match(owner,/step === 1 && <div/);assert.match(owner,/step === 2 && <div/);assert.match(owner,/onClick=\{onSubmit\}/);
 assert.match(owner,/const destination = "\/playgrounds"/);assert.match(owner,/ownerMode:true/);
 assert.match(owner,/if \(signupVenues.length >= 10/);
+assert.match(owner,/matchesVenueSearch\(v, poolSearch\)/);
+assert.match(owner,/new TextEncoder\(\)\.encode\(account\.password\)\.length > 72/);
 assert.match(owner,/v\.fromPool \? \[\] : missingCourtSubmissionFields/);
 assert.match(owner,/if \(!checkCourts\(\)\) \{ setStep\(1\); return; \}/);
 assert.match(owner,/setSignupVenues\(vs => vs\.map\(v => v\.draftKey === draftKey/);
