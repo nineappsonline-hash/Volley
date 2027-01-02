@@ -57,7 +57,13 @@ export function ShopTeaser() {
                 </Link>
             </div>
             <div className={styles.teaserArtwork} aria-hidden="true">
-                <span className={styles.teaserProducts} />
+                <div className={styles.teaserProducts}>
+                    {(['black', 'white', 'blue'] as const).map(color => (
+                        <div key={color} className={styles.teaserPhoto}>
+                            <img src={`/images/shop/sportswear-model-${color}.webp`} alt="" width={600} height={800} loading="lazy" decoding="async" />
+                        </div>
+                    ))}
+                </div>
             </div>
         </section>
     );
