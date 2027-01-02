@@ -38,7 +38,7 @@ jobs:
       - name: Trusted organizer publication workflow
         run: node tests/trusted-publication-ui.cjs
       - name: Bilingual city and playground matching
-        run: node --test tests/venue-location-sync.test.mjs
+        run: node --test tests/venue-location-sync.test.mjs && node tests/court-location-pages.cjs
       - name: TypeScript
         if: always()
         run: npx tsc --noEmit

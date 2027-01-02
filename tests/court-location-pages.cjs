@@ -14,6 +14,7 @@ const active = modules['@/lib/active-sports'] = load('src/lib/active-sports.ts')
 const seo = modules['@/lib/seo'] = load('src/lib/seo.ts');
 const slugs = modules['@/lib/sport-slugs'] = load('src/lib/sport-slugs.ts');
 const discovery = modules['@/lib/sport-discovery'] = load('src/lib/sport-discovery.ts', { '@/lib/seo': seo, '@/lib/sport-slugs': slugs, '@/lib/active-sports': active });
+modules['@/lib/locations'] = load('src/lib/locations.ts');
 const locs = load('src/lib/court-locations.ts', { './seo': seo, './sport-discovery': discovery });
 
 const courts = [
@@ -27,6 +28,9 @@ const courts = [
   assert.equal(locs.locationSlugFor('New Cairo'), 'new-cairo');
   assert.equal(locs.locationSlugFor('التجمع الخامس'), 'new-cairo');
   assert.equal(locs.locationSlugFor('Tagamoa'), 'new-cairo');
+  assert.equal(locs.locationSlugFor('5th settlement'), 'new-cairo');
+  assert.equal(locs.locationSlugFor('التجمع الثالث'), 'new-cairo');
+  assert.equal(locs.locationSlugFor('الرحاب'), 'new-cairo');
   assert.equal(locs.locationSlugFor('6 October'), '6th-of-october');
   assert.equal(locs.locationSlugFor('الإسكندرية'), 'alexandria');
   assert.equal(locs.locationSlugFor('Some Unknown Area'), 'some-unknown-area');
