@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesVenueLocation, matchesVenueSearch, venueGovernorateOptions, venueCityOptions, venueLocationNames, governorateName, cityName, STATES_BY_COUNTRY, CITIES_BY_STATE } from "../src/lib/locations.ts";
+import { matchesVenueLocation, matchesVenueSearch, venueGovernorateOptions, venueCityOptions, venueLocationNames, governorateName, cityName, parentCityName, cityDistrictOptions, venueDistrictOptions, selectedVenueCity, STATES_BY_COUNTRY, CITIES_BY_STATE } from "../src/lib/locations.ts";
 
 const rows = [
   {id:"en", country:"Egypt", governorate:"Cairo", area:"New Cairo", name:"Court 1"},
@@ -56,4 +56,32 @@ test("every known Egyptian city and every bilingual governorate keeps matching i
       assert.equal(cityName("Egypt",state,cities[i],"ar").label,cities[i+1]);
     }
   }
+});
+
+test("New Cairo contains its settlements and Rehab without falsely assigning city-only venues", () => {
+  const group = [
+    ...rows,
+    { id:"fifth",country:"Egypt",governorate:"Cairo",area:"5th settlement" },
+    { id:"first",country:"مصر",governorate:"القاهرة",area:"التجمع الأول" },
+    { id:"third",country:"Egypt",governorate:"Cairo",area:"Third Settlement" },
+    { id:"rehab",country:"Egypt",governorate:"Cairo",area:"الرحاب" },
+    { id:"shorouk",country:"Egypt",governorate:"Cairo",area:"El Shorouk" },
+  ];
+  const city = {country:"Egypt", governorate:"Cairo",area:"New Cairo"};
+  assert.deepEqual(group.filter(v=>matchesVenueLocation(v,city)).map(v=>v.id),["en","ar","mixed","fifth","first","third","rehab"]);
+  assert.deepEqual(group.filter(v=>matchesVenueLocation(v,{...city,area:"التجمع الخامس"})).map(v=>v.id),["fifth"]);
+  const cities=venueCityOptions(group,"Egypt","Cairo","ar");
+  assert.equal(cities.filter(o=>o.value==="New Cairo").length,1);
+  assert.equal(cities.some(o=>["First Settlement","Third Settlement","Fifth Settlement","El Rehab City"].includes(o.value)),false);
+  assert.equal(cities.find(o=>o.value==="New Cairo").search.includes("5th settlement"),true);
+  assert.equal(venueDistrictOptions(rows,"Egypt","Cairo","New Cairo","ar").length,0);
+  assert.equal(venueDistrictOptions(group,"Egypt","Cairo","New Cairo","ar").length,4);
+  assert.equal(selectedVenueCity(group,"all","all","Fifth Settlement"),"New Cairo");
+  assert.equal(cityDistrictOptions("Egypt","Cairo","New Cairo","ar").length,4);
+  assert.equal(parentCityName("Egypt","Giza","6 أكتوبر").value,"6th of October City");
+  assert.equal(parentCityName("Egypt","Cairo","El Shorouk").value,"El Shorouk City");
+  assert.deepEqual(venueLocationNames(group.find(v=>v.id==="fifth"),"ar"),["مصر","القاهرة","القاهرة الجديدة","التجمع الخامس"]);
+  assert.equal(matchesVenueSearch(group.find(v=>v.id==="first"),"New Cairo"),true);
+  assert.equal(matchesVenueSearch(group.find(v=>v.id==="fifth"),"5th settlement"),true);
+  assert.equal(matchesVenueSearch(group[0],"5th settlement"),false);
 });

@@ -14,6 +14,8 @@ import {
   COUNTRIES_AR,
   governorateName,
   cityName,
+  parentCityName,
+  cityDistrictOptions,
   venueGovernorateOptions,
   venueCityOptions,
   normalizeCountry,
@@ -60,7 +62,9 @@ export function LocationFields({
   const stateOptions = venueGovernorateOptions([], country, lang);
   const cityOptions = governorate ? venueCityOptions([], country, governorate, lang) : [];
   const selectedState = governorateName(country, governorate, lang).value;
-  const selectedCity = cityName(country, governorate, city, lang).value;
+  const selectedPlace = cityName(country, governorate, city, lang).value;
+  const selectedCity = parentCityName(country, governorate, city, lang).value;
+  const districts = cityDistrictOptions(country, governorate, selectedCity, lang);
 
   const allOption = { value: "", label: t("games_playground_all"), search: t("games_playground_all").toLowerCase() };
 
@@ -139,6 +143,17 @@ export function LocationFields({
           )}
         </div>
       </div>
+      {!cityManual && districts.length > 0 && (
+        <div className="space-y-2">
+          <Label>{lang === "ar" ? "الحي (اختياري)" : "District (optional)"}</Label>
+          <LocationCombobox
+            value={selectedPlace}
+            options={[{ value: selectedCity, label: filterMode ? t("games_playground_all") : (lang === "ar" ? "غير محدد" : "Not specified"), search: lang === "ar" ? "كل المناطق غير محدد" : "all not specified" }, ...districts]}
+            placeholder={lang === "ar" ? "الحي" : "District"}
+            onSelect={onCityChange}
+          />
+        </div>
+      )}
     </div>
   );
 }

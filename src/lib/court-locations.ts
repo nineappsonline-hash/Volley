@@ -21,7 +21,7 @@ type LocationCopy = { slug: string; en: string; ar: string; aliases: string[] };
  * the generic slug fallback, so real inventory is never hidden.
  */
 export const COURT_LOCATIONS: LocationCopy[] = [
-  { slug: "new-cairo", en: "New Cairo", ar: "القاهرة الجديدة", aliases: ["new cairo", "tagamoa", "el tagamoa", "tagamo3", "fifth settlement", "التجمع", "التجمع الخامس", "التجمع الأول", "التجمع الاول", "القاهرة الجديدة"] },
+  { slug: "new-cairo", en: "New Cairo", ar: "القاهرة الجديدة", aliases: ["new cairo", "tagamoa", "el tagamoa", "tagamo3", "fifth settlement", "5th settlement", "first settlement", "1st settlement", "third settlement", "3rd settlement", "el rehab city", "rehab city", "el rehab", "مدينة الرحاب", "الرحاب", "التجمع الثالث", "التجمع", "التجمع الخامس", "التجمع الأول", "التجمع الاول", "القاهرة الجديدة"] },
   { slug: "nasr-city", en: "Nasr City", ar: "مدينة نصر", aliases: ["nasr city", "مدينة نصر", "nasr"] },
   { slug: "heliopolis", en: "Heliopolis", ar: "مصر الجديدة", aliases: ["heliopolis", "مصر الجديدة", "masr el gedida"] },
   { slug: "maadi", en: "Maadi", ar: "المعادي", aliases: ["maadi", "المعادي", "el maadi"] },

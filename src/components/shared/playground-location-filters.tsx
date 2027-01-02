@@ -18,6 +18,8 @@ import {
   COUNTRIES,
   venueGovernorateOptions,
   venueCityOptions,
+  venueDistrictOptions,
+  selectedVenueCity,
 } from "@/lib/locations";
 import type { Venue } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -87,6 +89,9 @@ export function PlaygroundLocationFilters({
     ...venueCityOptions(venues, value.country, value.governorate, lang),
   ], [venues, value.country, value.governorate, lang, allLabel]);
 
+  const city = selectedVenueCity(venues, value.country, value.governorate, value.area);
+  const districts = venueDistrictOptions(venues, value.country, value.governorate, city, lang);
+
   return (
     <div className="space-y-3">
       <FilterCombobox
@@ -105,12 +110,18 @@ export function PlaygroundLocationFilters({
           onSelect={(v) => onChange({ ...value, governorate: v, area: ALL })}
         />
         <FilterCombobox
-          label={t("games_playground_area")}
-          value={value.area}
+          label={lang === "ar" ? "المدينة / المنطقة" : "City / area"}
+          value={city}
           options={areaOptions}
           onSelect={(v) => onChange({ ...value, area: v })}
         />
       </div>
+      {districts.length > 0 && <FilterCombobox
+        label={lang === "ar" ? "الحي (اختياري)" : "District (optional)"}
+        value={value.area === city ? city : value.area}
+        options={[{ value: city, label: allLabel, search: allLabel.toLowerCase() }, ...districts]}
+        onSelect={area => onChange({ ...value, area })}
+      />}
     </div>
   );
 }

@@ -774,6 +774,8 @@ const EGYPT_CITIES: Record<string, string[]> = {
     "التجمع الخامس",
     "First Settlement",
     "التجمع الأول",
+    "Third Settlement",
+    "التجمع الثالث",
     "Manshiyet Nasser",
     "منشأة ناصر",
     "Ghamra",
@@ -1467,12 +1469,51 @@ export function governorateName(country: string | null | undefined, governorate:
   return locationName(governorate, STATES_BY_COUNTRY[normalizeCountry(country ?? "")] ?? [], lang);
 }
 
+// Known hierarchy from NUCA's New Cairo city/project pages and the Ministry
+// of Housing's published description of the first, third and fifth settlements.
+// Keep the raw district for precise bookings; only group at the city level.
+const NEW_CAIRO_DISTRICTS = ["First Settlement", "Third Settlement", "Fifth Settlement", "El Rehab City"];
+const cityAliases: Record<string, Record<string, string[]>> = {
+  Cairo: {
+    "New Cairo": ["tagamoa", "el tagamoa", "tagamo3", "التجمع"],
+    "First Settlement": ["1st settlement", "التجمع الاول"],
+    "Third Settlement": ["3rd settlement"],
+    "Fifth Settlement": ["5th settlement"],
+    "El Rehab City": ["El Rehab", "Rehab City", "الرحاب"],
+    "El Shorouk City": ["El Shorouk", "الشروق"],
+    "Badr City": ["Badr", "بدر"],
+  },
+  Giza: {
+    "6th of October City": ["6th of October", "6 October", "October City", "6 أكتوبر", "السادس من أكتوبر", "مدينة 6 أكتوبر"],
+    "Sheikh Zayed City": ["Sheikh Zayed", "الشيخ زايد"],
+  },
+};
+
 export function cityName(country: string | null | undefined, governorate: string | null | undefined, area: string | null | undefined, lang = "en"): LocationName {
   // Only Egypt has city translations in the existing dataset. Do not conflate
   // identically named areas in another country or governorate.
-  const names = normalizeCountry(country ?? "") === "Egypt"
-    ? CITIES_BY_STATE[governorateName(country, governorate).value] ?? [] : [];
-  return locationName(area, names, lang);
+  const state = governorateName(country, governorate).value;
+  const egypt = normalizeCountry(country ?? "") === "Egypt";
+  const names = egypt ? CITIES_BY_STATE[state] ?? [] : [];
+  const aliases = egypt ? cityAliases[state] ?? {} : {};
+  const match = Object.entries(aliases).find(([, values]) => values.some(v => locationKey(v) === locationKey(area)));
+  const name = locationName(match?.[0] ?? area, names, lang);
+  return { ...name, search: [name.search, ...(aliases[name.value] ?? []).map(locationKey)].join(" ") };
+}
+
+export function parentCityName(country: string | null | undefined, governorate: string | null | undefined, area: string | null | undefined, lang = "en"): LocationName {
+  const place = cityName(country, governorate, area, lang);
+  if (normalizeCountry(country ?? "") !== "Egypt" || governorateName(country, governorate).value !== "Cairo") return place;
+  if (place.value !== "New Cairo" && !NEW_CAIRO_DISTRICTS.includes(place.value)) return place;
+  const parent = cityName(country, governorate, "New Cairo", lang);
+  return { ...parent, search: [parent.search, ...NEW_CAIRO_DISTRICTS.map(d => cityName(country, governorate, d, lang).search)].join(" ") };
+}
+
+export function cityDistrictOptions(country: string, governorate: string, city: string, lang: string): LocationName[] {
+  if (normalizeCountry(country) !== "Egypt" || governorateName(country, governorate).value !== "Cairo" ||
+      parentCityName(country, governorate, city).value !== "New Cairo") return [];
+  return NEW_CAIRO_DISTRICTS.map(d => cityName(country, governorate, d, lang));
+
 }
 
 export type VenueLocation = { country?: string | null; governorate?: string | null; area?: string | null };
@@ -1483,20 +1524,24 @@ export function matchesVenueLocation(venue: VenueLocation, selection: VenueLocat
   const governorate = governorateName(country, venue.governorate).value;
   return (selection.country === "all" || locationKey(country) === locationKey(normalizeCountry(selection.country))) &&
     (selection.governorate === "all" || locationKey(governorate) === locationKey(governorateName(country, selection.governorate).value)) &&
-    (selection.area === "all" || locationKey(cityName(country, governorate, venue.area).value) === locationKey(cityName(country, governorate, selection.area).value));
+    (selection.area === "all" || locationKey(cityName(country, governorate, venue.area).value) === locationKey(cityName(country, governorate, selection.area).value) ||
+      locationKey(parentCityName(country, governorate, venue.area).value) === locationKey(cityName(country, governorate, selection.area).value));
 }
 
 export function venueLocationNames(venue: VenueLocation, lang: string): string[] {
+  const place = cityName(venue.country, venue.governorate, venue.area, lang);
+  const parent = parentCityName(venue.country, venue.governorate, venue.area, lang);
   return [
     localizeCountry(venue.country ?? "", lang),
     governorateName(venue.country, venue.governorate, lang).label,
-    cityName(venue.country, venue.governorate, venue.area, lang).label,
+    parent.label,
+    ...(place.value !== parent.value ? [place.label] : []),
   ].filter(Boolean);
 }
 
 export function matchesVenueSearch(venue: VenueLocation & { name?: string | null; address?: string | null }, query: string): boolean {
   const q = locationKey(query);
-  return !q || [venue.name, venue.address, ...venueLocationNames(venue, "en"), ...venueLocationNames(venue, "ar")]
+  return !q || [venue.name, venue.address, ...venueLocationNames(venue, "en"), ...venueLocationNames(venue, "ar"), cityName(venue.country, venue.governorate, venue.area).search]
     .some(value => locationKey(value).includes(q));
 }
 
@@ -1523,10 +1568,32 @@ export function venueCityOptions(venues: VenueLocation[], country: string, gover
     : [normalizeCountry(country)];
   if (governorate !== "all" && countries.includes("Egypt")) {
     const state = governorateName("Egypt", governorate).value;
-    for (const { en } of locationPairs(CITIES_BY_STATE[state] ?? [])) add(cityName("Egypt", state, en, lang));
+    for (const { en } of locationPairs(CITIES_BY_STATE[state] ?? [])) add(parentCityName("Egypt", state, en, lang));
   }
   for (const v of venues) {
-    if (matchesVenueLocation(v, { country, governorate, area: "all" })) add(cityName(v.country, v.governorate, v.area, lang));
+    if (matchesVenueLocation(v, { country, governorate, area: "all" })) add(parentCityName(v.country, v.governorate, v.area, lang));
   }
   return [...options.values()];
+}
+
+// District selection is precise: list only districts with explicitly recorded
+// inventory, and never assume a city-only record belongs to a particular one.
+export function venueDistrictOptions(venues: VenueLocation[], country: string, governorate: string, city: string, lang: string): LocationName[] {
+  const options = new Map<string, LocationName>();
+  if (city === "all") return [];
+  for (const v of venues) {
+    if (!matchesVenueLocation(v, { country, governorate, area: city })) continue;
+    const place = cityName(v.country, v.governorate, v.area, lang);
+    const parent = parentCityName(v.country, v.governorate, v.area, lang);
+    if (place.value !== parent.value) options.set(place.value, place);
+  }
+  return [...options.values()];
+}
+
+export function selectedVenueCity(venues: VenueLocation[], country: string, governorate: string, area: string): string {
+  if (area === "all") return area;
+  // With an unselected country/governorate, derive scope only from matching
+  // inventory, so a custom place in another country is not silently mapped.
+  const row = venues.find(v => matchesVenueLocation(v, { country, governorate, area }));
+  return parentCityName(row?.country ?? country, row?.governorate ?? governorate, area).value;
 }
