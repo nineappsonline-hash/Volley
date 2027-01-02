@@ -12,6 +12,7 @@ import {
   courtsLocationPath,
   findCourtLocation,
 } from "@/lib/court-locations";
+import { venueLocationNames } from "@/lib/locations";
 import { formatMoney } from "@/lib/constants";
 import { ShareMenu } from "@/components/academies/academy-share";
 import { SITE_URL, jsonLdStringify, breadcrumbsJsonLd } from "@/lib/seo";
@@ -106,7 +107,7 @@ export async function CourtLocationPage({
               <div className="space-y-3 p-4">
                 <p className="text-xs font-semibold text-muted-foreground">{c.sport?.name}</p>
                 <h2 className="text-base font-bold"><Link href={`/p/${encodeURIComponent(c.id)}`}>{c.name}</Link></h2>
-                <p className="flex items-start gap-2 text-sm"><MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{[c.area, c.governorate, c.country].filter(Boolean).join(" · ") || copy("Confirm location with the venue", "راجع المكان مع الملعب")}</p>
+                <p className="flex items-start gap-2 text-sm"><MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{venueLocationNames(c,lang).reverse().join(" · ") || copy("Confirm location with the venue", "راجع المكان مع الملعب")}</p>
                 {c.address && <p className="text-xs leading-relaxed text-muted-foreground">{c.address}</p>}
                 <p className="text-sm font-semibold">{c.booking_price?.full_court != null && c.booking_price?.full_court >= 0 && c.booking_price?.hours != null && c.booking_price.hours > 0 ? `${copy("Full court", "الملعب بالكامل")} · ${formatMoney(c.booking_price.full_court, lang)} / ${c.booking_price.hours} ${copy("hour(s)", "ساعة")}` : copy("Check the venue page for pricing", "راجع صفحة الملعب للأسعار")}</p>
                 <Link href={`/p/${encodeURIComponent(c.id)}`} className="inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-accent">{copy("Court details & booking", "تفاصيل الملعب والحجز")}<ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /></Link>

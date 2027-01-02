@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { matchesVenueSearch, venueLocationNames } from "@/lib/locations";
 import { useI18n } from "@/lib/i18n";
 import { formatMoney, formatTime12h } from "@/lib/constants";
 import type { PublicTournament } from "@/lib/public-games";
@@ -28,9 +29,9 @@ export function PublicCourtBrowser({ courts }: { courts: PublicCourt[] }) {
   const { lang } = useI18n();
   const ar = lang === "ar";
   const [search, setSearch] = useState("");
-  const shown = courts.filter(c => [c.name, c.area, c.governorate, c.sport?.name].some(value => value?.toLowerCase().includes(search.trim().toLowerCase())));
+  const shown = courts.filter(c => matchesVenueSearch(c, search) || c.sport?.name.toLowerCase().includes(search.trim().toLowerCase()));
   return <section className="space-y-4"><h1 className="text-2xl font-extrabold">{ar ? "الملاعب" : "Courts"}</h1><label className="block text-sm">{ar ? "ابحث بالاسم أو المكان أو الرياضة" : "Search by name, location or sport"}<input className="mt-2 block w-full rounded-xl border bg-card p-3" value={search} onChange={e => setSearch(e.target.value)} /></label>
     {!shown.length && <p className="rounded-xl border border-dashed p-5">{ar ? "مفيش ملاعب مطابقة." : "No matching courts."}</p>}
-    {shown.map(c => <article key={c.id} className="space-y-2 rounded-xl border bg-card p-4"><h2 className="font-bold">{c.name}</h2><p className="text-sm text-muted-foreground">{[c.sport?.name, c.governorate, c.area].filter(Boolean).join(" · ")}</p>{c.booking_price?.full_court != null && <p>{ar ? "الملعب بالكامل (ساعة)" : "Full court (1 hour)"}: {formatMoney(c.booking_price?.full_court, lang)}</p>}<Link className="inline-block font-semibold underline" href={`/p/${encodeURIComponent(c.id)}`}>{ar ? "التفاصيل والمواعيد" : "Details & availability"}</Link></article>)}
+    {shown.map(c => <article key={c.id} className="space-y-2 rounded-xl border bg-card p-4"><h2 className="font-bold">{c.name}</h2><p className="text-sm text-muted-foreground">{[c.sport?.name, ...venueLocationNames(c, lang)].filter(Boolean).join(" · ")}</p>{c.booking_price?.full_court != null && <p>{ar ? "الملعب بالكامل (ساعة)" : "Full court (1 hour)"}: {formatMoney(c.booking_price?.full_court, lang)}</p>}<Link className="inline-block font-semibold underline" href={`/p/${encodeURIComponent(c.id)}`}>{ar ? "التفاصيل والمواعيد" : "Details & availability"}</Link></article>)}
   </section>;
 }

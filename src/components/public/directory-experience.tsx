@@ -6,6 +6,7 @@ import { GameCardShell } from "@/components/games/game-card-shell";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, Clock3, MapPin, Search, Trophy, Volleyball, LandPlot, GraduationCap, UsersRound, Plus } from "lucide-react";
+import { matchesVenueSearch, venueLocationNames } from "@/lib/locations";
 import { useI18n } from "@/lib/i18n";
 import { Topbar } from "@/components/layout/topbar";
 import { MemberBottomNavigation } from "@/components/layout/member-bottom-navigation";
@@ -69,8 +70,8 @@ export function DirectoryExperience(props: Props) {
   const chosen = kind === "academies" ? academySport : props.selectedSport ?? "";
   const filterHref = (sport: string) => sport ? `${kind === "courts" && ar ? "/ar" : ""}/${kind}?sport=${encodeURIComponent(sportToSlug(sport))}` : `${kind === "courts" && ar ? "/ar" : ""}/${kind}`;
 
-  const games = props.kind !== "games" ? [] : props.games.filter(g => matches([g.title,g.sport,sportLabel(g.sport,true),g.location,g.area,g.playground?.name,g.playground?.area].join(" ")));
-  const courts = props.kind !== "courts" ? [] : props.courts.filter(c => matches([c.name,c.address,c.area,c.governorate,c.sport?.name,sportLabel(c.sport?.name??"",true)].join(" ")));
+  const games = props.kind !== "games" ? [] : props.games.filter(g => matches([g.title,g.sport,sportLabel(g.sport,true),g.location,g.area,g.playground?.name,g.playground?.area].join(" ")) || !!g.playground && matchesVenueSearch(g.playground,query));
+  const courts = props.kind !== "courts" ? [] : props.courts.filter(c => matches([c.name,c.address,c.area,c.governorate,c.sport?.name,sportLabel(c.sport?.name??"",true)].join(" ")) || matchesVenueSearch(c, query));
   const teams = props.kind !== "academies" ? [] : props.teams.filter(t => (!chosen || t.sport?.name === chosen) && matches([t.name,t.academy.name,t.sport?.name,sportLabel(t.sport?.name??"",true),t.venue?.name,t.academy.area].join(" ")));
   const tournaments = props.kind !== "tournaments" ? [] : props.tournaments.filter(t => matches([t.name,t.sport,sportLabel(t.sport??"",true),t.venue?.name,t.academy?.name,t.academy?.area].join(" ")));
   const count = kind === "games" ? games.length : kind === "courts" ? courts.length : kind === "academies" ? teams.length : tournaments.length;
@@ -112,7 +113,7 @@ export function DirectoryExperience(props: Props) {
           {props.kind === "games" && games.map(g => <GameCardShell key={g.id} game={guestGameCard(g)} joined={false} layout="cinematic" detailsHref={publicGamePath(g.id)} deferPhotoLoading />)}
           {props.kind === "courts" && courts.map(c => <article key={c.id} className={styles.card}>
             <div className={styles.cardPhoto} aria-hidden="true"><img src={`/images/match-cards/${["volleyball","basketball","tennis","padel","beach-volleyball"].includes(sportToSlug(c.sport?.name ?? "Volleyball")) ? sportToSlug(c.sport?.name ?? "Volleyball") : "volleyball"}.webp`} alt="" loading="lazy" decoding="async" className="block h-full w-full object-cover" /></div><div className={styles.cardTop}><span className={styles.badge}>{sportLabel(c.sport?.name ?? "Sports",ar)}</span><span className={styles.status}>{copy("Court", "ملعب")}</span></div>
-            <h2>{c.name}</h2><p className={styles.meta}><MapPin size={14} style={{display:"inline",verticalAlign:"middle"}}/> {shortenPlace([c.area,c.governorate])}</p>
+            <h2>{c.name}</h2><p className={styles.meta}><MapPin size={14} style={{display:"inline",verticalAlign:"middle"}}/> {shortenPlace(venueLocationNames(c,lang).reverse())}</p>
             {c.address && <p className={styles.meta}>{c.address}</p>}
             <div className={styles.cardBottom}><strong className={styles.price}>{c.booking_price?.full_court != null ? copy(`EGP ${c.booking_price.full_court} / hour`,`${c.booking_price.full_court} جنيه / ساعة`) : copy("See prices", "شوف الأسعار")}</strong><Link href={`/p/${encodeURIComponent(c.id)}`} className={styles.action}>{copy("Court details", "تفاصيل الملعب")}<ArrowUpRight size={16}/></Link></div>
           </article>)}
