@@ -4,7 +4,7 @@ const id=()=>crypto.randomUUID();
 function migrate(db,...files){for(const f of files)db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+f,import.meta.url),'utf8'));}
 test('push subscription scoped to device and active account session, no configured provider or external sends',async()=>{
  const db=new TestD1(),env={PLAYZA_DB:db,PLAYZA_FILES:new TestR2(),RUNTIME_SERVICE_KEY:TEST_KEY};try{
- migrate(db,'0028_native_push_registration.sql');const [a,b]=await Promise.all([seedAccount(db),seedAccount(db)]);
+ migrate(db,'0028_native_push_registration.sql','0044_native_fcm_project_binding.sql');const [a,b]=await Promise.all([seedAccount(db),seedAccount(db)]);
  const [as,bs]=await Promise.all([a,b].map(x=>issueSession(db,{userId:x.id,verifiedHash:x.encrypted_password})));
  const p256dh=Buffer.concat([Buffer.from([4]),Buffer.alloc(64,1)]).toString('base64url'),auth=Buffer.alloc(16,2).toString('base64url');
  const input={action:'register',kind:'web',endpoint:'https://fcm.googleapis.com/fcm/send/QA-synthetic',p256dh,auth};
@@ -15,7 +15,15 @@ test('push subscription scoped to device and active account session, no configur
  assert.equal((await read(await req(bs,{...input,action:'status'}))).registered,false);
  await read(await req(bs,{...input,action:'remove'}));assert.equal((await read(await req(as,{...input,action:'status'}))).registered,true);
  await read(await req(bs,input));assert.equal((await read(await req(as,{...input,action:'status'}))).registered,false);
- const mobile={action:'register',kind:'mobile',token:'synthetic_qa_fcm_token_1234567890',platform:'android'};
+ const mobile={action:'register',kind:'mobile',token:'synthetic_qa_fcm_token_1234567890',platform:'android',firebaseProject:'playza-qa-test'};
+ assert.equal((await read(await req(bs,mobile))).reason,'MOBILE_PROJECT_NOT_CONFIGURED');
+ env.PLAYZA_FCM_PROJECT_ID='playza-qa-test';
+ const oldToken='synthetic_legacy_fcm_token_1234567890';
+ await db.prepare("INSERT INTO mobile_push_tokens(token,user_id,platform,updated_at) VALUES(?,?,?,?)").bind(oldToken,b.id,'android',new Date().toISOString()).run();
+ assert.equal((await read(await req(bs,{...mobile,firebaseProject:undefined}))).reason,'MOBILE_PROJECT_MISMATCH');
+ assert.equal((await read(await req(bs,{...mobile,firebaseProject:'playza-78d7b'}))).reason,'MOBILE_PROJECT_MISMATCH');
+ assert.equal((await read(await req(bs,{...mobile,token:oldToken}))).reason,'MOBILE_TOKEN_PROJECT_MISMATCH');
+ assert.equal((await db.prepare('SELECT count(*) n FROM mobile_push_tokens WHERE token=? AND firebase_project IS NULL').bind(oldToken).first()).n,1);
  await read(await req(bs,mobile));assert.equal((await read(await req(bs,{...mobile,action:'status'}))).registered,true);
  await read(await req(bs,{...mobile,action:'remove'}));assert.equal((await read(await req(bs,{...mobile,action:'status'}))).registered,false);
  await read(await worker.fetch(new Request('https://test.invalid/logout',{method:'POST',headers:{'x-playza-service-key':TEST_KEY,'x-playza-session':bs.token}}),env));

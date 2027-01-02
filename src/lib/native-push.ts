@@ -5,6 +5,7 @@ export type NativePushState = {
   permission: NotificationPermission;
   token?: string;
   platform?: "android" | "ios";
+  firebaseProject?: string;
 };
 
 declare global {
@@ -44,7 +45,7 @@ export function nativePushRequest(action: "status" | "subscribe" | "unsubscribe"
 
 export async function registerNativePush(state: NativePushState,cloudflare=false) {
   if (!state.token || !state.platform) return false;
-  if(cloudflare){const {applicationRequest}=await import("@/lib/cloudflare/application-client");const result=await applicationRequest<{registered:boolean;deliveryConfigured:boolean}>("/api/cloudflare/account/push-registration",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"register",kind:"mobile",token:state.token,platform:state.platform})});return result.registered&&result.deliveryConfigured;}
+  if(cloudflare){const {applicationRequest}=await import("@/lib/cloudflare/application-client");const result=await applicationRequest<{registered:boolean;deliveryConfigured:boolean}>("/api/cloudflare/account/push-registration",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"register",kind:"mobile",token:state.token,platform:state.platform,firebaseProject:state.firebaseProject})});return result.registered&&result.deliveryConfigured;}
   const { createClient } = await import("@/lib/supabase/client");
   const { error } = await createClient().rpc("upsert_mobile_push_token", {
     p_token: state.token,
@@ -59,7 +60,7 @@ export async function detachNativePush(cloudflare=false) {
   try {
     const state = await nativePushRequest("status");
     if (state.token) {
-      if(cloudflare){const {applicationRequest}=await import("@/lib/cloudflare/application-client");await applicationRequest("/api/cloudflare/account/push-registration",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"remove",kind:"mobile",token:state.token})});}
+      if(cloudflare){const {applicationRequest}=await import("@/lib/cloudflare/application-client");await applicationRequest("/api/cloudflare/account/push-registration",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"remove",kind:"mobile",token:state.token,firebaseProject:state.firebaseProject})});}
       else {const { createClient } = await import("@/lib/supabase/client");
       const { error } = await createClient().rpc("remove_mobile_push_token", { p_token: state.token });
       if (error) throw error;}

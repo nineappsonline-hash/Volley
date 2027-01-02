@@ -144,7 +144,7 @@ export function usePushNotifications() {
         const state = await nativePushRequest("status");
         // Invalidate the actual token before updating UI.
         await nativePushRequest("unsubscribe");
-        if(state.token){if(cloudflare)await applicationRequest("/api/cloudflare/account/push-registration",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"remove",kind:"mobile",token:state.token})});else await createClient().rpc("remove_mobile_push_token", { p_token: state.token });}
+        if(state.token){if(cloudflare)await applicationRequest("/api/cloudflare/account/push-registration",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"remove",kind:"mobile",token:state.token,firebaseProject:state.firebaseProject})});else await createClient().rpc("remove_mobile_push_token", { p_token: state.token });}
         setSubscribed(false);
         return;
       }

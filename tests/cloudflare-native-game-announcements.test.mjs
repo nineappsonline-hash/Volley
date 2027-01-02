@@ -3,7 +3,7 @@ import {TestD1,seedAccount,seedGame} from './helpers/runtime-db.mjs';
 const migration=f=>readFileSync(new URL('../cloudflare/migrations/'+f,import.meta.url),'utf8');
 test('announcements are transactional, scoped, public on first publication and confirmed join only',async()=>{
  const db=new TestD1();try{
- for(const f of ['0028_native_push_registration.sql','0030_native_push_dispatch.sql','0043_native_game_announcements.sql'])db.sqlite.exec(migration(f));
+ for(const f of ['0028_native_push_registration.sql','0030_native_push_dispatch.sql','0043_native_game_announcements.sql','0044_native_fcm_project_binding.sql'])db.sqlite.exec(migration(f));
  const [host,member,joiner,other,blocked,inactive]=await Promise.all(Array.from({length:6},()=>seedAccount(db)));
  for(const u of [host,member,joiner,other,blocked])await db.prepare('UPDATE profiles SET is_active=1 WHERE id=?').bind(u.id).run();
  await db.prepare('INSERT INTO blocks(id,blocker_id,blocked_id) VALUES(?,?,?)').bind(crypto.randomUUID(),blocked.id,host.id).run();
@@ -52,13 +52,13 @@ test('only bound, opted-in devices receive current public alerts; revocation pre
  for(const f of ['0022_native_academy_operations.sql','0028_native_push_registration.sql','0030_native_push_dispatch.sql','0043_native_game_announcements.sql'])db.sqlite.exec(migration(f));
  const [host,a,b]=await Promise.all([seedAccount(db),seedAccount(db),seedAccount(db)]);
  for(const u of [host,a,b])await db.prepare('UPDATE profiles SET is_active=1 WHERE id=?').bind(u.id).run();
- for(const u of [a,b]){const s=await issueSession(db,{userId:u.id,verifiedHash:u.encrypted_password});await pushRegistration(db,await requireSession(db,s.token),{kind:'mobile',action:'register',platform:'android',token:'QA_'+crypto.randomUUID().replaceAll('-','')});}
+ for(const u of [a,b]){const s=await issueSession(db,{userId:u.id,verifiedHash:u.encrypted_password});await pushRegistration(db,await requireSession(db,s.token),{kind:'mobile',action:'register',platform:'android',firebaseProject:'playza-qa-test',token:'QA_'+crypto.randomUUID().replaceAll('-','')},{PLAYZA_FCM_PROJECT_ID:'playza-qa-test'});}
  await db.prepare("INSERT INTO notification_preferences(user_id,push_enabled,games,training,payments,timezone) VALUES(?,1,0,1,1,'Africa/Cairo')").bind(b.id).run();
  // Unbound events cannot starve eligible device deliveries.
  for(let i=0;i<25;i++)await db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,created_at) VALUES(?,?,'game_alert','QA','QA','/games',?)").bind(crypto.randomUUID(),host.id,new Date(Date.now()-2000).toISOString()).run();
  const stale=await seedGame(db,{creator_id:host.id});await db.prepare('UPDATE friendly_games SET is_public=0 WHERE id=?').bind(stale.id).run();
  const live=await seedGame(db,{creator_id:host.id});
- const now=Date.now()+1000,env={PLAYZA_PUSH_DISPATCH_ENABLED:'true',PLAYZA_PUSH_ENABLED_AT:new Date(now-60000).toISOString(),PLAYZA_FCM_SERVICE_ACCOUNT:'synthetic'};
+ const now=Date.now()+1000,env={PLAYZA_PUSH_DISPATCH_ENABLED:'true',PLAYZA_PUSH_ENABLED_AT:new Date(now-60000).toISOString(),PLAYZA_FCM_PROJECT_ID:'playza-qa-test',PLAYZA_FCM_SERVICE_ACCOUNT:JSON.stringify({project_id:'playza-qa-test'})};
  const sent=[],sender=async(kind,device,event)=>{sent.push([device.user_id,event.link]);return 'sent'};
  assert.equal((await dispatchPush(db,env,now,sender)).sent,1);
  assert.deepEqual(sent,[[a.id,'/games/'+live.id]]);
