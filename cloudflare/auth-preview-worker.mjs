@@ -57,9 +57,21 @@ import {accountGameRoster} from './runtime/game-rosters.mjs';
 import {uploadOwnAvatar,readOwnAvatar,readRosterAvatar} from './runtime/avatars.mjs';
 import {readPublicMedia} from './runtime/public-media.mjs';
 
+// The deployed push cron ticks every minute. Other periodic jobs retain 5-minute cadence.
+export const fiveMinuteCronTick=event=>Number.isFinite(event?.scheduledTime)&&Math.floor(event.scheduledTime/60000)%5===0;
+
 // Scoped account API. Booking, payment, upload and signup routes are not exposed.
 export default {
-  async scheduled(_event,env,ctx){if(env.PLAYZA_NATIVE_CRON_ENABLED==='true')ctx.waitUntil((async()=>{const db=env.PLAYZA_DB.withSession('first-primary');await generateReminders(db);await dispatchPush(db,env);await dispatchTransactionEmails(db,env);})());},
+  async scheduled(event,env,ctx){
+   if(env.PLAYZA_NATIVE_CRON_ENABLED!=='true')return;
+   ctx.waitUntil((async()=>{
+    const db=env.PLAYZA_DB.withSession('first-primary'),cadence=fiveMinuteCronTick(event);
+    // Failure in one periodic task must not suppress unrelated work.
+    if(cadence)try{await generateReminders(db)}catch{console.error('REMINDER_CRON_FAILED')}
+    try{await dispatchPush(db,env)}catch{console.error('PUSH_CRON_FAILED')}
+    if(cadence)try{await dispatchTransactionEmails(db,env)}catch{console.error('TRANSACTION_EMAIL_CRON_FAILED')}
+   })());
+  },
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (!await secretMatches(request.headers.get('x-playza-service-key'), env.RUNTIME_SERVICE_KEY)) return json({error:'NOT_FOUND'},404);

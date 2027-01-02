@@ -21,7 +21,7 @@ test('RFC8291 browser decrypts actual encrypted payload and VAPID signature veri
 });
 test('dispatch sends only recent events to still-bound active sessions, preference and quiet hours, no repeat; broadcast scoped and idempotent',async()=>{
  const db=new TestD1();try{
- for(const f of ['0022_native_academy_operations.sql','0028_native_push_registration.sql','0030_native_push_dispatch.sql','0044_native_fcm_project_binding.sql'])db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+f,import.meta.url),'utf8'));
+ for(const f of ['0022_native_academy_operations.sql','0028_native_push_registration.sql','0030_native_push_dispatch.sql','0044_native_fcm_project_binding.sql','0045_native_push_dispatch_lease.sql'])db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+f,import.meta.url),'utf8'));
  const [a,b,admin]=await Promise.all([seedAccount(db),seedAccount(db),seedAccount(db,{email:'mo.dowaik@gmail.com'})]);for(const u of [a,b,admin])await db.prepare('UPDATE profiles SET is_active=1 WHERE id=?').bind(u.id).run();
  const sessions=await Promise.all([a,b,admin].map(u=>issueSession(db,{userId:u.id,verifiedHash:u.encrypted_password})));const [as,bs,ads]=await Promise.all(sessions.map(x=>validateSession(db,x.token)));
  const input={kind:'mobile',action:'register',platform:'android',firebaseProject:'playza-qa-test',token:'QA_'+id().replaceAll('-','')};
@@ -47,5 +47,38 @@ test('dispatch sends only recent events to still-bound active sessions, preferen
  await assert.rejects(()=>queueBroadcast(db,as,bc,env,now),/ADMIN_REQUIRED/);
  const result=await queueBroadcast(db,ads,bc,env,now);assert.equal(result.queued,1);assert.equal((await queueBroadcast(db,ads,bc,env,now)).queued,1);await assert.rejects(()=>queueBroadcast(db,ads,{...bc,title:'changed'},env,now),/REQUEST_ID_REUSED/);
  await revokeSession(db,as);assert.equal((await dispatchPush(db,env,now,sender)).sent,0);assert.equal(sent.length,1); assert.equal((await db.prepare('SELECT count(*) n FROM mobile_push_tokens WHERE token IN (?,?)').bind(oldToken,wrongToken).first()).n,2);
+ }finally{db.close()}
+});
+
+import {fiveMinuteCronTick} from '../cloudflare/auth-preview-worker.mjs';
+test('minute cron keeps five-minute ancillary cadence',()=>{
+ for(let i=0;i<60;i++)assert.equal(fiveMinuteCronTick({scheduledTime:Date.UTC(2027,0,1,0,i),cron:'* * * * *'}),i%5===0);
+ assert.equal(fiveMinuteCronTick({}),false);
+});
+test('75 eligible devices drain over minute batches, lock suppresses overlapping runs, expired events never send',async()=>{
+ const db=new TestD1();try{
+ for(const f of ['0028_native_push_registration.sql','0030_native_push_dispatch.sql','0044_native_fcm_project_binding.sql','0045_native_push_dispatch_lease.sql'])db.sqlite.exec(readFileSync(new URL('../cloudflare/migrations/'+f,import.meta.url),'utf8'));
+ const project='playza-qa-test',env={PLAYZA_FCM_PROJECT_ID:project,PLAYZA_FCM_SERVICE_ACCOUNT:JSON.stringify({project_id:project,client_email:'qa@playza-qa-test.iam.gserviceaccount.com',private_key:'-----BEGIN PRIVATE KEY-----synthetic-----END PRIVATE KEY-----'}),PLAYZA_PUSH_DISPATCH_ENABLED:'true',PLAYZA_PUSH_ENABLED_AT:new Date(Date.now()-30*60000).toISOString()};
+ const users=[];
+ for(let i=0;i<75;i++){
+  const u=await seedAccount(db);users.push(u.id);
+  await db.prepare('UPDATE profiles SET is_active=1 WHERE id=?').bind(u.id).run();
+  const s=await validateSession(db,(await issueSession(db,{userId:u.id,verifiedHash:u.encrypted_password})).token);
+  const r=await pushRegistration(db,s,{kind:'mobile',action:'register',platform:'android',firebaseProject:project,token:'QA_'+id().replaceAll('-','')},env);assert.equal(r.registered,true);
+ }
+ const now=Date.now()+1000,ts=new Date(now).toISOString(),expired='ex-'+id();
+ await db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,created_at) VALUES(?,?,'game_alert','Stale','Stale','/games',?)").bind(expired,users[0],new Date(now-16*60000).toISOString()).run();
+ for(const u of users)await db.prepare("INSERT INTO notifications(id,recipient_id,type,title,body,link,created_at) VALUES(?,?,'game_alert','QA','QA','/games',?)").bind(id(),u,ts).run();
+ const sent=new Set();let overlap=false;const sender=async(kind,device,event)=>{
+  assert.ok(!sent.has(device.user_id));assert.notEqual(event.id,expired);sent.add(device.user_id);
+  if(!overlap){overlap=true;assert.deepEqual(await dispatchPush(db,env,now,()=>assert.fail('overlap attempted send')),{busy:true,sent:0,failed:0})}
+  return 'sent';
+ };
+ assert.equal((await dispatchPush(db,env,now,sender)).sent,50);
+ assert.equal((await dispatchPush(db,env,now+60000,sender)).sent,25);
+ assert.equal((await dispatchPush(db,env,now+120000,sender)).sent,0);
+ assert.equal(sent.size,75);
+ assert.equal((await db.prepare('SELECT status FROM playza_native_push_events WHERE id=?').bind(expired).first()).status,'expired');
+ assert.equal((await db.prepare('SELECT count(*) n FROM playza_native_push_dispatch_lock').first()).n,0);
  }finally{db.close()}
 });

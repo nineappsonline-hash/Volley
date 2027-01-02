@@ -27,15 +27,26 @@ async function announcementStillValid(db,event){
  const join=await db.prepare("SELECT member_id FROM friendly_game_participants WHERE id=? AND game_id=? AND is_waitlisted=0 AND pay_status='approved' AND role='player' AND sponsor_participant_id IS NULL").bind(n.subject_id,n.game_id).first();
  return !!join?.member_id&&join.member_id!==event.recipient_id&&!await blocked(event.recipient_id,join.member_id)&&!!await db.prepare(`SELECT 1 ok FROM friendly_game_participants m WHERE m.game_id=? AND m.member_id=? AND ${confirmedAttendanceSQL('m')}`).bind(n.game_id,event.recipient_id).first();
 }
+// A renewable D1 lease bounds overlapping cron jobs; a crashed worker expires
+// after two minutes. Per-device durable claims remain the final deduplication guard.
 export async function dispatchPush(db,env,now=Date.now(),sender=null){
  if(!enabled(env,now))return {disabled:true,sent:0,failed:0};
+ const lease=crypto.randomUUID(),start=Date.now();
+ const acquired=await db.prepare("INSERT INTO playza_native_push_dispatch_lock(id,owner,expires_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET owner=excluded.owner,expires_at=excluded.expires_at WHERE playza_native_push_dispatch_lock.expires_at<=? RETURNING id").bind(lease,start+120000,start).first();
+ if(!acquired)return {busy:true,sent:0,failed:0};
+ const renew=async()=>{const t=Date.now();return !!await db.prepare("UPDATE playza_native_push_dispatch_lock SET expires_at=? WHERE id=1 AND owner=? AND expires_at>? RETURNING id").bind(t+120000,lease,t).first()};
+ try{return await dispatchPushBatch(db,env,now,sender,renew)}
+ finally{await db.prepare("DELETE FROM playza_native_push_dispatch_lock WHERE id=1 AND owner=?").bind(lease).run();}
+}
+async function dispatchPushBatch(db,env,now,sender,renew){
  const since=new Date(Math.max(Date.parse(env.PLAYZA_PUSH_ENABLED_AT),now-15*60000)).toISOString(),ts=new Date(now).toISOString(),kinds=configuredPushKinds(env);
  await db.prepare("UPDATE playza_native_push_events SET status='expired',completed_at=? WHERE status='pending' AND julianday(created_at)<julianday(?)").bind(ts,since).run();
  // Unbound/imported users must not consume the bounded delivery slots.
  const params=kinds.map(()=>'?').join(','),project=expectedMobileProject(env);
- const events=await rows(db,"SELECT e.* FROM playza_native_push_events e WHERE e.status='pending' AND julianday(e.created_at)>=julianday(?) AND julianday(e.created_at)<=julianday(?) AND EXISTS(SELECT 1 "+activeFrom+" AND p.user_id=e.recipient_id AND p.kind IN ("+params+")"+projectScope+" AND julianday(p.updated_at)<=julianday(e.created_at)) ORDER BY e.created_at,e.id LIMIT 20",since,ts,...kinds,project);
+ const events=await rows(db,"SELECT e.* FROM playza_native_push_events e WHERE e.status='pending' AND julianday(e.created_at)>=julianday(?) AND julianday(e.created_at)<=julianday(?) AND EXISTS(SELECT 1 "+activeFrom+" AND p.user_id=e.recipient_id AND p.kind IN ("+params+")"+projectScope+" AND julianday(p.updated_at)<=julianday(e.created_at)) ORDER BY e.created_at,e.id LIMIT 50",since,ts,...kinds,project);
  const send=sender??pushProvider(env);let sent=0,failed=0,skipped=0;
  for(const event of events){
+  if(!await renew())return {sent,failed,skipped,events:events.length,leaseLost:true};
   const prefs=await db.prepare('SELECT * FROM notification_preferences WHERE user_id=?').bind(event.recipient_id).first();
   if(!pushAllowed(prefs,event.kind,now)||!await announcementStillValid(db,event)){await db.prepare("UPDATE playza_native_push_events SET status='skipped',completed_at=? WHERE id=? AND status='pending'").bind(ts,event.id).run();skipped++;continue;}
   const bindings=await rows(db,"SELECT p.kind,p.device_key,p.user_id,p.session_hash,p.updated_at "+activeFrom+projectScope+" AND p.user_id=? AND julianday(p.updated_at)<=julianday(?) ORDER BY p.updated_at DESC LIMIT 20",project,event.recipient_id,event.created_at);
@@ -44,6 +55,7 @@ export async function dispatchPush(db,env,now=Date.now(),sender=null){
    const mobileScope=k==='mobile'?' AND firebase_project=?':'',mobileArgs=k==='mobile'?[project]:[];
    const devices=await rows(db,`SELECT * FROM ${table} WHERE user_id=?${mobileScope} LIMIT 20`,event.recipient_id,...mobileArgs);
    for(const device of devices){
+    if(!await renew())return {sent,failed,skipped,events:events.length,leaseLost:true};
     const hash=await sha256(device[column]),binding=bindings.find(b=>b.kind===k&&b.device_key===hash);if(!binding)continue;
     // Claim only while the exact device/session mapping is live. Claims are
     // intentionally never retried after a potentially successful send.
