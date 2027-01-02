@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+function load(path){const mod={};new Function('require','exports',ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText)(require,mod);return mod;}
+const {addOwnerScheduleWindows:add}=load('src/lib/owner-onboarding-schedule.ts');
+const {missingCourtSubmissionFields:missing}=load('src/lib/court-submission.ts');
+assert.deepEqual(add([],[],'09:00','22:00',2,'all'),{error:'days'});
+assert.deepEqual(add([],[0],'22:00','09:00',2,'all'),{error:'hours'});
+assert.deepEqual(add([],[0],'09:00','22:00',2,3),{error:'courts'});
+const week=add([],[0,1,2,3,4,5,6],'09:00','22:00',2,'all').windows;
+assert.equal(week.length,14);assert.deepEqual(week[0],{court_number:1,weekday:0,start:'09:00',end:'22:00'});
+assert.deepEqual(add(week,[0,1,2],'09:00','22:00',2,'all').windows,week);
+assert.deepEqual(add(week,[1],'10:00','12:00',2,'all'),{error:'overlap'});
+assert.equal(add(week,[1],'07:00','09:00',2,1).windows.length,15);
+const valid={name:'Synthetic Court',sport_id:'Volleyball',address:'Test address',country:'Egypt',governorate:'Cairo',area:'New Cairo',location_link:'https://maps.example.invalid/court',contact_phone:'01000000001',rental_cost:250,rental_hours:1,court_count:2,photos:['https://qa.example.invalid/api/court-signup/photos?id=example'],court_availability:week};
+assert.deepEqual(missing(valid),[]);
+assert.ok(missing({...valid,photos:[]}).includes('photos'));
+assert.ok(missing({...valid,court_availability:[]}).includes('hours'));
+assert.ok(missing({...valid,court_count:1}).includes('hours'));
+assert.ok(missing({...valid,rental_cost:null}).includes('price'));
+assert.ok(missing({...valid,location_link:'bad'}).includes('directions'));
+const owner=fs.readFileSync('src/components/auth/owner-signup-form.tsx','utf8');
+assert.match(owner,/step === 0 && <form/);assert.match(owner,/step === 1 && <div/);assert.match(owner,/step === 2 && <div/);assert.match(owner,/onClick=\{onSubmit\}/);
+assert.match(owner,/const destination = "\/playgrounds"/);assert.match(owner,/ownerMode:true/);
+assert.match(owner,/if \(signupVenues.length >= 10/);
+assert.match(owner,/v\.fromPool \? \[\] : missingCourtSubmissionFields/);
+assert.match(owner,/if \(!checkCourts\(\)\) \{ setStep\(1\); return; \}/);
+assert.match(owner,/setSignupVenues\(vs => vs\.map\(v => v\.draftKey === draftKey/);
+console.log('PASS: explicit multi-day/multi-court availability, duplicates, overlaps, required photos and hours, preserved review gate and native owner route.');
