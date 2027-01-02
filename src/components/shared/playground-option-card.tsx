@@ -7,6 +7,7 @@ import { Check, LandPlot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PlaygroundDistance } from "./playground-distance";
+import { venueLocationNames } from "@/lib/locations";
 import { useI18n } from "@/lib/i18n";
 import { parseMapsCoordinates } from "@/lib/maps";
 import { googleDirectionsUrl } from "@/lib/google-directions";
@@ -19,11 +20,11 @@ export function PlaygroundOptionCard({ playground: p, selected, onSelect }: {
   selected: boolean;
   onSelect: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const thumbnail = venueCardPhoto(p.photos, p.cover_url);
   const photos = [...new Set([p.cover_url, ...(p.photos ?? [])].filter((url): url is string => !!url))];
-  const location = [p.country, p.governorate, p.area, p.address].filter(Boolean).join(" · ");
+  const location = [...venueLocationNames(p, lang), p.address].filter(Boolean).join(" · ");
   const coordinates = p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : parseMapsCoordinates(p.location_link ?? "");
   const directions = googleDirectionsUrl(p.location_link);
 

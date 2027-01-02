@@ -16,8 +16,8 @@ import {
   normalizeCountry,
   localizeCountry,
   COUNTRIES,
-  STATES_BY_COUNTRY,
-  CITIES_BY_STATE,
+  venueGovernorateOptions,
+  venueCityOptions,
 } from "@/lib/locations";
 import type { Venue } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -39,11 +39,6 @@ export interface PlaygroundLocationSelection {
 
 const ALL = "all";
 
-const isArabicScript = (s: string) => /[\u0600-\u06FF]/.test(s);
-
-const filterByScript = (arr: string[], isArabicLocale: boolean) =>
-  arr.filter((s) => isArabicLocale === isArabicScript(s));
-
 /**
  * Country → Governorate → City/area pickers used when creating a game. Options
  * come from the full location datasets just like the signup form (all
@@ -61,7 +56,6 @@ export function PlaygroundLocationFilters({
 }) {
   const { t, lang } = useI18n();
   const allLabel = t("games_playground_all");
-  const isArabicLocale = lang === "ar";
 
   const countryOptions = useMemo<Option[]>(() => {
     const seen = new Set<string>();
@@ -83,65 +77,15 @@ export function PlaygroundLocationFilters({
     return list;
   }, [venues, lang, allLabel]);
 
-  const byCountry = useMemo(() => {
-    if (value.country === ALL) return venues;
-    const want = normalizeCountry(value.country);
-    return venues.filter(
-      (v) => !v.country || normalizeCountry(v.country) === want,
-    );
-  }, [venues, value.country]);
+  const governorateOptions = useMemo<Option[]>(() => [
+    { value: ALL, label: allLabel, search: allLabel.toLowerCase() },
+    ...venueGovernorateOptions(venues, value.country, lang),
+  ], [venues, value.country, lang, allLabel]);
 
-  const governorateOptions = useMemo<Option[]>(() => {
-    const seen = new Set<string>();
-    const list: Option[] = [
-      { value: ALL, label: allLabel, search: allLabel.toLowerCase() },
-    ];
-    const add = (g?: string | null) => {
-      if (!g || seen.has(g)) return;
-      seen.add(g);
-      list.push({ value: g, label: g, search: g.toLowerCase() });
-    };
-    const addStates = (country: string) =>
-      filterByScript(STATES_BY_COUNTRY[normalizeCountry(country)] ?? [], isArabicLocale).forEach(
-        add,
-      );
-    if (value.country === ALL) {
-      const countries = [
-        ...new Set(
-          venues
-            .map((v) => v.country)
-            .filter((c): c is string => !!c)
-            .map((c) => normalizeCountry(c)),
-        ),
-      ];
-      countries.forEach(addStates);
-    } else {
-      addStates(value.country);
-    }
-    byCountry.forEach((v) => add(v.governorate));
-    return list;
-  }, [venues, byCountry, value.country, isArabicLocale, allLabel]);
-
-  const areaOptions = useMemo<Option[]>(() => {
-    const seen = new Set<string>();
-    const list: Option[] = [
-      { value: ALL, label: allLabel, search: allLabel.toLowerCase() },
-    ];
-    const add = (a?: string | null) => {
-      if (!a || seen.has(a)) return;
-      seen.add(a);
-      list.push({ value: a, label: a, search: a.toLowerCase() });
-    };
-    if (value.governorate !== ALL) {
-      filterByScript(CITIES_BY_STATE[value.governorate] ?? [], isArabicLocale).forEach(add);
-    }
-    const pool =
-      value.governorate === ALL
-        ? byCountry
-        : byCountry.filter((v) => v.governorate === value.governorate);
-    pool.forEach((v) => add(v.area));
-    return list;
-  }, [byCountry, value.governorate, isArabicLocale, allLabel]);
+  const areaOptions = useMemo<Option[]>(() => [
+    { value: ALL, label: allLabel, search: allLabel.toLowerCase() },
+    ...venueCityOptions(venues, value.country, value.governorate, lang),
+  ], [venues, value.country, value.governorate, lang, allLabel]);
 
   return (
     <div className="space-y-3">

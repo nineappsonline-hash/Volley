@@ -15,7 +15,7 @@ import { RatingControl, type RatingSubmit } from "@/components/shared/rating-con
 import { ShareIconButton } from "@/components/academies/academy-share";
 import { playgroundShareLink, playgroundShareText } from "@/lib/playground-share";
 import { useI18n } from "@/lib/i18n";
-import { normalizeCountry } from "@/lib/locations";
+import { matchesVenueLocation, matchesVenueSearch } from "@/lib/locations";
 import { addDaysInput, errorMessage } from "@/lib/utils";
 import { formatTime12h } from "@/lib/constants";
 import { allowedIntervalsForDate, unavailableIntervalsForDate, padMinutes } from "@/lib/venue-slots";
@@ -84,11 +84,9 @@ export function MemberPlaygrounds({ memberPlan }: { memberPlan: "free" | "premiu
 
   const sports = [...new Set(venues.map(venue => venue.sport?.name).filter((name): name is string => !!name))].sort();
   const filtered = venues.filter(venue =>
-    (location.country === "all" || normalizeCountry(venue.country ?? "") === location.country) &&
-    (location.governorate === "all" || venue.governorate === location.governorate) &&
-    (location.area === "all" || venue.area === location.area) &&
+    matchesVenueLocation(venue, location) &&
     (sport === "all" || venue.sport?.name === sport) &&
-    (!search.trim() || [venue.name, venue.address, venue.area, venue.governorate].some(value => value?.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())))
+    matchesVenueSearch(venue, search)
   );
 
   return <div className="space-y-6">

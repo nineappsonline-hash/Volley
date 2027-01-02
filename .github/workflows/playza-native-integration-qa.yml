@@ -37,6 +37,8 @@ jobs:
         run: node tests/game-seat-count.cjs
       - name: Trusted organizer publication workflow
         run: node tests/trusted-publication-ui.cjs
+      - name: Bilingual city and playground matching
+        run: node --test tests/venue-location-sync.test.mjs
       - name: TypeScript
         if: always()
         run: npx tsc --noEmit

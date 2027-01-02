@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
-import { normalizeCountry } from "@/lib/locations";
+import { normalizeCountry, matchesVenueLocation } from "@/lib/locations";
 import { COMMUNITY_SPORTS, getDefaultMinPlayers, getPlayerFee, getSportMinPlayers } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
 import { GameCostEstimate } from "@/components/games/game-cost-estimate";
@@ -120,13 +120,7 @@ export function CreateGameDialog({
   }, [initialPlayground,cloudflare]);
 
   const locatedPlaygrounds = useMemo(() => {
-    const { country, governorate, area } = pickLocation;
-    return (playgrounds ?? []).filter(
-      (p) =>
-        (country === "all" || normalizeCountry(p.country ?? "") === country) &&
-        (governorate === "all" || p.governorate === governorate) &&
-        (area === "all" || p.area === area),
-    );
+    return (playgrounds ?? []).filter(p => matchesVenueLocation(p, pickLocation));
   }, [playgrounds, pickLocation]);
 
   const [title, setTitle] = useState("");

@@ -12,14 +12,14 @@ import { cn } from "@/lib/utils";
 import {
   COUNTRIES,
   COUNTRIES_AR,
-  CITIES_BY_STATE,
-  STATES_BY_COUNTRY,
+  governorateName,
+  cityName,
+  venueGovernorateOptions,
+  venueCityOptions,
   normalizeCountry,
 } from "@/lib/locations";
 
 const OTHER = "__other__";
-
-const isArabicScript = (s: string) => /[\u0600-\u06FF]/.test(s);
 
 interface Option {
   value: string;
@@ -55,25 +55,12 @@ export function LocationFields({
   filterMode = false,
 }: LocationFieldsProps) {
   const { t, lang } = useI18n();
-  const isArabicLocale = lang === "ar";
-  const localized = (arr: string[]) =>
-    arr.filter((s) => isArabicLocale === isArabicScript(s));
-
-  const allStates = STATES_BY_COUNTRY[normalizeCountry(country)] ?? [];
-  const allCities = governorate ? CITIES_BY_STATE[governorate] ?? [] : [];
-  const states = localized(allStates);
-  const cities = localized(allCities);
-
-  const stateOptions: Option[] = states.map((s) => ({
-    value: s,
-    label: s,
-    search: s.toLowerCase(),
-  }));
-  const cityOptions: Option[] = cities.map((c) => ({
-    value: c,
-    label: c,
-    search: c.toLowerCase(),
-  }));
+  // Existing values can be stored in either language. Keep the actual value
+  // stable while translating labels and allowing searches in both scripts.
+  const stateOptions = venueGovernorateOptions([], country, lang);
+  const cityOptions = governorate ? venueCityOptions([], country, governorate, lang) : [];
+  const selectedState = governorateName(country, governorate, lang).value;
+  const selectedCity = cityName(country, governorate, city, lang).value;
 
   const allOption = { value: "", label: t("games_playground_all"), search: t("games_playground_all").toLowerCase() };
 
@@ -125,7 +112,7 @@ export function LocationFields({
             />
           ) : (
             <LocationCombobox
-              value={governorate}
+              value={selectedState}
               options={[...(filterMode ? [allOption] : []), ...stateOptions, otherOption(t("common_other"))]}
               placeholder={t("signup_governorate")}
               onSelect={handleGovernorate}
@@ -144,7 +131,7 @@ export function LocationFields({
             />
           ) : (
             <LocationCombobox
-              value={city}
+              value={selectedCity}
               options={[...(filterMode ? [allOption] : []), ...cityOptions, otherOption(t("common_other"))]}
               placeholder={t("signup_city")}
               onSelect={handleCity}
@@ -176,14 +163,14 @@ export function CountryField({
   const countryOptions: Option[] = COUNTRIES.map((en) => {
     const ar = COUNTRIES_AR[en] ?? en;
     const name = isArabicLocale ? ar : en;
-    return { value: name, label: name, search: `${en} ${ar}`.toLowerCase() };
+    return { value: en, label: name, search: `${en} ${ar}`.toLowerCase() };
   });
 
   return (
     <div className="space-y-2">
       <Label>{t("signup_country")}</Label>
       <LocationCombobox
-        value={country}
+        value={normalizeCountry(country)}
         options={filterMode ? [{ value: "", label: t("games_all_countries"), search: t("games_all_countries").toLowerCase() }, ...countryOptions] : countryOptions}
         placeholder={t("signup_country")}
         onSelect={onCountryChange}

@@ -82,7 +82,7 @@ import { venueCardPhoto } from "@/lib/venue-media";
 import { ScoreDialog } from "@/components/shared/score-dialog";
 import { useI18n } from "@/lib/i18n";
 import { LocationFields } from "@/components/shared/location-fields";
-import { normalizeCountry } from "@/lib/locations";
+import { normalizeCountry, matchesVenueLocation } from "@/lib/locations";
 import { matchesGameLocation } from "@/lib/game-filters";
 import { COMMUNITY_SPORTS, formatTime12h } from "@/lib/constants";
 import { gameRentRemaining } from "@/lib/game-costs";
@@ -826,8 +826,12 @@ export function GamesClient({ profile }: { profile: Profile }) {
       if (countryFilter && normalizeCountry(g.playground?.country ?? "") !== normalizeCountry(countryFilter)) return false;
       if (sportFilter !== "all" && g.sport !== sportFilter) return false;
       if (skillFilter !== "all" && g.skill_level !== skillFilter) return false;
-      if (governorateFilter && !matchesGameLocation({ area: g.playground?.governorate }, governorateFilter)) return false;
-      if (!matchesGameLocation(g, areaFilter)) return false;
+      // The legacy free-text matcher is still useful for games without a
+      // registered playground. Registered locations also match bilingual names.
+      if (governorateFilter && !matchesGameLocation({ area: g.playground?.governorate }, governorateFilter) &&
+          !(g.playground && matchesVenueLocation(g.playground, { country: "all", governorate: governorateFilter, area: "all" }))) return false;
+      if (!matchesGameLocation(g, areaFilter) &&
+          !(g.playground && matchesVenueLocation(g.playground, { country: "all", governorate: "all", area: areaFilter }))) return false;
       if (availability === "today" && g.game_date !== today) return false;
       if (availability === "weekend" && !isWeekend(g.game_date)) return false;
       if (availability === "week" && g.game_date > weekEnd) return false;

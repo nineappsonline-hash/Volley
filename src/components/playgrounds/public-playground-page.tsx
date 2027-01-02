@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { venueLocationNames } from "@/lib/locations";
 import { useI18n } from "@/lib/i18n";
 import { useCurrentProfile } from "@/lib/queries";
 import { ShareMenu } from "@/components/academies/academy-share";
@@ -99,7 +100,7 @@ export function PublicPlaygroundPage({
   const time = (minutes: number) =>
     minutes === 1440 ? (lang === "ar" ? "منتصف الليل" : "Midnight") : formatTime12h(padMinutes(minutes), lang);
 
-  const place = [venue.area, venue.governorate, venue.country].filter(Boolean).join(", ");
+  const place = venueLocationNames(venue, lang).reverse().join(", ");
   const thumbnail = venueCardPhoto(venue.photos, venue.cover_url);
   const photos = [...new Set([venue.cover_url, ...(venue.photos ?? [])].filter((url): url is string => !!url))];
   const reviewComments = reviews.filter((r) => r.comment?.trim());

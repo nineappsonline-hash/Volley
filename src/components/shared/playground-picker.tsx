@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { LandPlot, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { matchesVenueSearch } from "@/lib/locations";
 import { useI18n } from "@/lib/i18n";
 import type { Venue } from "@/lib/types";
 import { PlaygroundOptionCard } from "./playground-option-card";
@@ -38,11 +39,7 @@ export function PlaygroundPicker({
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return bySport;
-    return bySport.filter((p) =>
-      [p.name, p.governorate, p.area]
-        .filter(Boolean)
-        .some((s) => (s as string).toLowerCase().includes(q)),
-    );
+    return bySport.filter(p => matchesVenueSearch(p, q));
   }, [bySport, query]);
 
   const selected = playgrounds.find((p) => p.id === value);

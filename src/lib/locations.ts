@@ -1435,3 +1435,98 @@ export function normalizeCountry(value: string): string {
   }
   return resolved;
 }
+
+// Existing datasets are English/Arabic pairs (with standalone names where no
+// translation is supplied). Keep the English value stable across the UI locale.
+export type LocationName = { value: string; label: string; search: string };
+const locationKey = (value?: string | null) =>
+  (value ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+const arabicName = (value: string) => /[\u0600-\u06ff]/.test(value);
+
+function locationPairs(names: string[]): { en: string; ar: string }[] {
+  const pairs: { en: string; ar: string }[] = [];
+  for (let i = 0; i < names.length; i++) {
+    const en = names[i];
+    const ar = !arabicName(en) && names[i + 1] && arabicName(names[i + 1])
+      ? names[++i] : en;
+    pairs.push({ en, ar });
+  }
+  return pairs;
+}
+
+function locationName(value: string | null | undefined, names: string[], lang: string): LocationName {
+  const key = locationKey(value);
+  const pair = locationPairs(names).find(p => locationKey(p.en) === key || locationKey(p.ar) === key);
+  const raw = (value ?? "").trim();
+  return pair
+    ? { value: pair.en, label: lang === "ar" ? pair.ar : pair.en, search: locationKey(pair.en + " " + pair.ar) }
+    : { value: raw, label: raw, search: key };
+}
+
+export function governorateName(country: string | null | undefined, governorate: string | null | undefined, lang = "en"): LocationName {
+  return locationName(governorate, STATES_BY_COUNTRY[normalizeCountry(country ?? "")] ?? [], lang);
+}
+
+export function cityName(country: string | null | undefined, governorate: string | null | undefined, area: string | null | undefined, lang = "en"): LocationName {
+  // Only Egypt has city translations in the existing dataset. Do not conflate
+  // identically named areas in another country or governorate.
+  const names = normalizeCountry(country ?? "") === "Egypt"
+    ? CITIES_BY_STATE[governorateName(country, governorate).value] ?? [] : [];
+  return locationName(area, names, lang);
+}
+
+export type VenueLocation = { country?: string | null; governorate?: string | null; area?: string | null };
+export type VenueLocationSelection = { country: string; governorate: string; area: string };
+
+export function matchesVenueLocation(venue: VenueLocation, selection: VenueLocationSelection): boolean {
+  const country = normalizeCountry(venue.country ?? "");
+  const governorate = governorateName(country, venue.governorate).value;
+  return (selection.country === "all" || locationKey(country) === locationKey(normalizeCountry(selection.country))) &&
+    (selection.governorate === "all" || locationKey(governorate) === locationKey(governorateName(country, selection.governorate).value)) &&
+    (selection.area === "all" || locationKey(cityName(country, governorate, venue.area).value) === locationKey(cityName(country, governorate, selection.area).value));
+}
+
+export function venueLocationNames(venue: VenueLocation, lang: string): string[] {
+  return [
+    localizeCountry(venue.country ?? "", lang),
+    governorateName(venue.country, venue.governorate, lang).label,
+    cityName(venue.country, venue.governorate, venue.area, lang).label,
+  ].filter(Boolean);
+}
+
+export function matchesVenueSearch(venue: VenueLocation & { name?: string | null; address?: string | null }, query: string): boolean {
+  const q = locationKey(query);
+  return !q || [venue.name, venue.address, ...venueLocationNames(venue, "en"), ...venueLocationNames(venue, "ar")]
+    .some(value => locationKey(value).includes(q));
+}
+
+export function venueGovernorateOptions(venues: VenueLocation[], country: string, lang: string): LocationName[] {
+  const options = new Map<string, LocationName>();
+  const add = (option: LocationName) => { if (option.value && !options.has(locationKey(option.value))) options.set(locationKey(option.value), option); };
+  const countries = country === "all"
+    ? [...new Set(venues.map(v => normalizeCountry(v.country ?? "")).filter(Boolean))]
+    : [normalizeCountry(country)];
+  for (const c of countries) {
+    for (const { en } of locationPairs(STATES_BY_COUNTRY[c] ?? [])) add(governorateName(c, en, lang));
+  }
+  for (const v of venues) {
+    if (matchesVenueLocation(v, { country, governorate: "all", area: "all" })) add(governorateName(v.country, v.governorate, lang));
+  }
+  return [...options.values()];
+}
+
+export function venueCityOptions(venues: VenueLocation[], country: string, governorate: string, lang: string): LocationName[] {
+  const options = new Map<string, LocationName>();
+  const add = (option: LocationName) => { if (option.value && !options.has(locationKey(option.value))) options.set(locationKey(option.value), option); };
+  const countries = country === "all"
+    ? [...new Set(venues.map(v => normalizeCountry(v.country ?? "")).filter(Boolean))]
+    : [normalizeCountry(country)];
+  if (governorate !== "all" && countries.includes("Egypt")) {
+    const state = governorateName("Egypt", governorate).value;
+    for (const { en } of locationPairs(CITIES_BY_STATE[state] ?? [])) add(cityName("Egypt", state, en, lang));
+  }
+  for (const v of venues) {
+    if (matchesVenueLocation(v, { country, governorate, area: "all" })) add(cityName(v.country, v.governorate, v.area, lang));
+  }
+  return [...options.values()];
+}
