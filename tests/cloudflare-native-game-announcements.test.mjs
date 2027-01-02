@@ -22,11 +22,12 @@ test('announcements are transactional, scoped, public on first publication and c
  const add=async(u,role,status,wait=0)=>{const p=id();await db.prepare('INSERT INTO friendly_game_participants(id,game_id,member_id,role,pay_status,is_waitlisted,share_amount) VALUES(?,?,?,?,?,?,0)').bind(p,game.id,u.id,role,status,wait).run();return p;};
  await add(host,'organizer','approved');
  const pending=await add(joiner,'player','pending');
- const waiting=await add(member,'player','approved',1);
+ await assert.rejects(()=>add(member,'player','approved',1),/WAITLIST_DISABLED/);
+ const waiting=await add(member,'player','pending');
  assert.deepEqual(await read('game_player_joined'),[]);
  await db.prepare("UPDATE friendly_game_participants SET pay_status='approved' WHERE id=?").bind(pending).run();
  assert.deepEqual(await read('game_player_joined'),[host.id]);
- await db.prepare("UPDATE friendly_game_participants SET is_waitlisted=0 WHERE id=?").bind(waiting).run();
+ await db.prepare("UPDATE friendly_game_participants SET pay_status='approved' WHERE id=?").bind(waiting).run();
  assert.deepEqual(await read('game_player_joined'),[host.id,host.id,joiner.id].sort());
  const sport=id();await db.prepare("INSERT INTO sports(id,name) VALUES(?, 'volleyball')").bind(sport).run();
  const tour=id();await db.prepare("INSERT INTO tournaments(id,name,sport_id,status,start_date) VALUES(?,'QA',?,'canceled','2099-01-01')").bind(tour,sport).run();assert.deepEqual(await read('tournament_published'),[]);
